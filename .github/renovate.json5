@@ -60,7 +60,7 @@
   //
   // Raising these is the lever if the queue drains too slowly; `prConcurrentLimit: 0` means
   // unlimited, which is the state this is here to prevent.
-  prConcurrentLimit: 5,
+  prConcurrentLimit: 0,
   prHourlyLimit: 2,
   branchConcurrentLimit: 5,
 
