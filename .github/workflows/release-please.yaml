@@ -56,8 +56,8 @@ jobs:
         run: |
           go run ./magefiles/core generate:metadata
           if ! git diff --quiet -- metadata.yaml; then
-            git config user.name "release-please[bot]"
-            git config user.email "release-please[bot]@users.noreply.github.com"
+            git config user.name "colonel-byte-release-please[bot]"
+            git config user.email "269297074+colonel-byte-release-please[bot]@users.noreply.github.com"
             git commit -m "chore: backfill metadata.yaml release series" -- metadata.yaml
             git push
           fi
