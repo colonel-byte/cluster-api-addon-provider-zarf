@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e34a3fb6.js";
+            window.path_to_searchindex_js = "searchindex-d6e62e65.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-67056014.js"></script>
@@ -2218,6 +2218,8 @@ gh api "repos/$REPO/pages" --jq .html_url                                  # 404
 <p><code>extra-files</code> is the one to fill in. Any file outside the manifest that pins this project’s own version - an install snippet, a collection manifest, an image tag in a guide - has to be listed there <em>and</em> annotated in place, or release-please does not touch it. Both halves are required; see the “A pinned release version is release-please’s to update” section of <a href="AGENTS.html"><code>docs/AGENTS.md</code></a>.</p>
 <h2 id="docsmiscchangelogmd-is-not-yours-to-edit"><a class="header" href="#docsmiscchangelogmd-is-not-yours-to-edit"><code>docs/misc/CHANGELOG.md</code> is not yours to edit</a></h2>
 <p>It lives under <code>docs/</code> rather than at the repository root so that mdBook publishes it as the book’s <code>Misc</code> chapter; <code>changelog-path</code> in <code>release-please-config.json</code> is what puts it there. Release-please rewrites it wholesale on every run. Editing it by hand - including to resolve a merge conflict - is lost on the next release and shows up as a diff nobody authored. Let the bot win the conflict.</p>
+<h2 id="the-metadatayaml-release-series-is-backfilled-on-the-release-pr"><a class="header" href="#the-metadatayaml-release-series-is-backfilled-on-the-release-pr">The metadata.yaml release series is backfilled on the release PR</a></h2>
+<p>release-please bumps only the marked top entry of <code>metadata.yaml</code>’s <code>releaseSeries</code>; the unmarked duplicate of the new current series - what keeps that series mapped for <code>clusterctl upgrade</code> once the next release bumps the marked entry past it - is not something it can append. After the action runs, the workflow checks out the release PR branch and runs <code>go run ./magefiles/core generate:metadata</code>, which inserts the missing entry and commits it onto the PR. The target is idempotent, so a release-please force-push that drops the commit is healed on the next push to <code>main</code>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="goreleaser"><a class="header" href="#goreleaser">goreleaser</a></h1>
 <p><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/workflows/release.yaml"><code>.github/workflows/release.yaml</code></a> builds and publishes the release artifacts. It fires on any pushed tag, and in practice that tag comes from <a href="#release-please"><code>release-please.yaml</code></a> merging its release pull request.</p>
