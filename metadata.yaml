@@ -17,7 +17,8 @@
 # they have no way to know which core Cluster API it was built against.
 #
 # Only the top entry is moved by release-please; past series are appended below it as releases
-# are cut, so `clusterctl upgrade` can map an installed version while planning an upgrade. Each
+# are cut - by `go run ./magefiles/core generate:metadata`, which release-please.yaml runs on
+# every release PR - so `clusterctl upgrade` can map an installed version while planning. Each
 # past entry's contract is what that series' own metadata.yaml declared at its tag, not an
 # assumption. This mirrors the sister repository's (cargoship's) metadata.yaml.
 ---
@@ -29,6 +30,9 @@ releaseSeries:
     contract: v1beta2
   # The current series is deliberately listed again here: the duplicate is inert today, and is
   # what keeps this series mapped the moment release-please bumps the marked entry above it.
+  - major: 0
+    minor: 3
+    contract: v1beta2
   - major: 0
     minor: 2
     contract: v1beta2
