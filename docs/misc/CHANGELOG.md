@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.3.0...v0.4.0) (2026-11-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **release-please:** backfill metadata.yaml release series on the release PR ([#419](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/419))
+
+### Miscellaneous
+
+* **deps:** update commitlint to v21.3.0 ([#421](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/421)) ([c2c2d0b](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/c2c2d0b26603ca1da0dc47ded187dc5e3f4a4b77))
+* **deps:** update module github.com/gpustack/gguf-parser-go to v0.28.5 ([#420](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/420)) ([f329f2b](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/f329f2b29c9467f6bd14c18cfa7aae37879f18e4))
+
+
+### CI/CD
+
+* **release-please:** backfill metadata.yaml release series on the release PR ([#419](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/419)) ([624098b](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/624098b043b2779095f11ab5c62fcdd9e37bd1c5))
+* **release-please:** commit metadata backfill as colonel-byte-release-please[bot] ([#422](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/422)) ([b39d97f](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/b39d97fa2f5bd4db2794b12db6cb13a89f6dfc76))
+* **renovate:** change pr concurrent limit ([#417](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/417)) ([542d3c8](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/542d3c8e7c9d03689c36ff69b95b4c15c1cefa18))
+
 ## [0.3.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.2.0...v0.3.0) (2026-11-28)
 
 
