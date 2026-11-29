@@ -1,3 +1,10 @@
+# Legal
+
+- All contributions to this repository must be compatible with the Apache 2.0 license.
+- Specifically (but not limited to), contributions cannot include code licensed under the terms of the GPL, AGPL or LGPL licenses.
+- Only human beings are allowed to sign the Developer Certificate of Ownership (DCO / Signed-off-by).
+- Only human beings can ever be credited within commit messages.
+
 # Markdown line formatting
 
 ## Do not hard-wrap lines in Markdown documents
