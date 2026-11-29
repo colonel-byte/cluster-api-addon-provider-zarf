@@ -14,7 +14,12 @@ on:
     # its interval queue the next one rather than overlap it. The per-hour pull request
     # ceiling is `prHourlyLimit` in the config, not this cron - firing more often shortens
     # the wait for an update to be noticed, it does not open more of them.
-    - cron: "0 * * * *"
+    #
+    # Minute 15 rather than minute 0: GitHub delivers scheduled events best-effort and
+    # drops them under load, and the top of the hour is the most congested slot - on
+    # `0 * * * *` this fired about three times a day, 19-48 minutes late. An off-peak
+    # minute recovers most firings; it does not make delivery guaranteed.
+    - cron: "15 * * * *"
   workflow_dispatch:
     inputs:
       logLevel:
