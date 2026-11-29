@@ -2772,6 +2772,23 @@ spec:
                       - name
                       type: object
                     type: array
+                  zarf:
+                    description: |-
+                      zarf, when present, drives deploys and removals with the stock `zarf` CLI instead of
+                      this project's deploy subcommand, for images that carry only the zarf binary - set image
+                      to one, such as ghcr.io/zarf-dev/zarf/agent:v1.0.1. The controller renders a
+                      zarf-config.yaml beside the deploy spec and points ZARF_CONFIG at it. Values, component
+                      flavors, and init packages do not map onto the CLI and are refused.
+                    properties:
+                      path:
+                        description: |-
+                          path is where the zarf binary sits inside the image. Defaults to /zarf, where every
+                          upstream zarf image carries it.
+                        type: string
+                    type: object
+                    x-kubernetes-validations:
+                    - message: zarf.path must be absolute - the pod resolves no $PATH
+                      rule: '!has(self.path) || self.path.startsWith(''/'')'
                 type: object
               init:
                 description: init controls Zarf auto-initialization of uninitialized
@@ -3570,6 +3587,13 @@ spec:
                 a bootstrap sequence must not be something anybody gets by deleting
                 an object'
               rule: '!has(self.stages) || self.deletionPolicy == ''Retain'''
+            - message: deployJob.zarf does not support spec.init - the init flow needs
+                this project's deploy subcommand
+              rule: '!has(self.deployJob) || !has(self.deployJob.zarf) || !has(self.init)'
+            - message: deployJob.zarf requires deployJob.image - the controller's
+                own image carries no zarf binary
+              rule: '!has(self.deployJob) || !has(self.deployJob.zarf) || (has(self.deployJob.image)
+                && self.deployJob.image != '''')'
           status:
             description: status is the observed state of ZarfPackageProxy.
             properties:

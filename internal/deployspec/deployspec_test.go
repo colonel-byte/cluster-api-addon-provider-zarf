@@ -17,6 +17,8 @@ package deployspec
 import (
 	"strings"
 	"testing"
+
+	"sigs.k8s.io/yaml"
 )
 
 // TestRender pins the substitution contract: cluster fields resolve, template-free input passes
@@ -92,5 +94,68 @@ func TestMarshalRefusesTags(t *testing.T) {
 	}
 	if !strings.Contains(string(out), Version) {
 		t.Fatalf("marshaled spec carries no schema version:\n%s", out)
+	}
+}
+
+func TestZarfConfig(t *testing.T) {
+	spec := Spec{
+		Package:    "registry.internal/zarf/app@sha256:abc",
+		PlainHTTP:  true,
+		Components: []Component{{Name: "core"}, {Name: "metrics"}},
+		Set: map[string]string{
+			"DOMAIN": "example.com",
+		},
+	}
+	raw, err := spec.ZarfConfig("/var/lib/caapz/cache")
+	if err != nil {
+		t.Fatalf("ZarfConfig: %v", err)
+	}
+	var cfg map[string]any
+	if err := yaml.Unmarshal(raw, &cfg); err != nil {
+		t.Fatalf("rendered config is not YAML: %v", err)
+	}
+	if cfg["zarf_cache"] != "/var/lib/caapz/cache" || cfg["tmp_dir"] != "/var/lib/caapz/cache/tmp" {
+		t.Errorf("cache keys wrong: %v", cfg)
+	}
+	if cfg["plain_http"] != true {
+		t.Errorf("plain_http not carried: %v", cfg)
+	}
+	pkg, ok := cfg["package"].(map[string]any)
+	if !ok {
+		t.Fatalf("no package key rendered: %v", cfg)
+	}
+	deploy, ok := pkg["deploy"].(map[string]any)
+	if !ok {
+		t.Fatalf("no package.deploy key rendered: %v", pkg)
+	}
+	if deploy["components"] != "core,metrics" {
+		t.Errorf("components = %v, want core,metrics", deploy["components"])
+	}
+	set, ok := deploy["set"].(map[string]any)
+	if !ok || set["DOMAIN"] != "example.com" {
+		t.Errorf("set not carried: %v", deploy["set"])
+	}
+}
+
+func TestZarfConfigRefusesUnmappables(t *testing.T) {
+	tests := []struct {
+		name string
+		spec Spec
+	}{
+		{
+			name: "component flavor",
+			spec: Spec{Components: []Component{{Name: "core", Flavor: "upstream"}}},
+		},
+		{
+			name: "init registry mode",
+			spec: Spec{RegistryMode: "internal"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := tt.spec.ZarfConfig("/cache"); err == nil {
+				t.Fatal("rendered a config the CLI cannot honor; want an error")
+			}
+		})
 	}
 }

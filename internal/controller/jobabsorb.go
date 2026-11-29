@@ -65,6 +65,11 @@ func (r *ZarfPackageProxyReconciler) absorbFinishedJob(ctx context.Context, prox
 		release.Status.Phase = addonsv1alpha1.PhaseFailed
 		message := result.Error
 		if message == "" {
+			// A CLI-mode pod writes no result document, but its container carries
+			// FallbackToLogsOnError - the raw tail is the diagnosis, so surface it.
+			message = r.jobRawMessage(ctx, job)
+		}
+		if message == "" {
 			message = "the deploy Job failed and its pod left no termination message"
 		}
 		meta.SetStatusCondition(&release.Status.Conditions, metav1.Condition{
@@ -214,4 +219,29 @@ func (r *ZarfPackageProxyReconciler) jobResult(ctx context.Context, job *batchv1
 		}
 	}
 	return deploy.Result{}, false
+}
+
+// jobRawMessage returns the deploy pod's termination message verbatim, trimmed and capped -
+// the failure text a CLI-mode pod leaves via FallbackToLogsOnError, which is not the result
+// document jobResult parses. Empty when no pod carries one.
+func (r *ZarfPackageProxyReconciler) jobRawMessage(ctx context.Context, job *batchv1.Job) string {
+	pods := &corev1.PodList{}
+	if err := r.List(ctx, pods, client.InNamespace(job.Namespace),
+		client.MatchingLabels{batchv1.ControllerUidLabel: string(job.UID)}); err != nil {
+		return ""
+	}
+	for i := range pods.Items {
+		for _, status := range pods.Items[i].Status.ContainerStatuses {
+			terminated := status.State.Terminated
+			if terminated == nil || terminated.Message == "" {
+				continue
+			}
+			message := strings.TrimSpace(terminated.Message)
+			if len(message) > 2048 {
+				message = "..." + message[len(message)-2048:]
+			}
+			return message
+		}
+	}
+	return ""
 }

@@ -546,6 +546,24 @@ type DeployJobOptions struct {
 	// tolerations are added to the deploy pod.
 	// +optional
 	Tolerations []corev1.Toleration `json:"tolerations,omitempty"`
+
+	// zarf, when present, drives deploys and removals with the stock `zarf` CLI instead of
+	// this project's deploy subcommand, for images that carry only the zarf binary - set image
+	// to one, such as ghcr.io/zarf-dev/zarf/agent:v1.0.1. The controller renders a
+	// zarf-config.yaml beside the deploy spec and points ZARF_CONFIG at it. Values, component
+	// flavors, and init packages do not map onto the CLI and are refused.
+	// +optional
+	Zarf *ZarfCLIOptions `json:"zarf,omitempty"`
+}
+
+// ZarfCLIOptions shapes how a deploy pod drives the stock zarf CLI; the struct's presence on
+// deployJob is what selects the CLI over this project's deploy subcommand.
+// +kubebuilder:validation:XValidation:rule="!has(self.path) || self.path.startsWith('/')",message="zarf.path must be absolute - the pod resolves no $PATH"
+type ZarfCLIOptions struct {
+	// path is where the zarf binary sits inside the image. Defaults to /zarf, where every
+	// upstream zarf image carries it.
+	// +optional
+	Path string `json:"path,omitempty"`
 }
 
 // ZarfPackageProxySpec declares a package's desired state across every matching cluster.
@@ -566,6 +584,8 @@ type DeployJobOptions struct {
 // +kubebuilder:validation:XValidation:rule="!has(self.init) || !has(self.init.set) || !has(self.init.packageRef) || (has(self.packages) && self.init.packageRef in self.packages && has(self.packages[self.init.packageRef].api) && self.packages[self.init.packageRef].api == 'v1alpha1')",message="init.set requires the referenced package's api: v1alpha1; v1beta1 init packages take init.values"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.stages) || !has(self.stages) || self.stages.all(s, oldSelf.stages.all(o, o.name != s.name || o.strategy == s.strategy))",message="a stage's strategy is immutable once declared - flipping ApplyOnce to Reconcile re-runs a history stage"
 // +kubebuilder:validation:XValidation:rule="!has(self.stages) || self.deletionPolicy == 'Retain'",message="a staged proxy requires deletionPolicy: Retain - removal of a bootstrap sequence must not be something anybody gets by deleting an object"
+// +kubebuilder:validation:XValidation:rule="!has(self.deployJob) || !has(self.deployJob.zarf) || !has(self.init)",message="deployJob.zarf does not support spec.init - the init flow needs this project's deploy subcommand"
+// +kubebuilder:validation:XValidation:rule="!has(self.deployJob) || !has(self.deployJob.zarf) || (has(self.deployJob.image) && self.deployJob.image != ")",message="deployJob.zarf requires deployJob.image - the controller's own image carries no zarf binary"
 type ZarfPackageProxySpec struct {
 	// clusterSelector selects the CAPI Clusters this package deploys to, by label. Only
 	// Clusters in the proxy's own namespace match unless the controller was started with

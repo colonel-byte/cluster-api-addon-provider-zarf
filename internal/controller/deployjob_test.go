@@ -20,6 +20,7 @@ import (
 
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 
@@ -261,5 +262,140 @@ func TestJobNameTruncation(t *testing.T) {
 	}
 	if a == b {
 		t.Errorf("truncated siblings collide: %q", a)
+	}
+}
+
+func TestBuildDeployJobZarfBinary(t *testing.T) {
+	proxy := testProxy(&addonsv1alpha1.DeployJobOptions{
+		Image: "ghcr.io/zarf-dev/zarf/agent:v1.0.1",
+		Zarf:  &addonsv1alpha1.ZarfCLIOptions{},
+	})
+	proxy.Status.ResolvedRef = "registry.local/packages/security-baseline:1.4.2"
+	proxy.Status.ResolvedDigest = "sha256:abc"
+
+	job := BuildDeployJob(proxy, testRelease(), "controller:dev", "/var/lib/caapz/cache", legacyStage())
+	container := job.Spec.Template.Spec.Containers[0]
+	wantArgs := []string{
+		"package",
+		"deploy",
+		"oci://registry.local/packages/security-baseline@sha256:abc",
+		"--confirm",
+	}
+	if strings.Join(container.Args, " ") != strings.Join(wantArgs, " ") {
+		t.Errorf("args = %v, want %v", container.Args, wantArgs)
+	}
+	if strings.Join(container.Command, " ") != "/zarf" {
+		t.Errorf("command = %v, want /zarf - the upstream zarf images declare no ENTRYPOINT", container.Command)
+	}
+
+	env := map[string]string{}
+	for _, e := range container.Env {
+		env[e.Name] = e.Value
+	}
+	if env["ZARF_CONFIG"] != "/etc/caapz/spec/zarf-config.yaml" {
+		t.Errorf("ZARF_CONFIG = %q, want the mounted zarf-config.yaml", env["ZARF_CONFIG"])
+	}
+	if env["DOCKER_CONFIG"] != "/etc/caapz/spec" {
+		t.Errorf("DOCKER_CONFIG = %q, want the spec mount directory", env["DOCKER_CONFIG"])
+	}
+	if env["KUBECONFIG"] == "" {
+		t.Error("KUBECONFIG missing; the CLI resolves its target cluster from it")
+	}
+}
+
+func TestBuildRemovalJobZarfBinary(t *testing.T) {
+	proxy := testProxy(&addonsv1alpha1.DeployJobOptions{Zarf: &addonsv1alpha1.ZarfCLIOptions{}})
+	job := BuildRemovalJob(proxy, testRelease(), "controller:dev", "/cache", "security-baseline")
+	container := job.Spec.Template.Spec.Containers[0]
+	wantArgs := []string{
+		"package",
+		"remove",
+		"security-baseline",
+		"--confirm",
+		"--tmpdir", "/cache/tmp",
+	}
+	if strings.Join(container.Args, " ") != strings.Join(wantArgs, " ") {
+		t.Errorf("args = %v, want %v", container.Args, wantArgs)
+	}
+}
+
+func TestBuildDeployJobZarfBinaryPath(t *testing.T) {
+	proxy := testProxy(&addonsv1alpha1.DeployJobOptions{
+		Zarf: &addonsv1alpha1.ZarfCLIOptions{Path: "/usr/local/bin/zarf"},
+	})
+	job := BuildDeployJob(proxy, testRelease(), "controller:dev", "/cache", legacyStage())
+	command := job.Spec.Template.Spec.Containers[0].Command
+	if strings.Join(command, " ") != "/usr/local/bin/zarf" {
+		t.Errorf("command = %v, want the declared zarfBinaryPath", command)
+	}
+}
+
+func TestBuildDeployJobZarfBinaryValues(t *testing.T) {
+	proxy := testProxy(&addonsv1alpha1.DeployJobOptions{Zarf: &addonsv1alpha1.ZarfCLIOptions{}})
+	proxy.Status.ResolvedRef = "registry.local/packages/security-baseline:1.4.2"
+	proxy.Status.ResolvedDigest = "sha256:abc"
+	st := legacyStage()
+	st.values = &apiextensionsv1.JSON{Raw: []byte(`{"replicas":3}`)}
+
+	job := BuildDeployJob(proxy, testRelease(), "controller:dev", "/cache", st)
+	args := strings.Join(job.Spec.Template.Spec.Containers[0].Args, " ")
+	if !strings.Contains(args, "--values /etc/caapz/spec/values.yaml") {
+		t.Errorf("args = %q, want the rendered values file passed via --values", args)
+	}
+}
+
+// TestBuildDeployJobZarfBinaryOperatorDefaults pins the CLI-mode defaults an air-gapped
+// operator relies on without declaring anything: the automatic /tmp emptyDir under the
+// read-only root filesystem, the logs-fallback termination policy that puts the CLI's last
+// output into the release condition, and SSL_CERT_FILE only when the source declares a CA.
+func TestBuildDeployJobZarfBinaryOperatorDefaults(t *testing.T) {
+	proxy := testProxy(&addonsv1alpha1.DeployJobOptions{Zarf: &addonsv1alpha1.ZarfCLIOptions{}})
+	st := legacyStage()
+	st.source = proxy.Spec.Package
+
+	job := BuildDeployJob(proxy, testRelease(), "controller:dev", "/cache", st)
+	pod := job.Spec.Template.Spec
+	container := pod.Containers[0]
+
+	if container.TerminationMessagePolicy != corev1.TerminationMessageFallbackToLogsOnError {
+		t.Errorf("terminationMessagePolicy = %q, want FallbackToLogsOnError", container.TerminationMessagePolicy)
+	}
+	tmpMounted := false
+	for _, m := range container.VolumeMounts {
+		if m.MountPath == "/tmp" && m.Name == "zarf-tmp" {
+			tmpMounted = true
+		}
+	}
+	if !tmpMounted {
+		t.Errorf("no automatic /tmp emptyDir mount: %+v", container.VolumeMounts)
+	}
+	for _, e := range container.Env {
+		if e.Name == "SSL_CERT_FILE" {
+			t.Errorf("SSL_CERT_FILE set without a declared CA: %+v", container.Env)
+		}
+	}
+
+	proxy.Spec.Package.FromZarfState = true
+	st.source = proxy.Spec.Package
+	job = BuildDeployJob(proxy, testRelease(), "controller:dev", "/cache", st)
+	found := false
+	for _, e := range job.Spec.Template.Spec.Containers[0].Env {
+		if e.Name == "SSL_CERT_FILE" && e.Value == "/etc/caapz/spec/ca.crt" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("SSL_CERT_FILE missing for a fromZarfState source - the mounted CA goes untrusted")
+	}
+
+	userTmp := testProxy(&addonsv1alpha1.DeployJobOptions{
+		Zarf:         &addonsv1alpha1.ZarfCLIOptions{},
+		VolumeMounts: []corev1.VolumeMount{{Name: "scratch", MountPath: "/tmp"}},
+	})
+	job = BuildDeployJob(userTmp, testRelease(), "controller:dev", "/cache", legacyStage())
+	for _, v := range job.Spec.Template.Spec.Volumes {
+		if v.Name == "zarf-tmp" {
+			t.Error("automatic /tmp volume added despite a user-declared /tmp mount")
+		}
 	}
 }

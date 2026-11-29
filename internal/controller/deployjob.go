@@ -91,7 +91,41 @@ func BuildDeployJob(proxy *addonsv1alpha1.ZarfPackageProxy, release *addonsv1alp
 		"--spec", specMountPath + "/" + st.specFileName,
 		"--cache-path", cachePath,
 	}
+	if useZarfBinary(proxy) {
+		// The stock CLI takes its source as an argument, so the digest-pinned reference rides
+		// the Job spec rather than the mounted file; everything else - set values, components,
+		// transport - comes from the mounted zarf-config.yaml ZARF_CONFIG names. The deploy
+		// gates only stamp Jobs from a resolved proxy, so the reference is present here.
+		ref := ""
+		if resolution := packageResolution(proxy, st); resolution != nil {
+			ref = pinnedRef(resolution.ResolvedRef, resolution.ResolvedDigest)
+		}
+		args = []string{"package", "deploy", "oci://" + ref, "--confirm"}
+		if st.values != nil {
+			// The rendered values document, beside the config in the spec Secret; zarf's
+			// config file has no key for values, so the flag is the only way in.
+			args = append(args, "--values", specMountPath+"/"+deployspec.ValuesFileName(st.name))
+		}
+	}
 	job := buildJob(proxy, release, defaultImage, cachePath, st.jobSuffix, args, true)
+	if useZarfBinary(proxy) {
+		container := &job.Spec.Template.Spec.Containers[0]
+		container.Env = append(container.Env,
+			corev1.EnvVar{Name: "ZARF_CONFIG", Value: specMountPath + "/" + deployspec.ZarfConfigFileName(st.name)},
+			// The directory, not the file: oras reads $DOCKER_CONFIG/config.json.
+			corev1.EnvVar{Name: "DOCKER_CONFIG", Value: specMountPath},
+		)
+		// The subcommand path builds the registry CA into its own TLS client; the stock CLI
+		// has no config key for one, so the bundle the controller mounts is trusted the way
+		// any Go binary allows - SSL_CERT_FILE. Set only when the source declares a CA: the
+		// variable replaces the image's root store, and pointing it at a file the Secret
+		// does not carry would strip the pod's roots instead.
+		if source := st.source; source != nil &&
+			(source.FromZarfState || source.CABundleSecretRef != nil || source.CABundleConfigMapRef != nil) {
+			container.Env = append(container.Env,
+				corev1.EnvVar{Name: "SSL_CERT_FILE", Value: specMountPath + "/" + deployspec.CAFileName})
+		}
+	}
 	if st.name != "" {
 		job.Labels[stageLabel] = st.name
 	}
@@ -120,7 +154,18 @@ func BuildRemovalJob(proxy *addonsv1alpha1.ZarfPackageProxy, release *addonsv1al
 		"--name", packageName,
 		"--cache-path", cachePath,
 	}
+	if useZarfBinary(proxy) {
+		// --tmpdir keeps the CLI's scratch writes on the cache volume; the root filesystem is
+		// read-only by default, and a removal mounts no spec Secret to carry a config file.
+		args = []string{"package", "remove", packageName, "--confirm", "--tmpdir", cachePath + "/tmp"}
+	}
 	return buildJob(proxy, release, defaultImage, cachePath, "-remove", args, false)
+}
+
+// useZarfBinary reports whether the proxy's deployJob.zarf knob routes its Jobs through the
+// stock zarf CLI rather than this project's deploy subcommand.
+func useZarfBinary(proxy *addonsv1alpha1.ZarfPackageProxy) bool {
+	return proxy.Spec.DeployJob != nil && proxy.Spec.DeployJob.Zarf != nil
 }
 
 // buildJob is the §6 Job contract shared by deploys and removals: the controller's image, the
@@ -201,6 +246,40 @@ func buildJob(proxy *addonsv1alpha1.ZarfPackageProxy, release *addonsv1alpha1.Za
 	}
 	mounts = append(mounts, opts.VolumeMounts...)
 
+	var command []string
+	terminationPolicy := corev1.TerminationMessageReadFile
+	if useZarfBinary(proxy) {
+		// The upstream zarf images declare no ENTRYPOINT - CMD only - so args alone would
+		// exec args[0]; the binary sits at /zarf in every published zarf image, and
+		// deployJob.zarf.path names it in an image that keeps it elsewhere.
+		binary := opts.Zarf.Path
+		if binary == "" {
+			binary = "/zarf"
+		}
+		command = []string{binary}
+
+		// The stock CLI writes no termination message, which would reduce every failure to
+		// "the pod left no message" on the release; the fallback puts the CLI's last output
+		// where the controller already reads results from.
+		terminationPolicy = corev1.TerminationMessageFallbackToLogsOnError
+
+		// The CLI writes scratch outside tmp_dir (os.TempDir), and the pod's root filesystem
+		// is read-only by default - so /tmp gets an emptyDir unless the proxy mounts its own.
+		tmpProvided := false
+		for _, m := range opts.VolumeMounts {
+			if m.MountPath == "/tmp" {
+				tmpProvided = true
+			}
+		}
+		if !tmpProvided {
+			volumes = append(volumes, corev1.Volume{
+				Name:         "zarf-tmp",
+				VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+			})
+			mounts = append(mounts, corev1.VolumeMount{Name: "zarf-tmp", MountPath: "/tmp"})
+		}
+	}
+
 	return &batchv1.Job{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      jobName(release.Name, suffix),
@@ -236,11 +315,13 @@ func buildJob(proxy *addonsv1alpha1.ZarfPackageProxy, release *addonsv1alpha1.Za
 					Tolerations:        opts.Tolerations,
 					Volumes:            volumes,
 					Containers: []corev1.Container{{
-						Name:            strings.TrimPrefix(suffix, "-"),
-						Image:           image,
-						Args:            args,
-						SecurityContext: containerSecurity,
-						VolumeMounts:    mounts,
+						Name:                     strings.TrimPrefix(suffix, "-"),
+						Image:                    image,
+						Command:                  command,
+						Args:                     args,
+						TerminationMessagePolicy: terminationPolicy,
+						SecurityContext:          containerSecurity,
+						VolumeMounts:             mounts,
 						Env: []corev1.EnvVar{{
 							Name:  "KUBECONFIG",
 							Value: kubeconfigMountPath + "/value",
