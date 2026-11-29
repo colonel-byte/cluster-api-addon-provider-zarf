@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7ed87d0a.js";
+            window.path_to_searchindex_js = "searchindex-fbfa27b2.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-67056014.js"></script>
+        <script src="toc-d92bbb7c.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -1021,6 +1021,88 @@ kubectl get zarfpackagereleases -o wide        # per cluster: Phase, Applied/Sta
 </table>
 </div>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="deploying-with-the-stock-zarf-cli"><a class="header" href="#deploying-with-the-stock-zarf-cli">Deploying with the stock zarf CLI</a></h1>
+<p>How to make a proxy’s deploy Jobs run the stock <code>zarf</code> binary from an upstream image instead of this project’s built-in deploy subcommand, and what you give up by doing so. If the default deploy path works for you, you do not need this page - the built-in subcommand is the default for a reason, and everything here is opt-in.</p>
+<h2 id="when-to-reach-for-it"><a class="header" href="#when-to-reach-for-it">When to reach for it</a></h2>
+<p>The controller’s own image embeds the Zarf SDK, so every deploy normally runs at the SDK version this project vendors. <code>spec.deployJob.zarf</code> decouples the two: the Job drives whatever <code>zarf</code> binary the pod image carries, so the deploying Zarf version becomes an operator choice per proxy. That matters when:</p>
+<ul>
+<li><strong>A package needs a different Zarf version than the vendored SDK</strong> - newer for a feature, or older for a cluster whose packages predate it. The e2e suite proves the span: a package deploys through <code>zarf</code> v0.89.0, a major behind the vendored SDK.</li>
+<li><strong>You want the deploy pod to carry nothing but zarf</strong> - an image like <code>ghcr.io/zarf-dev/zarf/agent:v1.0.1</code> holds a single static binary, which is a smaller surface than the controller image inside the Job’s blast radius.</li>
+</ul>
+<p>The controller side is unchanged: it still resolves the declared tag to a digest, verifies the Cosign signature before any Job exists, and the Job still deploys <code>repository@digest</code> - never a tag. Only the process inside the pod changes.</p>
+<h2 id="the-shape-1"><a class="header" href="#the-shape-1">The shape</a></h2>
+<pre><code class="language-yaml">apiVersion: addons.colonel-byte.dev/v1alpha1
+kind: ZarfPackageProxy
+metadata:
+  name: app-via-cli
+  namespace: default
+spec:
+  clusterSelector:
+    matchLabels:
+      env: production
+  package:
+    repository: registry.internal/packages/app
+    version: 0.1.0
+    api: v1alpha1
+  set:
+    DOMAIN: example.com
+  deployJob:
+    # An image that carries the zarf binary, staged into your internal registry like every
+    # other image in the air gap. Upstream's ghcr.io/zarf-dev/zarf/agent is the smallest one
+    # published - mirror it; the management cluster cannot pull ghcr.io directly.
+    image: registry.internal/zarf/agent:v1.0.1
+    # Presence of this block is the switch. Empty is fine. image is required with it -
+    # admission refuses the pair apart, since the controller's own image carries no zarf.
+    zarf: {}
+</code></pre>
+<p><code>deployJob.zarf.path</code> names where the binary sits inside the image when it is not <code>/zarf</code> - every image upstream publishes keeps it there, so a custom image is the only reason to set it:</p>
+<pre><code class="language-yaml">  deployJob:
+    image: registry.internal/tooling/zarf-custom:1.2.3
+    zarf:
+      path: /usr/local/bin/zarf
+</code></pre>
+<h2 id="what-the-controller-renders-for-the-cli"><a class="header" href="#what-the-controller-renders-for-the-cli">What the controller renders for the CLI</a></h2>
+<p>Everything the stock CLI needs beyond the package reference travels as a <code>zarf-config.yaml</code> the controller renders into the release’s existing deploy-spec Secret, next to the deploy-spec document. The Job points <code>ZARF_CONFIG</code> at it, which is zarf’s own mechanism for file-borne configuration, and <code>DOCKER_CONFIG</code> at the mount directory so the CLI pulls with the same registry credentials the controller resolved with.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Proxy field</th><th>zarf-config key</th></tr>
+</thead>
+<tbody>
+<tr><td><code>spec.set</code> (after cluster templating)</td><td><code>package.deploy.set</code></td></tr>
+<tr><td><code>spec.components</code></td><td><code>package.deploy.components</code></td></tr>
+<tr><td>the source’s <code>insecureSkipTLSVerify</code></td><td><code>insecure_skip_tls_verify</code></td></tr>
+<tr><td>the manager’s <code>--registry-plain-http</code></td><td><code>plain_http</code></td></tr>
+<tr><td>the manager’s <code>--cache-path</code></td><td><code>zarf_cache</code> and <code>tmp_dir</code> beneath</td></tr>
+</tbody>
+</table>
+</div>
+<p>Those keys, plus an emptyDir the controller mounts at <code>/tmp</code> automatically in CLI mode (the CLI writes scratch outside <code>tmp_dir</code> too), are what keep the CLI working under the deploy pod’s default read-only root filesystem - declare your own volume mounted at <code>/tmp</code> in <code>deployJob.volumeMounts</code> to replace the emptyDir. The container runs <code>zarf package deploy oci://&lt;repository@digest&gt; --confirm</code>; a removal under <code>deletionPolicy: Delete</code> runs <code>zarf package remove &lt;name&gt; --confirm</code> the same way.</p>
+<p><strong>A private registry CA works, with one mechanism worth knowing.</strong> When the package source declares one - <code>caBundleSecretRef</code>, <code>caBundleConfigMapRef</code>, or <code>fromZarfState</code> - the controller mounts the bundle beside the config and points <code>SSL_CERT_FILE</code> at it, which is how a Go binary like zarf trusts a CA no flag or config key can name. That variable <em>replaces</em> the image’s root store for the pod: fine against an internal registry, but it means a CLI-mode pod trusts your declared CA and nothing else.</p>
+<p><strong>The pod does not re-verify the Cosign signature, on purpose.</strong> Verification happened in the controller before the Job existed, and the digest in the deploy command pins the verified bytes - the same trust model as the default path. The zarf CLI may log a “signature not verified; continuing” style warning; that is this design working, not a gap.</p>
+<p><code>spec.values</code> (v1beta1 packages) travels the same way but not inside the config - zarf’s config file has no key for values, so the controller renders the document to its own key in the Secret and the Job passes <code>--values</code> pointing at the mounted file. The flag is marked beta in zarf v1.0 and does not exist before v1 - which costs nothing in practice, because a pre-1.0 binary cannot deploy the v1beta1 packages that values belong to either way.</p>
+<p><code>{{ .Cluster... }}</code> templating in <code>spec.set</code> works exactly as on the default path - rendering happens in the controller, before the config is written, so the pod still reads only files.</p>
+<h2 id="what-does-not-work-under-the-knob"><a class="header" href="#what-does-not-work-under-the-knob">What does not work under the knob</a></h2>
+<p>Admission or spec rendering refuses each of these rather than deploying something quietly different:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Declared with <code>deployJob.zarf</code></th><th>What happens</th></tr>
+</thead>
+<tbody>
+<tr><td><code>spec.init</code></td><td>Rejected at admission. Auto-init’s registry mode, port, and injector settings are SDK-level; initialize the cluster with a separate proxy</td></tr>
+<tr><td>A component <code>flavor</code></td><td>The spec refuses to render - flavors are a create-time concept in the CLI</td></tr>
+<tr><td>A <code>ZarfInitConfig</code> package</td><td>The spec refuses to render, for the same reason <code>spec.init</code> is rejected</td></tr>
+</tbody>
+</table>
+</div>
+<p>Two softer differences worth knowing:</p>
+<ul>
+<li><strong><code>status.deployedDigest</code> stays unset.</strong> The built-in subcommand reports the deployed package back through the pod termination message; the stock CLI writes none, so the release still reaches <code>Deployed</code> from the Job’s completion but without the digest echo. The digest that ran is still pinned in the Job’s own args.</li>
+<li><strong>A failure reports the CLI’s last output, not a structured error.</strong> CLI-mode containers carry <code>terminationMessagePolicy: FallbackToLogsOnError</code>, so the tail of zarf’s output lands in the release’s <code>Ready</code> condition message - enough to tell a pull failure from a Helm timeout without racing the Job’s garbage collection for pod logs.</li>
+<li><strong>The cluster must already be zarf-initialized.</strong> True of every deploy - the init-first gate holds a release with <code>WaitingForZarfState</code> either way - but with <code>spec.init</code> rejected under this knob, the init has to come from somewhere else: another proxy, or <code>zarf init</code> by hand.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="docsdev"><a class="header" href="#docsdev"><code>docs/dev/</code></a></h1>
 <p>Pages for the person <strong>changing</strong> this project: how it builds, how it is tested, how a release is cut, and what the task runner does. The audience is a contributor with the repository checked out, which is what separates this directory from <a href="guides/README.html"><code>docs/guides/</code></a>.</p>
 <h2 id="what-belongs-here"><a class="header" href="#what-belongs-here">What belongs here</a></h2>
@@ -1519,7 +1601,7 @@ Update <code>ZarfPackageRelease.status</code> and surface condition <code>Ready:
 </div>
 <p><code>spec.init</code> plus <code>spec.package</code> <em>is</em> a two-stage sequence: deploy this package with these components first, then that one. So stages are not a new concept to add. <strong>They are an existing concept with the 2 taken out</strong> - with one asymmetry the shape below preserves: the init half is gated on observed cluster state (<code>hasZarfState</code>), not on its position in the pair, and that distinction is load-bearing. See <a href="#init-stays-outside-the-stage-list">Init stays outside the stage list</a>.</p>
 <p>Two things follow that the first draft got wrong. Per-stage Job names are not a new pattern - a release already has three Jobs - so <code>&lt;release&gt;-&lt;stage&gt;-deploy</code> is the same trick with a wider suffix. And ordering is not wholly unimplemented either: init-before-deploy exists, it is simply not a loop.</p>
-<h2 id="the-shape-1"><a class="header" href="#the-shape-1">The shape</a></h2>
+<h2 id="the-shape-2"><a class="header" href="#the-shape-2">The shape</a></h2>
 <p>Two additions, both to types that already exist.</p>
 <p><strong>On <code>ZarfPackageProxy</code>:</strong> the sources hoisted so a version is declared once, an ordered list of stages over them, and <code>spec.init</code> reshaped into the init settings the next section describes.</p>
 <pre><code class="language-yaml">apiVersion: addons.colonel-byte.dev/v1alpha1
@@ -1822,7 +1904,7 @@ go run ./magefiles/core e2e:moveDown  # remove only that second cluster
 <tr><td>10</td><td><code>CNI on the workload cluster</code></td><td>Writes <code>dist/e2e/workload.kubeconfig</code>, applies Calico, waits for node <code>Ready</code>, labels the node for the registry’s affinity, removes the control-plane taint, installs local-path as the default StorageClass, and marks its namespace Pod-Security <code>privileged</code></td></tr>
 <tr><td>11</td><td><code>spike image in registry</code></td><td>Stages the busybox the Phase 0 assertions use</td></tr>
 <tr><td>12</td><td><code>fixture signing keypairs</code></td><td>Generates two Cosign keypairs into <code>dist/e2e/keys</code> - the signing pair, and an unrelated one for the bad-signature case</td></tr>
-<tr><td>13</td><td><code>fixture packages in registry</code></td><td>Builds and pushes five signed fixture packages through the vendored Zarf SDK - the app and drift pair, plus the two staged-sequence fixtures</td></tr>
+<tr><td>13</td><td><code>fixture packages in registry</code></td><td>Builds and pushes seven signed fixture packages through the vendored Zarf SDK - the app and drift pair, the two staged-sequence fixtures, and the legacy-CLI and values fixtures</td></tr>
 <tr><td>14</td><td><code>app fixture in the secure registry</code></td><td>Copies the app fixture from the plain registry into the secure one with oras - the SDK’s publish takes no credentials</td></tr>
 <tr><td>15</td><td><code>init package mirror</code></td><td>Copies the v1beta1 init package into the local registry, registry to registry. The one large transfer; skipped when already present</td></tr>
 <tr><td>16</td><td><code>zarf in the management cluster</code></td><td>Zarf-initializes the management cluster itself through the SDK, in proxy mode so Zarf issues a registry certificate - what <code>fromZarfState</code> reads. Labels the node for the registry’s affinity, and every existing namespace <code>zarf.dev/agent=ignore</code>, first</td></tr>
