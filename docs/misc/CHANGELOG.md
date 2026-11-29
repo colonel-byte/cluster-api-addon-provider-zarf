@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.4.0...v0.5.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** add deployJob.zarf knob to deploy with the stock zarf CLI ([#424](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/424))
+
+### Features
+
+* **api:** add deployJob.zarf knob to deploy with the stock zarf CLI ([#424](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/424)) ([ec5d7e6](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/ec5d7e6ad63fab189d4a1277968fbcd3b0918e44))
+
+
+### Documentation
+
+* **agents:** add legal section on licensing and DCO rules ([#423](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/423)) ([7cb983c](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/7cb983c41d0328976ccd25453839bf15a496f435))
+* **guides:** document stock-CLI deploys ([#426](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/426)) ([638c9ae](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/638c9ae78cc3211bb117d4bec21d8c897ebfdac6))
+
 ## [0.4.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.3.0...v0.4.0) (2026-11-28)
 
 
