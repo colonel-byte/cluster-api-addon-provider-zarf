@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-fbfa27b2.js";
+            window.path_to_searchindex_js = "../searchindex-bc6081b6.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-d92bbb7c.js"></script>
@@ -183,8 +183,22 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="changelog"><a class="header" href="#changelog">Changelog</a></h1>
-<h2 id="040-2026-11-28"><a class="header" href="#040-2026-11-28"><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.3.0...v0.4.0">0.4.0</a> (2026-11-28)</a></h2>
+<h2 id="050-2026-11-29"><a class="header" href="#050-2026-11-29"><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.4.0...v0.5.0">0.5.0</a> (2026-11-29)</a></h2>
 <h3 id="-breaking-changes"><a class="header" href="#-breaking-changes">⚠ BREAKING CHANGES</a></h3>
+<ul>
+<li><strong>api:</strong> add deployJob.zarf knob to deploy with the stock zarf CLI (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/424">#424</a>)</li>
+</ul>
+<h3 id="features"><a class="header" href="#features">Features</a></h3>
+<ul>
+<li><strong>api:</strong> add deployJob.zarf knob to deploy with the stock zarf CLI (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/424">#424</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/ec5d7e6ad63fab189d4a1277968fbcd3b0918e44">ec5d7e6</a>)</li>
+</ul>
+<h3 id="documentation"><a class="header" href="#documentation">Documentation</a></h3>
+<ul>
+<li><strong>agents:</strong> add legal section on licensing and DCO rules (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/423">#423</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/7cb983c41d0328976ccd25453839bf15a496f435">7cb983c</a>)</li>
+<li><strong>guides:</strong> document stock-CLI deploys (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/426">#426</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/638c9ae78cc3211bb117d4bec21d8c897ebfdac6">638c9ae</a>)</li>
+</ul>
+<h2 id="040-2026-11-28"><a class="header" href="#040-2026-11-28"><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.3.0...v0.4.0">0.4.0</a> (2026-11-28)</a></h2>
+<h3 id="-breaking-changes-1"><a class="header" href="#-breaking-changes-1">⚠ BREAKING CHANGES</a></h3>
 <ul>
 <li><strong>release-please:</strong> backfill metadata.yaml release series on the release PR (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/419">#419</a>)</li>
 </ul>
@@ -200,11 +214,11 @@
 <li><strong>renovate:</strong> change pr concurrent limit (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/417">#417</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/542d3c8e7c9d03689c36ff69b95b4c15c1cefa18">542d3c8</a>)</li>
 </ul>
 <h2 id="030-2026-11-28"><a class="header" href="#030-2026-11-28"><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.2.0...v0.3.0">0.3.0</a> (2026-11-28)</a></h2>
-<h3 id="-breaking-changes-1"><a class="header" href="#-breaking-changes-1">⚠ BREAKING CHANGES</a></h3>
+<h3 id="-breaking-changes-2"><a class="header" href="#-breaking-changes-2">⚠ BREAKING CHANGES</a></h3>
 <ul>
 <li><strong>api:</strong> make dependsOn a typed kind and name reference (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/383">#383</a>)</li>
 </ul>
-<h3 id="features"><a class="header" href="#features">Features</a></h3>
+<h3 id="features-1"><a class="header" href="#features-1">Features</a></h3>
 <ul>
 <li><strong>api:</strong> expose init registry mode, port, and injector image (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/388">#388</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/36794e987291398cc00f4f16a2dbfbd80561b3ef">36794e9</a>)</li>
 <li><strong>api:</strong> hoist packages and stages onto the proxy with normalized resolution (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/389">#389</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/1167da8fd659aaeb20cd4b4410065c29c1c191ee">1167da8</a>)</li>
@@ -222,7 +236,7 @@
 <ul>
 <li><strong>vendor:</strong> track gitignored vendored files and fail verifyVendor on new ones (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/407">#407</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/56f022c8c8f29494515fb0788a842e8cce54c190">56f022c</a>)</li>
 </ul>
-<h3 id="documentation"><a class="header" href="#documentation">Documentation</a></h3>
+<h3 id="documentation-1"><a class="header" href="#documentation-1">Documentation</a></h3>
 <ul>
 <li>correct the bootstrap guide and design staged proxies (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/382">#382</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/59dd13de51329961b1e16e11cd3c78ab183ce56a">59dd13d</a>)</li>
 <li>keep init outside the stage list and settle the registry knobs (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/387">#387</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/908ebc381ecaa8c5584ef96592a5553b86fb5344">908ebc3</a>)</li>
@@ -250,12 +264,12 @@
 <li>stop saving caches from merge-queue runs (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/402">#402</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/c2cc25651aa7b31fd97f233f79fb89583357f145">c2cc256</a>)</li>
 </ul>
 <h2 id="020-2026-11-26"><a class="header" href="#020-2026-11-26"><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.1.2...v0.2.0">0.2.0</a> (2026-11-26)</a></h2>
-<h3 id="-breaking-changes-2"><a class="header" href="#-breaking-changes-2">⚠ BREAKING CHANGES</a></h3>
+<h3 id="-breaking-changes-3"><a class="header" href="#-breaking-changes-3">⚠ BREAKING CHANGES</a></h3>
 <ul>
 <li>document the registry credential and CA fields (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/371">#371</a>)</li>
 <li>resolve registry credentials and CA bundles for package resolution (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/367">#367</a>)</li>
 </ul>
-<h3 id="features-1"><a class="header" href="#features-1">Features</a></h3>
+<h3 id="features-2"><a class="header" href="#features-2">Features</a></h3>
 <ul>
 <li><strong>api:</strong> add registry credentials, CA bundles and TLS options to the package source (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/365">#365</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/ce35510be9ca4f872b8c4388b8c2e7bf61f66411">ce35510</a>)</li>
 <li>mount the registry credentials and CA into deploy pods (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/368">#368</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/3730b2c89866652d9614990acceb8128d543f1b8">3730b2c</a>)</li>
@@ -265,7 +279,7 @@
 <ul>
 <li>wake releases blocked on another proxy’s deploy slot (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/375">#375</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/a8e71e1470baa9535b02e75a4ead066fa4e917ae">a8e71e1</a>)</li>
 </ul>
-<h3 id="documentation-1"><a class="header" href="#documentation-1">Documentation</a></h3>
+<h3 id="documentation-2"><a class="header" href="#documentation-2">Documentation</a></h3>
 <ul>
 <li>document the registry credential and CA fields (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/371">#371</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/c283132c2e834b1ff419a116f3cf97cd3a25ce0e">c283132</a>)</li>
 </ul>
@@ -280,7 +294,7 @@
 <li><strong>e2e:</strong> pin the workload Kubernetes version to kind’s node images (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/351">#351</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/f6511d7449f63aa1d3230612922085231d113d70">f6511d7</a>)</li>
 <li><strong>e2e:</strong> size the provider wait for a cold image pull (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/352">#352</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/a67bf0169a5800788e1cc2e26dc0884021c7cd83">a67bf01</a>)</li>
 </ul>
-<h3 id="documentation-2"><a class="header" href="#documentation-2">Documentation</a></h3>
+<h3 id="documentation-3"><a class="header" href="#documentation-3">Documentation</a></h3>
 <ul>
 <li>add getting-started and bootstrap-order guides (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/350">#350</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/31236c01a9476bb8f9491b2d06ad0287c66c432e">31236c0</a>)</li>
 <li><strong>dev:</strong> add an e2e walkthrough and a rule to keep it current (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/353">#353</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/984655893ff064a8944a4c3823a91b4384bb848f">9846558</a>)</li>
@@ -307,11 +321,11 @@
 <li>fix cosign public key (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/328">#328</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/e2535b2c8c9ec818d1590d0eda120770a2d027d3">e2535b2</a>)</li>
 </ul>
 <h2 id="010-2026-11-25"><a class="header" href="#010-2026-11-25"><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.0.1...v0.1.0">0.1.0</a> (2026-11-25)</a></h2>
-<h3 id="-breaking-changes-3"><a class="header" href="#-breaking-changes-3">⚠ BREAKING CHANGES</a></h3>
+<h3 id="-breaking-changes-4"><a class="header" href="#-breaking-changes-4">⚠ BREAKING CHANGES</a></h3>
 <ul>
 <li>harden the seed-then-manage handoff semantics (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/23">#23</a>)</li>
 </ul>
-<h3 id="features-2"><a class="header" href="#features-2">Features</a></h3>
+<h3 id="features-3"><a class="header" href="#features-3">Features</a></h3>
 <ul>
 <li>absorb deploy Job results into release status (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/60">#60</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/401ca180fcd4978675f602852faefb6afcd1663c">401ca18</a>)</li>
 <li>add controller manager and ZarfPackageProxy reconciler skeleton (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/4">#4</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/5053bbe94465d10bf9aada31cecf19cf48c8620a">5053bbe</a>)</li>
@@ -362,7 +376,7 @@
 <li><strong>resolver:</strong> keep the cosign key out of the package directory (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/172">#172</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/f045c69e58da0ab1faef0fca9312fa592766eacc">f045c69</a>)</li>
 <li>route release events to proxies via packageProxyRef (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/18">#18</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/a18a74bfa53264f3102471b68f50c55ff4acfd8a">a18a74b</a>)</li>
 </ul>
-<h3 id="documentation-3"><a class="header" href="#documentation-3">Documentation</a></h3>
+<h3 id="documentation-4"><a class="header" href="#documentation-4">Documentation</a></h3>
 <ul>
 <li>add the clusterctl provider contract (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/15">#15</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/31343b0baae7c4d4d2463eb62c636e3af5d326f7">31343b0</a>)</li>
 <li>add the Rancher Turtles install guide (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/39">#39</a>) (<a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/f16bcb2d8d55c7a43b6baf7c417365b30fdf6d6a">f16bcb2</a>)</li>
