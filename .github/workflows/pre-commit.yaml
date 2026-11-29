@@ -35,7 +35,7 @@ jobs:
       # markdown-table-padding and verify-vendor are deliberately NOT skipped: both are checks
       # rather than rewrites, and neither is covered anywhere else.
       - name: Run hooks
-        uses: j178/prek-action@7b101f8338a08d2bd6fdb3625e4e7692428763a3 # v3.1.1
+        uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
         with:
           # No restore-only mode, so merge-queue runs rebuild the hook environments rather
           # than save a cache from a ref that is deleted right after the run.
