@@ -185,6 +185,17 @@ func (r *ZarfPackageProxyReconciler) renderSpecs(proxy *addonsv1alpha1.ZarfPacka
 			return nil, err
 		}
 		files[st.specFileName] = raw
+		if useZarfBinary(proxy) {
+			cfg, err := spec.ZarfConfig(r.CachePath)
+			if err != nil {
+				return nil, err
+			}
+			files[deployspec.ZarfConfigFileName(st.name)] = cfg
+			if st.values != nil {
+				// Already cluster-templated above; the Job passes --values at this key.
+				files[deployspec.ValuesFileName(st.name)] = []byte(spec.Values)
+			}
+		}
 	}
 	if len(access.DockerConfigJSON) > 0 {
 		files[deployspec.DockerConfigFileName] = access.DockerConfigJSON

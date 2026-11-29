@@ -104,6 +104,67 @@ func (s Spec) Marshal() ([]byte, error) {
 	return yaml.Marshal(s)
 }
 
+// ZarfConfigFileName is the Secret key a stage's rendered zarf-config.yaml sits under when the
+// proxy's deployJob.zarf knob routes the deploy through the stock zarf CLI. The empty
+// name is the single-package form's, matching StageFileName's convention.
+func ZarfConfigFileName(stage string) string {
+	if stage == "" {
+		return "zarf-config.yaml"
+	}
+	return "zarf-config-" + stage + ".yaml"
+}
+
+// ValuesFileName is the Secret key a stage's rendered values document sits under in CLI mode,
+// handed to `zarf package deploy --values`. Values do not ride the zarf-config.yaml because
+// zarf's config file has no key for them - the flag is the only way in. The empty name is the
+// single-package form's, matching StageFileName's convention.
+func ValuesFileName(stage string) string {
+	if stage == "" {
+		return "values.yaml"
+	}
+	return "values-" + stage + ".yaml"
+}
+
+// ZarfConfig renders the document as the zarf-config.yaml the deployJob.zarf mode mounts
+// and points ZARF_CONFIG at. The keys are zarf's viper keys; cachePath keeps the CLI's cache
+// and temp writes on the cache volume, since the pod's root filesystem is read-only by default.
+// Values travel separately (ValuesFileName); fields with no CLI equivalent at all - component
+// flavors, the init-shaping knobs - refuse to render rather than being dropped.
+func (s Spec) ZarfConfig(cachePath string) ([]byte, error) {
+	if s.RegistryMode != "" || s.RegistryPort != 0 || s.InjectorImage != "" {
+		return nil, fmt.Errorf("init packages are not supported with deployJob.zarf - registry mode, port, and injector image are SDK-level settings")
+	}
+	names := make([]string, 0, len(s.Components))
+	for _, component := range s.Components {
+		if component.Flavor != "" {
+			return nil, fmt.Errorf("component %q selects flavor %q, which deployJob.zarf cannot honor - flavors are a create-time concept in the zarf CLI", component.Name, component.Flavor)
+		}
+		names = append(names, component.Name)
+	}
+
+	cfg := map[string]any{
+		"zarf_cache": cachePath,
+		"tmp_dir":    cachePath + "/tmp",
+	}
+	if s.PlainHTTP {
+		cfg["plain_http"] = true
+	}
+	if s.InsecureSkipTLSVerify {
+		cfg["insecure_skip_tls_verify"] = true
+	}
+	deploy := map[string]any{}
+	if len(names) > 0 {
+		deploy["components"] = strings.Join(names, ",")
+	}
+	if len(s.Set) > 0 {
+		deploy["set"] = s.Set
+	}
+	if len(deploy) > 0 {
+		cfg["package"] = map[string]any{"deploy": deploy}
+	}
+	return yaml.Marshal(cfg)
+}
+
 // Render substitutes `{{ .Cluster... }}` expressions in src against the target cluster's
 // object content. missingkey errors rather than writing "<no value>" into a deploy: a typo in
 // a template is a configuration error to surface, not a string to ship.
