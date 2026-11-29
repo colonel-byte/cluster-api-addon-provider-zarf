@@ -54,6 +54,17 @@ const (
 	stagePackageA = "e2e-stage-a"
 	stagePackageB = "e2e-stage-b"
 
+	// legacyPackage is the deployJob.zarf fixture for the old end of the CLI span: the same
+	// v1alpha1 variable-marked shape as the staged pair, but its own name, because the test
+	// deploying it with a pre-1.0 zarf CLI image must not share a deployed-package record with
+	// the staged tests.
+	legacyPackage = "e2e-legacy"
+
+	// valuesPackage is the deployJob.zarf fixture for the new end: a v1beta1 package whose one
+	// ConfigMap is go-templated from package values, with a values schema - what proves
+	// spec.values reaches the stock CLI through the rendered values file and --values.
+	valuesPackage = "e2e-values"
+
 	// fixtureVersion is the version every fixture declares, and driftAltVersion the second one
 	// the drift pair needs.
 	fixtureVersion  = "0.1.0"
@@ -192,6 +203,54 @@ data:
 	return zarfYAML, configMap
 }
 
+// valuesFixtureDefinition renders the values fixture: a zarf.dev/v1beta1 package whose one
+// ConfigMap manifest is go-templated (`enableTemplating`) from package values, with a default
+// values file and a JSON schema the deploy-time values are validated against. The marker value
+// defaults to "unset" so a deploy that never received spec.values is visible on the cluster.
+func valuesFixtureDefinition(name, version string) map[string]string {
+	return map[string]string{
+		"zarf.yaml": fmt.Sprintf(`apiVersion: zarf.dev/v1beta1
+kind: ZarfPackageConfig
+metadata:
+  name: %s
+  version: %s
+  description: CAAPZ e2e values fixture - one values-templated ConfigMap, schema-validated
+values:
+  files:
+    - values.yaml
+  schema: values.schema.json
+components:
+  - name: configmap
+    manifests:
+      - name: %s
+        namespace: default
+        enableTemplating: true
+        files:
+          - configmap.yaml
+`, name, version, name),
+		"values.yaml": "marker: unset\n",
+		"values.schema.json": `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "marker": {
+      "type": "string"
+    }
+  },
+  "required": ["marker"]
+}
+`,
+		"configmap.yaml": fmt.Sprintf(`apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: %s
+  namespace: default
+data:
+  marker: "{{ .Values.marker }}"
+`, name),
+	}
+}
+
 // seedFixturePackages builds every fixture package and pushes it to the local registry, signed
 // with the fixture key. Unconditionally rebuilt rather than probed for: create is cheap for a
 // manifest-only package, and a staleness probe gets the answer wrong exactly when a fixture
@@ -223,11 +282,15 @@ func seedFixturePackages() error {
 			return fmt.Errorf("creating fixture %s:%s: %w", fixture.name, fixture.version, err)
 		}
 	}
-	for _, name := range []string{stagePackageA, stagePackageB} {
+	for _, name := range []string{stagePackageA, stagePackageB, legacyPackage} {
 		zarfYAML, configMap := stagedFixtureDefinition(name, fixtureVersion)
-		if err := pushFixturePackage(name, fixtureVersion, zarfYAML, configMap); err != nil {
+		files := map[string]string{"zarf.yaml": zarfYAML, "configmap.yaml": configMap}
+		if err := pushFixturePackage(name, fixtureVersion, files); err != nil {
 			return fmt.Errorf("creating staged fixture %s:%s: %w", name, fixtureVersion, err)
 		}
+	}
+	if err := pushFixturePackage(valuesPackage, fixtureVersion, valuesFixtureDefinition(valuesPackage, fixtureVersion)); err != nil {
+		return fmt.Errorf("creating values fixture %s:%s: %w", valuesPackage, fixtureVersion, err)
 	}
 	return nil
 }
@@ -236,21 +299,20 @@ func seedFixturePackages() error {
 // package to the local registry.
 func createFixturePackage(name, version, marker string) error {
 	zarfYAML, configMap := fixtureDefinition(name, version, marker)
-	return pushFixturePackage(name, version, zarfYAML, configMap)
+	return pushFixturePackage(name, version, map[string]string{"zarf.yaml": zarfYAML, "configmap.yaml": configMap})
 }
 
-// pushFixturePackage writes one definition pair into the workdir and pushes the built, signed
-// package to the local registry.
-func pushFixturePackage(name, version, zarfYAML, configMap string) error {
+// pushFixturePackage writes one definition's files into the workdir and pushes the built,
+// signed package to the local registry.
+func pushFixturePackage(name, version string, files map[string]string) error {
 	dir := filepath.Join(workDir, "fixtures", name+"-"+version)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "zarf.yaml"), []byte(zarfYAML), 0o644); err != nil { //nolint:gosec // fixture
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(dir, "configmap.yaml"), []byte(configMap), 0o644); err != nil { //nolint:gosec // fixture
-		return err
+	for fileName, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, fileName), []byte(content), 0o644); err != nil { //nolint:gosec // fixture
+			return err
+		}
 	}
 
 	key, err := filepath.Abs(filepath.Join(keyDir(), "cosign.key"))
