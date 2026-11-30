@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-0e521a89.js";
+            window.path_to_searchindex_js = "../searchindex-9a85b846.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-d92bbb7c.js"></script>
@@ -233,8 +233,10 @@ go run ./magefiles/core e2e:moveDown  # remove only that second cluster
 </thead>
 <tbody>
 <tr><td>1</td><td><code>controller image</code></td><td>Builds the manager with the release <code>Dockerfile</code> against a goreleaser-shaped context, so it is the release recipe</td></tr>
-<tr><td>2</td><td><code>controller image into kind</code></td><td><code>kind load docker-image</code> into the management cluster</td></tr>
-<tr><td>3</td><td><code>controller manifests</code></td><td>Renders a workdir kustomize overlay over <code>config/default</code>, applies it, restarts the rollout, waits for it</td></tr>
+<tr><td>2</td><td><code>deployjob image</code></td><td>Builds the wolfi-base deploy-Job image with <code>containers/deployjob/Dockerfile</code> against a goreleaser-shaped context</td></tr>
+<tr><td>3</td><td><code>controller image into kind</code></td><td><code>kind load docker-image</code> into the management cluster</td></tr>
+<tr><td>4</td><td><code>deployjob image into kind</code></td><td><code>kind load docker-image</code> into the management cluster</td></tr>
+<tr><td>5</td><td><code>controller manifests</code></td><td>Renders a workdir kustomize overlay over <code>config/default</code>, applies it, restarts the rollout, waits for it</td></tr>
 </tbody>
 </table>
 </div>
@@ -271,6 +273,7 @@ go run ./magefiles/core e2e:moveDown  # remove only that second cluster
 <tr><td><code>controller.yaml</code></td><td>The rendered controller manifest <code>e2e:run</code> applied</td></tr>
 <tr><td><code>controller/</code></td><td>The kustomize overlay it was rendered from</td></tr>
 <tr><td><code>image/</code></td><td>The goreleaser-shaped build context for the controller image</td></tr>
+<tr><td><code>deployjob-image/</code></td><td>The goreleaser-shaped build context for the deploy-Job image</td></tr>
 <tr><td><code>keys/</code></td><td><code>cosign.key</code>/<code>cosign.pub</code> and <code>wrong.key</code>/<code>wrong.pub</code></td></tr>
 <tr><td><code>fixtures/</code></td><td>The generated fixture package definitions</td></tr>
 <tr><td><code>zarf-cache/</code></td><td>The SDK’s cache from building fixtures</td></tr>
