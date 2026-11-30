@@ -108,6 +108,9 @@ const (
 	// anywhere, so the tag needs no pin owner. Not :latest, so the kubelet's IfNotPresent
 	// default finds the loaded image instead of pulling.
 	controllerImage = "caapz-e2e/controller:dev"
+
+	// deployJobImage is the locally built wolfi-base deploy-Job image e2e:run kind-loads.
+	deployJobImage = "caapz-e2e/deployjob:dev"
 )
 
 // mgmtKubeconfig is where Up writes the management cluster's kubeconfig; e2e:run hands it to the
@@ -230,7 +233,9 @@ func Run() error {
 		run  func() error
 	}{
 		{"controller image", buildControllerImage},
+		{"deployjob image", buildDeployJobImage},
 		{"controller image into kind", loadControllerImage},
+		{"deployjob image into kind", loadDeployJobImage},
 		{"controller manifests", installController},
 	}
 	for _, step := range steps {
@@ -266,16 +271,26 @@ func buildControllerImage() error {
 	return release.BuildImage(controllerImage, filepath.Join(workDir, "image"))
 }
 
+// buildDeployJobImage builds the e2e deploy-Job image into the e2e workdir with
+// containers/deployjob/Dockerfile.
+func buildDeployJobImage() error {
+	return release.BuildDeployJobImage(deployJobImage, filepath.Join(workDir, "deployjob-image"))
+}
+
 func loadControllerImage() error {
 	return sh.RunV("kind", "load", "docker-image", controllerImage, "--name", mgmtCluster)
 }
 
+func loadDeployJobImage() error {
+	return sh.RunV("kind", "load", "docker-image", deployJobImage, "--name", mgmtCluster)
+}
+
 // controllerKustomization renders the e2e overlay over config/default: the locally built image,
-// and --registry-plain-http because the test registry speaks HTTP. The overlay lives in the
-// workdir so the working tree is never mutated the way release:manifests' kustomize-edit is.
-// The image match is the release reference, not manager.yaml's "controller" placeholder:
-// config/manager's own images transformer has already rewritten the placeholder by the time an
-// overlay transformer sees the output.
+// the locally built --deploy-image, and --registry-plain-http because the test registry speaks
+// HTTP. The overlay lives in the workdir so the working tree is never mutated the way
+// release:manifests' kustomize-edit is. The image match is the release reference, not
+// manager.yaml's "controller" placeholder: config/manager's own images transformer has already
+// rewritten the placeholder by the time an overlay transformer sees the output.
 func controllerKustomization() string {
 	return fmt.Sprintf(`apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -290,6 +305,9 @@ patches:`, release.ControllerImage) + `
       kind: Deployment
       name: controller-manager
     patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/args/2
+        value: --deploy-image=` + deployJobImage + `
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --registry-plain-http

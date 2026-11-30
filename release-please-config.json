@@ -50,6 +50,7 @@
         }
       ],
       "extra-files": [
+        "config/manager/manager.yaml",
         "docs/guides/getting-started.md",
         "docs/guides/rancher-turtles.md",
         "manifest/turtle/addon/kustomization.yaml",

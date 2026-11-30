@@ -54,8 +54,10 @@ Step 16 is the only step that changes the management cluster rather than adding 
 | # | Step                         | What it does                                                                                                      |
 | - | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | 1 | `controller image`           | Builds the manager with the release `Dockerfile` against a goreleaser-shaped context, so it is the release recipe |
-| 2 | `controller image into kind` | `kind load docker-image` into the management cluster                                                              |
-| 3 | `controller manifests`       | Renders a workdir kustomize overlay over `config/default`, applies it, restarts the rollout, waits for it         |
+| 2 | `deployjob image`            | Builds the wolfi-base deploy-Job image with `containers/deployjob/Dockerfile` against a goreleaser-shaped context |
+| 3 | `controller image into kind` | `kind load docker-image` into the management cluster                                                              |
+| 4 | `deployjob image into kind`  | `kind load docker-image` into the management cluster                                                              |
+| 5 | `controller manifests`       | Renders a workdir kustomize overlay over `config/default`, applies it, restarts the rollout, waits for it         |
 
 Then it runs `go test` in `test/e2e` with the environment the suite reads:
 
@@ -85,6 +87,7 @@ Everything lives in `dist/e2e/`, which is gitignored build output. Deleting the 
 | `controller.yaml`          | The rendered controller manifest `e2e:run` applied                                         |
 | `controller/`              | The kustomize overlay it was rendered from                                                 |
 | `image/`                   | The goreleaser-shaped build context for the controller image                               |
+| `deployjob-image/`         | The goreleaser-shaped build context for the deploy-Job image                               |
 | `keys/`                    | `cosign.key`/`cosign.pub` and `wrong.key`/`wrong.pub`                                      |
 | `fixtures/`                | The generated fixture package definitions                                                  |
 | `zarf-cache/`              | The SDK's cache from building fixtures                                                     |

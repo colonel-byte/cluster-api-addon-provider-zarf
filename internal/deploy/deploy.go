@@ -158,6 +158,8 @@ func Run(ctx context.Context, spec deployspec.Spec, cachePath string) Result {
 		return result
 	}
 	config.CommonOptions.TempDirectory = tmp
+	_ = os.Setenv("TMPDIR", tmp)
+	_ = os.Setenv("HOME", tmp)
 
 	loadOpts, deployOpts, err := Options(spec, cachePath)
 	if err != nil {

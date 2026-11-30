@@ -16,9 +16,10 @@
 # disk from spec.deployJob.volumes (see "Quirks worth knowing" in AGENTS.md). It does need a
 # small scratch volume: resolution writes a package's metadata layers to /tmp, which this
 # container's read-only root filesystem would otherwise refuse.
-# --deploy-image is left unset here: the manager reads the image its own pod runs and defaults
-# deploy Jobs to it, so the release pipeline's one rewrite of the container image below serves
-# both. The downward-API environment that makes it possible is on the container.
+# --deploy-image pins the wolfi-base deploy-Job image so deploy pods carry sh and zarf while
+# the controller itself stays on chainguard/static. release-please updates the tag on release.
+# POD_NAME and POD_NAMESPACE remain wired so the manager still falls back to its own pod image
+# when --deploy-image is omitted.
 ---
 apiVersion: v1
 kind: Namespace
@@ -52,13 +53,9 @@ spec:
           args:
             - --leader-elect
             - --metrics-bind-address=:8080
+            - --deploy-image=ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.5.2 # x-release-please-version
           env:
-            # --deploy-image is left unset, so the manager reads the image it is running from
-            # its own pod and hands that to every Job it stamps. That needs the pod's identity,
-            # and the downward API is the only way a container learns it. An image reference
-            # cannot be injected here directly: kustomize's image transformer rewrites
-            # container image fields, never args or env values, so a literal would be the one
-            # thing the release pipeline could not keep in step.
+            # Downward-API identity used as a fallback when --deploy-image is omitted.
             - name: POD_NAME
               valueFrom:
                 fieldRef:

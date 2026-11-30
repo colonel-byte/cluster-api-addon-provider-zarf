@@ -42,6 +42,8 @@ func RunRemove(ctx context.Context, name, cachePath string) Result {
 		return result
 	}
 	config.CommonOptions.TempDirectory = tmp
+	_ = os.Setenv("TMPDIR", tmp)
+	_ = os.Setenv("HOME", tmp)
 
 	c, err := cluster.New(ctx)
 	if err != nil {
