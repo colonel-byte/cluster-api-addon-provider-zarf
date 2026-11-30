@@ -21,6 +21,7 @@ package deploy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -160,8 +161,10 @@ func Run(ctx context.Context, spec deployspec.Spec, cachePath string) Result {
 		return result
 	}
 	config.CommonOptions.TempDirectory = tmp
-	_ = os.Setenv("TMPDIR", tmp)
-	_ = os.Setenv("HOME", tmp)
+	if err := errors.Join(os.Setenv("TMPDIR", tmp), os.Setenv("HOME", tmp)); err != nil {
+		result.Error = err.Error()
+		return result
+	}
 
 	loadOpts, deployOpts, err := Options(spec, cachePath)
 	if err != nil {

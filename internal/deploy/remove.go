@@ -16,6 +16,7 @@ package deploy
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -43,8 +44,10 @@ func RunRemove(ctx context.Context, name, cachePath string) Result {
 		return result
 	}
 	config.CommonOptions.TempDirectory = tmp
-	_ = os.Setenv("TMPDIR", tmp)
-	_ = os.Setenv("HOME", tmp)
+	if err := errors.Join(os.Setenv("TMPDIR", tmp), os.Setenv("HOME", tmp)); err != nil {
+		result.Error = err.Error()
+		return result
+	}
 
 	c, err := cluster.New(ctx)
 	if err != nil {
