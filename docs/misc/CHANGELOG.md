@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.5.1](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.5.0...v0.5.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **renovate:** re-tidy test/e2e as a post-upgrade task ([#433](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/433)) ([cfd1f06](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/cfd1f068907636aeb469a5d8f7f7980b8f4c5e0e))
+
+
+### Miscellaneous
+
+* **deps:** update all-actions ([#430](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/430)) ([b97527b](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/b97527b46ff654bca0cf55f9d48c527608cc5e29))
+* **deps:** update ghcr.io/renovatebot/renovate docker tag to v45.4.0 ([#431](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/431)) ([ac70e4d](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/ac70e4d998282d8c00e5f275678e5f5599f32ebb))
+* **deps:** update github.com/tailscale/hujson digest to cb690bb ([#429](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/429)) ([197d5c0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/197d5c0dcbe5e4a12b6bb9bcc1ee080e57816f07))
+* **deps:** update golang.org/x/exp digest to f63ec7c ([#400](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/400)) ([d69669d](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/d69669d3420ab95d2ca9a9041849caf96491764e))
+* **deps:** update golang.org/x/tools digest to 9aeae95 ([#435](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/435)) ([976b53e](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/976b53e5c316cf8f2499ea4a7f07630d8c589e38))
+* **deps:** update module github.com/aws/aws-sdk-go-v2/service/s3 to v1.117.0 ([#436](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/436)) ([ee7239c](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/ee7239c54a53d355beb226bc71941a70a37b15ba))
+* **deps:** update module github.com/fluxcd/cli-utils to v1.5.0 ([#413](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/413)) ([3ab0d04](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/3ab0d04c2a65cc6e593799ceefb104122d0235eb))
+* **deps:** update module github.com/fluxcd/pkg/apis/meta to v1.40.0 ([#414](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/414)) ([de7eb30](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/de7eb3052be5630e0f36346c0a9725e864291359))
+
+
+### CI/CD
+
+* **renovate:** move the hourly cron off the top of the hour ([#432](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/432)) ([bf7797c](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/bf7797c7e44890f8fb4caadc30277bd5785d8720))
+
 ## [0.5.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.4.0...v0.5.0) (2026-11-29)
 
 
