@@ -36,9 +36,18 @@ const Dir = "out"
 // tag. The manifests and the Zarf package both pin their tag onto it.
 const ControllerImage = "ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller"
 
+// DeployJobImage is the default deploy-Job image reference the release pipeline publishes,
+// without a tag.
+const DeployJobImage = "ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob"
+
 // ImageRef returns the controller image reference at the given tag.
 func ImageRef(tag string) string {
 	return ControllerImage + ":" + tag
+}
+
+// DeployJobImageRef returns the deploy-Job image reference at the given tag.
+func DeployJobImageRef(tag string) string {
+	return DeployJobImage + ":" + tag
 }
 
 // BuildImage compiles the manager for linux on the host architecture and builds ref with the
@@ -46,6 +55,16 @@ func ImageRef(tag string) string {
 // locally built image and the released image stay the same recipe. The binary and context land
 // under contextDir.
 func BuildImage(ref, contextDir string) error {
+	return buildImageFrom(filepath.Join("containers", "manager", "Dockerfile"), ref, contextDir)
+}
+
+// BuildDeployJobImage builds the deploy-Job image at ref with containers/deployjob/Dockerfile
+// using the same goreleaser-shaped context layout as BuildImage.
+func BuildDeployJobImage(ref, contextDir string) error {
+	return buildImageFrom(filepath.Join("containers", "deployjob", "Dockerfile"), ref, contextDir)
+}
+
+func buildImageFrom(dockerfile, ref, contextDir string) error {
 	platform := "linux/" + runtime.GOARCH
 	binDir := filepath.Join(contextDir, "linux", runtime.GOARCH)
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
@@ -59,7 +78,7 @@ func BuildImage(ref, contextDir string) error {
 		return fmt.Errorf("building the manager: %w", err)
 	}
 	docker := exec.Command("docker", "build",
-		"-f", filepath.Join("containers", "manager", "Dockerfile"),
+		"-f", dockerfile,
 		"--build-arg", "TARGETPLATFORM="+platform,
 		"-t", ref, contextDir)
 	docker.Stdout, docker.Stderr = os.Stdout, os.Stderr

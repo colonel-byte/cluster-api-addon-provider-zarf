@@ -262,22 +262,23 @@ func buildJob(proxy *addonsv1alpha1.ZarfPackageProxy, release *addonsv1alpha1.Za
 		// "the pod left no message" on the release; the fallback puts the CLI's last output
 		// where the controller already reads results from.
 		terminationPolicy = corev1.TerminationMessageFallbackToLogsOnError
+	}
 
-		// The CLI writes scratch outside tmp_dir (os.TempDir), and the pod's root filesystem
-		// is read-only by default - so /tmp gets an emptyDir unless the proxy mounts its own.
-		tmpProvided := false
-		for _, m := range opts.VolumeMounts {
-			if m.MountPath == "/tmp" {
-				tmpProvided = true
-			}
+	// Both the stock CLI and ./zarf / cmd actions in SDK mode can write scratch under /tmp
+	// while the pod's root filesystem is read-only by default - so /tmp gets an emptyDir
+	// unless the proxy mounts its own.
+	tmpProvided := false
+	for _, m := range opts.VolumeMounts {
+		if m.MountPath == "/tmp" {
+			tmpProvided = true
 		}
-		if !tmpProvided {
-			volumes = append(volumes, corev1.Volume{
-				Name:         "zarf-tmp",
-				VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
-			})
-			mounts = append(mounts, corev1.VolumeMount{Name: "zarf-tmp", MountPath: "/tmp"})
-		}
+	}
+	if !tmpProvided {
+		volumes = append(volumes, corev1.Volume{
+			Name:         "zarf-tmp",
+			VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+		})
+		mounts = append(mounts, corev1.VolumeMount{Name: "zarf-tmp", MountPath: "/tmp"})
 	}
 
 	return &batchv1.Job{

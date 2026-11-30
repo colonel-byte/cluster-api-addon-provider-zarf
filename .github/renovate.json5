@@ -285,11 +285,15 @@
     // so it gets a PR of its own rather than riding in a group. The Go module and the
     // annotated release pin (zarf.yaml, the publish workflow) describe the same version
     // and the deploy stack vendors the packager surface, so both names move together here.
-    // Below the ungrouping rule so the gomod half keeps its group.
+    // The agent image is the zarf CLI the deploy-Job Dockerfile copies in; the vendored SDK
+    // and that CLI share state and package formats, so its tag rides this PR too instead of
+    // the per-image docker branches the first rule hands out. Below the ungrouping rule so
+    // the gomod half keeps its group.
     {
       matchPackageNames: [
         "github.com/zarf-dev/zarf",
         "zarf-dev/zarf",
+        "ghcr.io/zarf-dev/zarf/agent",
       ],
       groupName: "zarf",
       groupSlug: "zarf",

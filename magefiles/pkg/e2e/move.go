@@ -63,6 +63,7 @@ func Move() error {
 		{"CAPI core + CAPD on the target", clusterctlInitTarget},
 		{"provider deployments available on the target", waitTargetProviders},
 		{"controller image into the target", loadControllerImageInto},
+		{"deployjob image into the target", loadDeployJobImageInto},
 		{"controller manifests on the target", installControllerOnTarget},
 	}
 	for _, step := range steps {
@@ -175,6 +176,10 @@ func waitTargetProviders() error {
 // source cluster is running.
 func loadControllerImageInto() error {
 	return sh.RunV("kind", "load", "docker-image", controllerImage, "--name", moveTargetCluster)
+}
+
+func loadDeployJobImageInto() error {
+	return sh.RunV("kind", "load", "docker-image", deployJobImage, "--name", moveTargetCluster)
 }
 
 func installControllerOnTarget() error {
