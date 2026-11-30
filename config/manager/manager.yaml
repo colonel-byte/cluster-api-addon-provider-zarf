@@ -53,7 +53,7 @@ spec:
           args:
             - --leader-elect
             - --metrics-bind-address=:8080
-            - --deploy-image=ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.5.2 # x-release-please-version
+            - --deploy-image=ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.6.0 # x-release-please-version
           env:
             # Downward-API identity used as a fallback when --deploy-image is omitted.
             - name: POD_NAME

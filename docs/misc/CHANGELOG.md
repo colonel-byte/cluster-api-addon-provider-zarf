@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.5.2...v0.6.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **deploy:** change default job image to one with shell ([#440](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/440))
+
+### Features
+
+* add spec.waitForWorkers to hold deploys until workers are ready ([#439](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/439)) ([e6fa776](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/e6fa7769b348d7a9ca654d5f014dc9c1a987a6fa))
+* **deploy:** change default job image to one with shell ([#440](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/440)) ([4d43add](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/4d43add1ad52dad816552abb215364d714e50169))
+
 ## [0.5.2](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.5.1...v0.5.2) (2026-11-30)
 
 
