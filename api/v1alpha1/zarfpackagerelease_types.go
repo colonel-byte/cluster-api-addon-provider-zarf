@@ -86,6 +86,9 @@ const (
 	// ReasonWaitingForActiveDeploy holds a ready release while another deploy or removal Job
 	// runs on its cluster - §6 step 6's one-Job-per-cluster rule.
 	ReasonWaitingForActiveDeploy = "WaitingForActiveDeploy"
+	// ReasonWaitingForWorkers holds a release with spec.waitForWorkers enabled until its
+	// Cluster reports WorkersAvailable: True with at least one ready worker replica.
+	ReasonWaitingForWorkers = "WaitingForWorkers"
 	// ReasonDeploying means this release's deploy Job is running.
 	ReasonDeploying = "Deploying"
 	// ReasonInitializing means this release's init Job is deploying spec.init.package to a

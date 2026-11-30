@@ -8,8 +8,8 @@
     "helpers:pinGitHubActionDigests",
   ],
 
-  assignees: [
-    "@A1994SC",
+  reviewers: [
+    "team:maintainers",
   ],
 
   // PR titles must pass the conventional-commit lint in .github/workflows/commitlint.yaml.
