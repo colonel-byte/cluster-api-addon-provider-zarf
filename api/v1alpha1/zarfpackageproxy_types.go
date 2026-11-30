@@ -660,6 +660,14 @@ type ZarfPackageProxySpec struct {
 	// +optional
 	// +kubebuilder:default=Delete
 	DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
+
+	// waitForWorkers holds initial deploy and auto-init Jobs until the Cluster reports
+	// WorkersAvailable: True with at least one ready worker replica. CAPI flips
+	// ControlPlaneInitialized before worker MachineDeployments join, so packages (or init
+	// registries) whose pods target worker or infrastructure nodes need this to avoid
+	// launching before those nodes exist.
+	// +optional
+	WaitForWorkers bool `json:"waitForWorkers,omitempty"`
 }
 
 // PackageResolution is one spec.packages entry's resolution verdict, keyed by its map key.

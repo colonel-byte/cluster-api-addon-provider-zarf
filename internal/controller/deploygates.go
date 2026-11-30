@@ -23,6 +23,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -66,6 +67,12 @@ func (r *ZarfPackageProxyReconciler) convergeDeploys(ctx context.Context, proxy 
 		}
 	}
 	return nil
+}
+
+func workersReady(cluster *clusterv1.Cluster) bool {
+	return meta.IsStatusConditionTrue(cluster.Status.Conditions, clusterv1.ClusterWorkersAvailableCondition) &&
+		cluster.Status.Workers != nil &&
+		ptr.Deref(cluster.Status.Workers.ReadyReplicas, 0) > 0
 }
 
 // applyOnceSupersededMessage reports whether an applied ApplyOnce release has been left behind
@@ -123,6 +130,13 @@ func (r *ZarfPackageProxyReconciler) convergeDeploy(ctx context.Context, proxy *
 	// DependenciesSatisfied condition already names why.
 	if dep := meta.FindStatusCondition(release.Status.Conditions, addonsv1alpha1.ConditionDependenciesSatisfied); dep != nil && dep.Status != metav1.ConditionTrue {
 		release.Status.Phase = addonsv1alpha1.PhasePending
+		return nil, nil
+	}
+
+	if proxy.Spec.WaitForWorkers && (release.Status.Phase == "" || release.Status.Phase == addonsv1alpha1.PhasePending) && !workersReady(cluster) {
+		release.Status.Phase = addonsv1alpha1.PhasePending
+		setReady(metav1.ConditionFalse, addonsv1alpha1.ReasonWaitingForWorkers,
+			"waiting for cluster workers to become available")
 		return nil, nil
 	}
 

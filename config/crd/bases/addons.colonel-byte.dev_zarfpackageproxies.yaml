@@ -3537,6 +3537,14 @@ spec:
                   structured values). String leaves support Go templates over the target Cluster, for
                   example "{{ .Cluster.metadata.name }}".
                 x-kubernetes-preserve-unknown-fields: true
+              waitForWorkers:
+                description: |-
+                  waitForWorkers holds initial deploy and auto-init Jobs until the Cluster reports
+                  WorkersAvailable: True with at least one ready worker replica. CAPI flips
+                  ControlPlaneInitialized before worker MachineDeployments join, so packages (or init
+                  registries) whose pods target worker or infrastructure nodes need this to avoid
+                  launching before those nodes exist.
+                type: boolean
             required:
             - clusterSelector
             type: object
