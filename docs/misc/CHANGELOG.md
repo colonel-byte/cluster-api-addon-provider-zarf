@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.5.1...v0.5.2) (2026-11-30)
+
+
+### Miscellaneous
+
+* **zarf:** make all components optional ([#437](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/437)) ([72c3d9b](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/72c3d9b94932d010730b5433d35dfcd3f6f8054b))
+
 ## [0.5.1](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.5.0...v0.5.1) (2026-11-30)
 
 
