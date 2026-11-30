@@ -33,6 +33,7 @@ components:
   # nothing would deploy nothing under `zarf package deploy --confirm`, which skips every
   # optional component without a word.
   - name: addon-provider
+    optional: true
     description: ZarfPackageProxy and ZarfPackageRelease CRDs and the controller, in caapz-system
     manifests:
       - name: addon-components
