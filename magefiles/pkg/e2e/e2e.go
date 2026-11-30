@@ -290,7 +290,10 @@ func loadDeployJobImage() error {
 // HTTP. The overlay lives in the workdir so the working tree is never mutated the way
 // release:manifests' kustomize-edit is. The image match is the release reference, not
 // manager.yaml's "controller" placeholder: config/manager's own images transformer has already
-// rewritten the placeholder by the time an overlay transformer sees the output.
+// rewritten the placeholder by the time an overlay transformer sees the output. The e2e
+// --deploy-image is appended, not patched over manager.yaml's by position: stdlib flag is
+// last-occurrence-wins for repeated string flags, and a positional JSON-patch path would
+// silently clobber the wrong arg if manager.yaml's args ever reordered.
 func controllerKustomization() string {
 	return fmt.Sprintf(`apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -305,8 +308,8 @@ patches:`, release.ControllerImage) + `
       kind: Deployment
       name: controller-manager
     patch: |-
-      - op: replace
-        path: /spec/template/spec/containers/0/args/2
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
         value: --deploy-image=` + deployJobImage + `
       - op: add
         path: /spec/template/spec/containers/0/args/-

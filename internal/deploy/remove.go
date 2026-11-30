@@ -35,7 +35,8 @@ func RunRemove(ctx context.Context, name, cachePath string) Result {
 	result := Result{Name: name}
 
 	// Removal actions stage through the same process-wide temp global as deploys; the pod's
-	// root filesystem is read-only, so point it into the cache volume.
+	// root filesystem is read-only, so point it into the cache volume. The Setenvs are
+	// process-global on purpose - see the matching comment in deploy.go's Run.
 	tmp := filepath.Join(cachePath, "tmp")
 	if err := os.MkdirAll(tmp, 0o700); err != nil {
 		result.Error = err.Error()

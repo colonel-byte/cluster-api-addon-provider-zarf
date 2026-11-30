@@ -151,7 +151,9 @@ func Run(ctx context.Context, spec deployspec.Spec, cachePath string) Result {
 	result := Result{Package: spec.Package}
 
 	// zarf stages temp workspaces via this process-wide global; the pod's root filesystem is
-	// read-only, so point it into the cache volume.
+	// read-only, so point it into the cache volume. The Setenvs below are process-global on
+	// purpose: this binary is a deploy Job's one-shot entrypoint, never run inside the
+	// controller, and cmd actions plus the system zarf CLI inherit TMPDIR/HOME from it.
 	tmp := filepath.Join(cachePath, "tmp")
 	if err := os.MkdirAll(tmp, 0o700); err != nil {
 		result.Error = err.Error()
