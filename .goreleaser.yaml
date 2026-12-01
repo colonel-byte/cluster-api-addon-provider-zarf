@@ -91,6 +91,17 @@ dockers_v2:
       - linux/amd64
       - linux/arm64
     dockerfile: containers/deployjob/Dockerfile
+  - id: deployjob-bash
+    ids:
+      - cluster-api-addon-provider-zarf
+    images:
+      - ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash
+    tags:
+      - "{{ .Version }}"
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    dockerfile: containers/deployjob-bash/Dockerfile
 
 checksum:
   name_template: "checksums.txt"

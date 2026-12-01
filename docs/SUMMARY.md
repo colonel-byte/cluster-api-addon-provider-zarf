@@ -9,8 +9,10 @@
 
 - [README](guides/README.md)
 - [bootstrap-order](guides/bootstrap-order.md)
+- [deployjob-bash](guides/deployjob-bash.md)
 - [getting-started](guides/getting-started.md)
 - [rancher-turtles](guides/rancher-turtles.md)
+- [sig-operator](guides/sig-operator.md)
 - [staged-packages](guides/staged-packages.md)
 - [values-and-secrets](guides/values-and-secrets.md)
 - [zarf-cli-deploys](guides/zarf-cli-deploys.md)

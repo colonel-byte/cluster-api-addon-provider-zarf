@@ -47,7 +47,7 @@ Each release publishes the provider three ways, all carrying the same component 
 
 - **clusterctl**: `addon-components.yaml` and `metadata.yaml` on the release page, fetched by name.
 - **Rancher Turtles / Cluster API Operator**: a `CAPIProvider` of type `addon`, from the release page, from in-cluster ConfigMaps, or from the OCI artifact at `ghcr.io/colonel-byte/turtle/addon-zarf` - see [the Rancher Turtles guide](docs/guides/rancher-turtles.md).
-- **Air-gapped**: a Zarf package at `ghcr.io/colonel-byte/zarf/cluster-api-addon-provider-zarf`, carrying the controller image and the manifest, cosign-signed. Its optional `rancher-turtle-artifacts` component pre-renders the Turtles install.
+- **Air-gapped**: a Zarf package at `ghcr.io/colonel-byte/zarf/cluster-api-addon-provider-zarf`, carrying the controller image and the manifest, cosign-signed. Its optional `rancher-turtle-artifacts` and `sig-operator-artifacts` components pre-render the install for Rancher Turtles and the plain Cluster API Operator respectively.
 
 The controller image is `ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller`, and everything is verifiable against [`cosign.pub`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/cosign.pub) at the repository root.
 
