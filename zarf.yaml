@@ -29,9 +29,8 @@ metadata:
   annotations:
     org.opencontainers.image.source: https://github.com/colonel-byte/cluster-api-addon-provider-zarf
 components:
-  # Not optional: this component is the provider, and a package whose only required content is
-  # nothing would deploy nothing under `zarf package deploy --confirm`, which skips every
-  # optional component without a word.
+  # tl;dr: every component is optional, so name what you want - a bare `--confirm` deploys
+  # nothing, silently.
   - name: addon-provider
     optional: true
     description: ZarfPackageProxy and ZarfPackageRelease CRDs and the controller, in caapz-system
@@ -43,22 +42,18 @@ components:
     images:
       - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller:0.6.1 # x-release-please-version
       - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.6.1 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.6.1 # x-release-please-version
 
   - name: rancher-turtle-artifacts
     description: The provider's components as one OCI artifact, which the Cluster API Operator and Rancher Turtles install from
-    # Opt-in from the moment it carries manifests: a CAPIProvider applied to a cluster whose
-    # Rancher Turtles CRDs are missing fails the component, and so the whole deploy, for
-    # everyone installing this with clusterctl instead. Turtles has to be on the cluster first.
+    # tl;dr: the fetchConfig ConfigMap plus the Turtles CAPIProvider, which fails on clusters
+    # without the Turtles CRDs - hence opt-in. See docs/guides/rancher-turtles.md.
     optional: true
     images:
       - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller:0.6.1 # x-release-please-version
       - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.6.1 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.6.1 # x-release-please-version
       - name: ghcr.io/colonel-byte/turtle/addon-zarf:v0.6.1 # x-release-please-version
-    # The ConfigMap a CAPIProvider with a `fetchConfig` selector reads its components out of,
-    # and the CAPIProvider itself - so the operator's ConfigMap install path needs no
-    # `kubectl create configmap` by hand on the inside. See docs/guides/rancher-turtles.md. No
-    # `namespace:` key: each object names its own, and Zarf creates it when it installs the
-    # generated Helm release.
     manifests:
       - name: addon
         serverSideApply: auto
@@ -67,3 +62,21 @@ components:
             - manifest/turtle/addon
         files:
           - manifest/turtle/capi-provider-addon.yaml
+
+  - name: sig-operator-artifacts
+    description: Components for the sig cluster-api-operator, without Rancher Turtles
+    # tl;dr: the same ConfigMap with an operator AddonProvider instead of the Turtles wrapper.
+    # Deploy this or rancher-turtle-artifacts, never both. See docs/guides/sig-operator.md.
+    optional: true
+    images:
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller:0.6.1 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.6.1 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.6.1 # x-release-please-version
+    manifests:
+      - name: addon
+        serverSideApply: auto
+        kustomize:
+          files:
+            - manifest/turtle/addon
+        files:
+          - manifest/operator/provider-addon.yaml

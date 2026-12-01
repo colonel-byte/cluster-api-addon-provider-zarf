@@ -51,8 +51,11 @@
       ],
       "extra-files": [
         "config/manager/manager.yaml",
+        "docs/guides/deployjob-bash.md",
         "docs/guides/getting-started.md",
         "docs/guides/rancher-turtles.md",
+        "docs/guides/sig-operator.md",
+        "manifest/operator/provider-addon.yaml",
         "manifest/turtle/addon/kustomization.yaml",
         "manifest/turtle/capi-provider-addon.yaml",
         "metadata.yaml",

@@ -13,13 +13,6 @@
 # limitations under the License.
 
 # syntax=docker/dockerfile:1
-
-# The deploy-Job image goreleaser's dockers_v2 block builds for --deploy-image. Unlike the
-# controller image (which stays shell-less on chainguard/static), deploy Jobs run on
-# wolfi-base with the stock zarf binary on PATH so packages with cmd actions - including
-# upstream's init package and ./zarf invocations - work out of the box.
-#
-# Both digests are pinned, and Renovate owns moving them.
 FROM cgr.dev/chainguard/wolfi-base:latest@sha256:f451ed0bb366a673c00f8c785c525714aee443096c7e2376b7b98aa0b74c88d7
 
 ARG TARGETPLATFORM
