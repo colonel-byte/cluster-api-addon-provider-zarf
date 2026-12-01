@@ -374,8 +374,13 @@ func (r *ZarfPackageProxyReconciler) releaseToProxies(ctx context.Context, obj c
 	if err := r.List(ctx, proxies, client.InNamespace(own.Namespace)); err != nil {
 		return requests
 	}
-	for _, proxy := range proxies.Items {
-		if proxy.Name != own.Name && slices.Contains(proxyDependencies(&proxy), own.Name) {
+	for i := range proxies.Items {
+		proxy := &proxies.Items[i]
+		dependencies, err := proxyDependencies(proxy, proxies.Items)
+		if err != nil {
+			continue
+		}
+		if proxy.Name != own.Name && slices.Contains(dependencies, own.Name) {
 			requests = append(requests, reconcile.Request{NamespacedName: types.NamespacedName{
 				Namespace: proxy.Namespace,
 				Name:      proxy.Name,

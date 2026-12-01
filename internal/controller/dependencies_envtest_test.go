@@ -44,7 +44,7 @@ func proxyRefs(names ...string) []addonsv1alpha1.DependencyReference {
 	return refs
 }
 
-func newTestProxy(t *testing.T, c client.Client, ns, name string, dependsOn []string) {
+func newTestProxy(t *testing.T, c client.Client, ns, name string, dependsOn []addonsv1alpha1.DependencyReference) {
 	t.Helper()
 	proxy := &addonsv1alpha1.ZarfPackageProxy{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
@@ -54,11 +54,28 @@ func newTestProxy(t *testing.T, c client.Client, ns, name string, dependsOn []st
 				Repository: "registry.internal/zarf/" + name,
 				Version:    "1.0.0",
 			},
-			DependsOn: proxyRefs(dependsOn...),
+			DependsOn: dependsOn,
 		},
 	}
 	if err := c.Create(t.Context(), proxy); err != nil {
 		t.Fatalf("unable to create proxy %s: %v", name, err)
+	}
+}
+
+// newInitializedCluster creates a tier=edge cluster with its control plane marked initialized.
+func newInitializedCluster(t *testing.T, c client.Client, ns, name string) {
+	t.Helper()
+	cluster := &clusterv1.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns, Labels: map[string]string{"tier": "edge"}},
+		Spec:       clusterv1.ClusterSpec{Paused: ptr.To(false)},
+	}
+	if err := c.Create(t.Context(), cluster); err != nil {
+		t.Fatalf("unable to create the Cluster: %v", err)
+	}
+	before := cluster.DeepCopy()
+	cluster.Status.Initialization = clusterv1.ClusterInitializationStatus{ControlPlaneInitialized: ptr.To(true)}
+	if err := c.Status().Patch(t.Context(), cluster, client.MergeFrom(before)); err != nil {
+		t.Fatalf("unable to mark the control plane initialized: %v", err)
 	}
 }
 
@@ -160,7 +177,7 @@ func TestDependencyVerdicts(t *testing.T) {
 		t.Fatalf("unable to mark the control plane initialized: %v", err)
 	}
 
-	newTestProxy(t, c, ns, "logging", []string{"csi"})
+	newTestProxy(t, c, ns, "logging", proxyRefs("csi"))
 
 	r := &ZarfPackageProxyReconciler{Client: c}
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: "logging"}}
@@ -233,6 +250,180 @@ func TestDependencyVerdicts(t *testing.T) {
 	}
 }
 
+// TestSelectorDependencyVerdicts drives the §5B verdict table for a selector entry: no matching
+// proxy, matches that never apply to this cluster, Any progression once one backend deploys, and
+// All holding until every applicable backend has.
+func TestSelectorDependencyVerdicts(t *testing.T) {
+	c := envtest.Client(t)
+	ns := envtest.Namespace(t, c)
+	newInitializedCluster(t, c, ns, "edge-1")
+
+	csiSelector := &metav1.LabelSelector{MatchLabels: map[string]string{"addon.zarf.dev/role": "csi"}}
+	newTestProxy(t, c, ns, "postgres", []addonsv1alpha1.DependencyReference{
+		{
+			Selector: csiSelector,
+		},
+	})
+
+	r := &ZarfPackageProxyReconciler{Client: c}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: "postgres"}}
+	verdict := func(t *testing.T) *metav1.Condition {
+		t.Helper()
+		if _, err := r.Reconcile(t.Context(), req); err != nil {
+			t.Fatalf("Reconcile: %v", err)
+		}
+		release := &addonsv1alpha1.ZarfPackageRelease{}
+		key := types.NamespacedName{Namespace: ns, Name: "postgres-edge-1"}
+		if err := c.Get(t.Context(), key, release); err != nil {
+			t.Fatalf("unable to read the dependent release: %v", err)
+		}
+		condition := meta.FindStatusCondition(release.Status.Conditions, addonsv1alpha1.ConditionDependenciesSatisfied)
+		if condition == nil {
+			t.Fatal("no DependenciesSatisfied condition on the dependent release")
+		}
+		return condition
+	}
+	newBackend := func(t *testing.T, name, tier string) *addonsv1alpha1.ZarfPackageProxy {
+		t.Helper()
+		backend := &addonsv1alpha1.ZarfPackageProxy{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      name,
+				Namespace: ns,
+				Labels:    map[string]string{"addon.zarf.dev/role": "csi"},
+			},
+			Spec: addonsv1alpha1.ZarfPackageProxySpec{
+				ClusterSelector: metav1.LabelSelector{MatchLabels: map[string]string{"tier": tier}},
+				Package: &addonsv1alpha1.ZarfPackageSource{
+					Repository: "registry.internal/zarf/" + name,
+					Version:    "1.0.0",
+				},
+			},
+		}
+		if err := c.Create(t.Context(), backend); err != nil {
+			t.Fatalf("unable to create backend %s: %v", name, err)
+		}
+		return backend
+	}
+	deployBackend := func(t *testing.T, name string) {
+		t.Helper()
+		if _, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: name}}); err != nil {
+			t.Fatalf("Reconcile %s: %v", name, err)
+		}
+		release := &addonsv1alpha1.ZarfPackageRelease{}
+		if err := c.Get(t.Context(), types.NamespacedName{Namespace: ns, Name: name + "-edge-1"}, release); err != nil {
+			t.Fatalf("unable to read the %s release: %v", name, err)
+		}
+		before := release.DeepCopy()
+		release.Status.Phase = addonsv1alpha1.PhaseDeployed
+		if err := c.Status().Patch(t.Context(), release, client.MergeFrom(before)); err != nil {
+			t.Fatalf("unable to mark the %s release deployed: %v", name, err)
+		}
+	}
+
+	// Nothing carries the role label.
+	if got := verdict(t); got.Status != metav1.ConditionFalse || got.Reason != addonsv1alpha1.ReasonDependencyNotFound {
+		t.Fatalf("verdict = %s/%s, want False/%s", got.Status, got.Reason, addonsv1alpha1.ReasonDependencyNotFound)
+	}
+
+	// A backend matches the selector, but its clusterSelector never matches this cluster.
+	ebs := newBackend(t, "csi-ebs", "core")
+	if got := verdict(t); got.Status != metav1.ConditionFalse || got.Reason != addonsv1alpha1.ReasonDependencyNotApplicable {
+		t.Fatalf("verdict = %s/%s, want False/%s", got.Status, got.Reason, addonsv1alpha1.ReasonDependencyNotApplicable)
+	}
+
+	// It applies here, but its release is pending.
+	beforeSelector := ebs.DeepCopy()
+	ebs.Spec.ClusterSelector = metav1.LabelSelector{MatchLabels: map[string]string{"tier": "edge"}}
+	if err := c.Patch(t.Context(), ebs, client.MergeFrom(beforeSelector)); err != nil {
+		t.Fatalf("unable to retarget csi-ebs: %v", err)
+	}
+	if _, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: "csi-ebs"}}); err != nil {
+		t.Fatalf("Reconcile csi-ebs: %v", err)
+	}
+	if got := verdict(t); got.Status != metav1.ConditionFalse || got.Reason != addonsv1alpha1.ReasonWaitingForDependency {
+		t.Fatalf("verdict = %s/%s, want False/%s", got.Status, got.Reason, addonsv1alpha1.ReasonWaitingForDependency)
+	}
+
+	// Any: one deployed backend satisfies the entry, even beside a second pending one.
+	deployBackend(t, "csi-ebs")
+	newBackend(t, "csi-rook-ceph", "edge")
+	if _, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: "csi-rook-ceph"}}); err != nil {
+		t.Fatalf("Reconcile csi-rook-ceph: %v", err)
+	}
+	if got := verdict(t); got.Status != metav1.ConditionTrue || got.Reason != addonsv1alpha1.ReasonDependenciesSatisfied {
+		t.Fatalf("verdict = %s/%s, want True/%s", got.Status, got.Reason, addonsv1alpha1.ReasonDependenciesSatisfied)
+	}
+
+	// All: the pending backend holds the entry until it too deploys.
+	postgres := &addonsv1alpha1.ZarfPackageProxy{}
+	if err := c.Get(t.Context(), req.NamespacedName, postgres); err != nil {
+		t.Fatalf("unable to read the dependent proxy: %v", err)
+	}
+	beforePolicy := postgres.DeepCopy()
+	postgres.Spec.DependsOn[0].MatchPolicy = addonsv1alpha1.DependencyMatchAll
+	if err := c.Patch(t.Context(), postgres, client.MergeFrom(beforePolicy)); err != nil {
+		t.Fatalf("unable to set matchPolicy All: %v", err)
+	}
+	if got := verdict(t); got.Status != metav1.ConditionFalse || got.Reason != addonsv1alpha1.ReasonWaitingForDependency {
+		t.Fatalf("verdict = %s/%s, want False/%s", got.Status, got.Reason, addonsv1alpha1.ReasonWaitingForDependency)
+	}
+	deployBackend(t, "csi-rook-ceph")
+	if got := verdict(t); got.Status != metav1.ConditionTrue || got.Reason != addonsv1alpha1.ReasonDependenciesSatisfied {
+		t.Fatalf("verdict = %s/%s, want True/%s", got.Status, got.Reason, addonsv1alpha1.ReasonDependenciesSatisfied)
+	}
+}
+
+// TestSelectorDependencyCycle checks that a selector entry matching the proxy's own labels is a
+// self-edge: DependenciesValid: False and nothing stamped, the §5C contract.
+func TestSelectorDependencyCycle(t *testing.T) {
+	c := envtest.Client(t)
+	ns := envtest.Namespace(t, c)
+	newInitializedCluster(t, c, ns, "edge-1")
+
+	proxy := &addonsv1alpha1.ZarfPackageProxy{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "db",
+			Namespace: ns,
+			Labels:    map[string]string{"addon.zarf.dev/role": "db"},
+		},
+		Spec: addonsv1alpha1.ZarfPackageProxySpec{
+			ClusterSelector: metav1.LabelSelector{MatchLabels: map[string]string{"tier": "edge"}},
+			Package: &addonsv1alpha1.ZarfPackageSource{
+				Repository: "registry.internal/zarf/db",
+				Version:    "1.0.0",
+			},
+			DependsOn: []addonsv1alpha1.DependencyReference{
+				{
+					Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"addon.zarf.dev/role": "db"}},
+				},
+			},
+		},
+	}
+	if err := c.Create(t.Context(), proxy); err != nil {
+		t.Fatalf("unable to create the proxy: %v", err)
+	}
+
+	r := &ZarfPackageProxyReconciler{Client: c}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: "db"}}
+	if _, err := r.Reconcile(t.Context(), req); err != nil {
+		t.Fatalf("Reconcile: %v", err)
+	}
+	if err := c.Get(t.Context(), req.NamespacedName, proxy); err != nil {
+		t.Fatalf("unable to re-read the proxy: %v", err)
+	}
+	condition := meta.FindStatusCondition(proxy.Status.Conditions, addonsv1alpha1.ConditionDependenciesValid)
+	if condition == nil || condition.Status != metav1.ConditionFalse || condition.Reason != addonsv1alpha1.ReasonDependencyCycle {
+		t.Fatalf("DependenciesValid = %+v, want False/%s", condition, addonsv1alpha1.ReasonDependencyCycle)
+	}
+	releases := &addonsv1alpha1.ZarfPackageReleaseList{}
+	if err := c.List(t.Context(), releases, client.InNamespace(ns)); err != nil {
+		t.Fatalf("unable to list releases: %v", err)
+	}
+	if len(releases.Items) != 0 {
+		t.Fatalf("a cycle member stamped %d releases, want 0", len(releases.Items))
+	}
+}
+
 // TestDependencyCycle checks §5C: a cycle member reports DependenciesValid: False and stamps no
 // release, and breaking the cycle clears both.
 func TestDependencyCycle(t *testing.T) {
@@ -252,8 +443,8 @@ func TestDependencyCycle(t *testing.T) {
 		t.Fatalf("unable to mark the control plane initialized: %v", err)
 	}
 
-	newTestProxy(t, c, ns, "a", []string{"b"})
-	newTestProxy(t, c, ns, "b", []string{"a"})
+	newTestProxy(t, c, ns, "a", proxyRefs("b"))
+	newTestProxy(t, c, ns, "b", proxyRefs("a"))
 
 	r := &ZarfPackageProxyReconciler{Client: c}
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: "a"}}

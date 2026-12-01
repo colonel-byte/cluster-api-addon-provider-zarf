@@ -17,6 +17,8 @@ package controller
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -29,26 +31,54 @@ import (
 	addonsv1alpha1 "github.com/colonel-byte/cluster-api-addon-provider-zarf/api/v1alpha1"
 )
 
-// proxyDependencies is the names of the ZarfPackageProxies a proxy waits for, which is every
-// dependsOn entry of that kind and no other. One helper so the cycle walk, the per-cluster
-// verdict and the watch fan-out cannot disagree about what an entry means.
-func proxyDependencies(proxy *addonsv1alpha1.ZarfPackageProxy) []string {
+// proxyDependencies is the names of the ZarfPackageProxies a proxy waits for: every dependsOn
+// entry of that kind and no other, with selector entries resolved against namespaceProxies - the
+// proxy's namespace listed once by the caller (informer cache, no API round trips - §5C). One
+// helper so the cycle walk, the per-cluster verdict and the watch fan-out cannot disagree about
+// what an entry means.
+func proxyDependencies(proxy *addonsv1alpha1.ZarfPackageProxy, namespaceProxies []addonsv1alpha1.ZarfPackageProxy) ([]string, error) {
 	names := make([]string, 0, len(proxy.Spec.DependsOn))
 	for _, entry := range proxy.Spec.DependsOn {
-		if entry.ProxyKind() {
+		if !entry.ProxyKind() {
+			continue
+		}
+		if entry.Selector == nil {
 			names = append(names, entry.Name)
+			continue
+		}
+		selector, err := metav1.LabelSelectorAsSelector(entry.Selector)
+		if err != nil {
+			return nil, err
+		}
+		for i := range namespaceProxies {
+			if selector.Matches(labels.Set(namespaceProxies[i].Labels)) {
+				names = append(names, namespaceProxies[i].Name)
+			}
 		}
 	}
-	return names
+	return names, nil
 }
 
 // inDependencyCycle reports whether the proxy is a member of a dependsOn cycle, by following
 // dependsOn edges through the namespace's proxies (informer cache, no API round trips - §5C) and
-// asking whether the proxy can reach itself. Missing proxies are dead ends here, not errors; the
-// per-cluster verdict (§5B) is what names them.
+// asking whether the proxy can reach itself. A selector entry matching the proxy's own labels is
+// a self-edge and so a cycle. Missing proxies are dead ends here, not errors; the per-cluster
+// verdict (§5B) is what names them.
 func (r *ZarfPackageProxyReconciler) inDependencyCycle(ctx context.Context, proxy *addonsv1alpha1.ZarfPackageProxy) (bool, error) {
+	namespaceProxies := &addonsv1alpha1.ZarfPackageProxyList{}
+	if err := r.List(ctx, namespaceProxies, client.InNamespace(proxy.Namespace)); err != nil {
+		return false, err
+	}
+	byName := make(map[string]*addonsv1alpha1.ZarfPackageProxy, len(namespaceProxies.Items))
+	for i := range namespaceProxies.Items {
+		byName[namespaceProxies.Items[i].Name] = &namespaceProxies.Items[i]
+	}
+
 	visited := map[string]bool{}
-	frontier := proxyDependencies(proxy)
+	frontier, err := proxyDependencies(proxy, namespaceProxies.Items)
+	if err != nil {
+		return false, err
+	}
 	for len(frontier) > 0 {
 		name := frontier[len(frontier)-1]
 		frontier = frontier[:len(frontier)-1]
@@ -60,15 +90,15 @@ func (r *ZarfPackageProxyReconciler) inDependencyCycle(ctx context.Context, prox
 		}
 		visited[name] = true
 
-		dep := &addonsv1alpha1.ZarfPackageProxy{}
-		err := r.Get(ctx, types.NamespacedName{Namespace: proxy.Namespace, Name: name}, dep)
-		if apierrors.IsNotFound(err) {
+		dep, ok := byName[name]
+		if !ok {
 			continue
 		}
+		deps, err := proxyDependencies(dep, namespaceProxies.Items)
 		if err != nil {
 			return false, err
 		}
-		frontier = append(frontier, proxyDependencies(dep)...)
+		frontier = append(frontier, deps...)
 	}
 	return false, nil
 }
@@ -101,6 +131,17 @@ func (r *ZarfPackageProxyReconciler) dependencyVerdict(ctx context.Context, prox
 			return failed(addonsv1alpha1.ReasonDependencyNotFound,
 				fmt.Sprintf("dependency %q is of kind %s, which this controller cannot resolve", entry.Name, entry.Kind)), nil
 		}
+		if entry.Selector != nil {
+			condition, err := r.selectorVerdict(ctx, proxy, entry, cluster, failed)
+			if err != nil || condition != nil {
+				if err != nil {
+					return metav1.Condition{}, err
+				}
+				return *condition, nil
+			}
+			continue
+		}
+
 		name := entry.Name
 		dep := &addonsv1alpha1.ZarfPackageProxy{}
 		err := r.Get(ctx, types.NamespacedName{Namespace: proxy.Namespace, Name: name}, dep)
@@ -112,26 +153,111 @@ func (r *ZarfPackageProxyReconciler) dependencyVerdict(ctx context.Context, prox
 			return metav1.Condition{}, err
 		}
 
-		selector, err := metav1.LabelSelectorAsSelector(&dep.Spec.ClusterSelector)
+		applicable, err := clusterApplicable(dep, cluster)
 		if err != nil {
 			return metav1.Condition{}, err
 		}
-		if !selector.Matches(labels.Set(cluster.Labels)) {
+		if !applicable {
 			return failed(addonsv1alpha1.ReasonDependencyNotApplicable,
 				fmt.Sprintf("dependency %q exists but its selector never matches cluster %s", name, cluster.Name)), nil
 		}
 
-		release, err := r.findRelease(ctx, types.NamespacedName{Namespace: proxy.Namespace, Name: name}, cluster)
+		deployed, err := r.dependencyDeployed(ctx, dep, cluster)
 		if err != nil {
 			return metav1.Condition{}, err
 		}
-		if release == nil ||
-			(release.Status.Phase != addonsv1alpha1.PhaseDeployed && release.Status.Phase != addonsv1alpha1.PhaseCompleted) {
+		if !deployed {
 			return failed(addonsv1alpha1.ReasonWaitingForDependency,
 				fmt.Sprintf("dependency %q is not yet deployed on cluster %s", name, cluster.Name)), nil
 		}
 	}
 	return satisfied, nil
+}
+
+// selectorVerdict resolves one selector entry for one cluster: the §5B table with the proxy
+// lookup generalized to a label match. It keeps the §5B invariant that a dependency that cannot
+// be satisfied here is a named error, never a silent wait - no match is DependencyNotFound, and
+// matches whose clusterSelectors all miss this cluster are DependencyNotApplicable. A nil
+// condition with a nil error means the entry is satisfied.
+func (r *ZarfPackageProxyReconciler) selectorVerdict(ctx context.Context, proxy *addonsv1alpha1.ZarfPackageProxy, entry addonsv1alpha1.DependencyReference, cluster *clusterv1.Cluster, failed func(reason, message string) metav1.Condition) (*metav1.Condition, error) {
+	selector, err := metav1.LabelSelectorAsSelector(entry.Selector)
+	if err != nil {
+		return nil, err
+	}
+	matches := &addonsv1alpha1.ZarfPackageProxyList{}
+	if err := r.List(ctx, matches, client.InNamespace(proxy.Namespace),
+		client.MatchingLabelsSelector{Selector: selector}); err != nil {
+		return nil, err
+	}
+	if len(matches.Items) == 0 {
+		condition := failed(addonsv1alpha1.ReasonDependencyNotFound,
+			fmt.Sprintf("dependency selector %q matches no ZarfPackageProxy in namespace %s",
+				metav1.FormatLabelSelector(entry.Selector), proxy.Namespace))
+		return &condition, nil
+	}
+
+	applicable := make([]*addonsv1alpha1.ZarfPackageProxy, 0, len(matches.Items))
+	for i := range matches.Items {
+		ok, err := clusterApplicable(&matches.Items[i], cluster)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			applicable = append(applicable, &matches.Items[i])
+		}
+	}
+	if len(applicable) == 0 {
+		condition := failed(addonsv1alpha1.ReasonDependencyNotApplicable,
+			fmt.Sprintf("dependency selector %q matches %d proxies but none of their selectors match cluster %s",
+				metav1.FormatLabelSelector(entry.Selector), len(matches.Items), cluster.Name))
+		return &condition, nil
+	}
+
+	waiting := make([]string, 0, len(applicable))
+	for _, dep := range applicable {
+		deployed, err := r.dependencyDeployed(ctx, dep, cluster)
+		if err != nil {
+			return nil, err
+		}
+		if !deployed {
+			waiting = append(waiting, dep.Name)
+		}
+	}
+	slices.Sort(waiting)
+	switch {
+	case entry.MatchPolicy == addonsv1alpha1.DependencyMatchAll && len(waiting) > 0:
+		condition := failed(addonsv1alpha1.ReasonWaitingForDependency,
+			fmt.Sprintf("dependencies %s are not yet deployed on cluster %s (matchPolicy All)",
+				strings.Join(waiting, ", "), cluster.Name))
+		return &condition, nil
+	case entry.MatchPolicy != addonsv1alpha1.DependencyMatchAll && len(waiting) == len(applicable):
+		condition := failed(addonsv1alpha1.ReasonWaitingForDependency,
+			fmt.Sprintf("none of the dependencies %s is yet deployed on cluster %s",
+				strings.Join(waiting, ", "), cluster.Name))
+		return &condition, nil
+	}
+	return nil, nil
+}
+
+// clusterApplicable reports whether the dependency proxy's clusterSelector matches the cluster's
+// labels - whether the dependency can ever be satisfied there.
+func clusterApplicable(dep *addonsv1alpha1.ZarfPackageProxy, cluster *clusterv1.Cluster) (bool, error) {
+	selector, err := metav1.LabelSelectorAsSelector(&dep.Spec.ClusterSelector)
+	if err != nil {
+		return false, err
+	}
+	return selector.Matches(labels.Set(cluster.Labels)), nil
+}
+
+// dependencyDeployed reports whether the dependency proxy's release on the cluster is Deployed
+// or Completed - the phases a dependent may build on.
+func (r *ZarfPackageProxyReconciler) dependencyDeployed(ctx context.Context, dep *addonsv1alpha1.ZarfPackageProxy, cluster *clusterv1.Cluster) (bool, error) {
+	release, err := r.findRelease(ctx, client.ObjectKeyFromObject(dep), cluster)
+	if err != nil {
+		return false, err
+	}
+	return release != nil &&
+		(release.Status.Phase == addonsv1alpha1.PhaseDeployed || release.Status.Phase == addonsv1alpha1.PhaseCompleted), nil
 }
 
 // findRelease returns the release realizing the given proxy on the given cluster, or nil. Found
