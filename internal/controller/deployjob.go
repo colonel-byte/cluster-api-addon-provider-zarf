@@ -101,7 +101,7 @@ func BuildDeployJob(proxy *addonsv1alpha1.ZarfPackageProxy, release *addonsv1alp
 			ref = pinnedRef(resolution.ResolvedRef, resolution.ResolvedDigest)
 		}
 		args = []string{"package", "deploy", "oci://" + ref, "--confirm"}
-		if st.values != nil {
+		if st.values != nil || len(st.valuesFrom) > 0 {
 			// The rendered values document, beside the config in the spec Secret; zarf's
 			// config file has no key for values, so the flag is the only way in.
 			args = append(args, "--values", specMountPath+"/"+deployspec.ValuesFileName(st.name))

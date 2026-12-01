@@ -18,8 +18,10 @@ package controller
 import (
 	"context"
 	"slices"
+	"strings"
 
 	batchv1 "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -207,7 +209,66 @@ func (r *ZarfPackageProxyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// Deploy Jobs route to the proxy whose release owns them, so completion is absorbed
 		// on the event rather than on resync.
 		Watches(&batchv1.Job{}, handler.EnqueueRequestsFromMapFunc(r.jobToProxy)).
+		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.secretToProxies)).
+		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.configMapToProxies)).
 		Complete(r)
+}
+
+func (r *ZarfPackageProxyReconciler) secretToProxies(ctx context.Context, obj client.Object) []reconcile.Request {
+	return r.sourceObjectToProxies(ctx, obj, addonsv1alpha1.ValuesReferenceKindSecret)
+}
+
+func (r *ZarfPackageProxyReconciler) configMapToProxies(ctx context.Context, obj client.Object) []reconcile.Request {
+	return r.sourceObjectToProxies(ctx, obj, addonsv1alpha1.ValuesReferenceKindConfigMap)
+}
+
+// sourceObjectToProxies enqueues proxies whose valuesFrom or setFrom references the changed
+// Secret or ConfigMap (or uses a cluster-templated name in the object's namespace).
+func (r *ZarfPackageProxyReconciler) sourceObjectToProxies(ctx context.Context, obj client.Object, kind addonsv1alpha1.ValuesReferenceKind) []reconcile.Request {
+	proxies := &addonsv1alpha1.ZarfPackageProxyList{}
+	if err := r.List(ctx, proxies); err != nil {
+		return nil
+	}
+	var requests []reconcile.Request
+	for i := range proxies.Items {
+		proxy := &proxies.Items[i]
+		if proxyReferencesObject(proxy, kind, obj.GetNamespace(), obj.GetName(), r.SecretNamespaces) {
+			requests = append(requests, reconcile.Request{
+				NamespacedName: types.NamespacedName{
+					Namespace: proxy.Namespace,
+					Name:      proxy.Name,
+				},
+			})
+		}
+	}
+	return requests
+}
+
+func proxyReferencesObject(proxy *addonsv1alpha1.ZarfPackageProxy, kind addonsv1alpha1.ValuesReferenceKind, objNamespace, objName string, allowedNamespaces []string) bool {
+	matchesRef := func(refKind addonsv1alpha1.ValuesReferenceKind, refNamespace, refName string) bool {
+		if refKind != kind {
+			return false
+		}
+		key, err := (addonsv1alpha1.NamespacedReference{Name: refName, Namespace: refNamespace}).Key(proxy.Namespace, allowedNamespaces, "--secret-namespaces")
+		if err != nil || key.Namespace != objNamespace {
+			return false
+		}
+		return key.Name == objName || strings.Contains(refName, "{{")
+	}
+
+	for _, st := range effectiveStages(proxy) {
+		for _, src := range st.valuesFrom {
+			if matchesRef(src.Kind, src.Namespace, src.Name) {
+				return true
+			}
+		}
+		for _, src := range st.setFrom {
+			if matchesRef(src.Kind, src.Namespace, src.Name) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // jobToProxy maps a deploy Job event to the proxy whose release the Job realizes, through the

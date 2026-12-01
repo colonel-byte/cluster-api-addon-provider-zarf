@@ -87,20 +87,29 @@ func (r *ZarfPackageProxyReconciler) writeDeploySpecs(ctx context.Context, proxy
 			continue
 		}
 
-		files, renderErr := r.renderSpecs(proxy, cluster, initPackageRef, access)
+		files, renderReason, renderErr := r.renderSpecs(ctx, proxy, cluster, initPackageRef, access)
 		releaseBefore := release.DeepCopy()
 		if renderErr != nil {
+			if renderReason == "" {
+				return renderErr
+			}
 			meta.SetStatusCondition(&release.Status.Conditions, metav1.Condition{
 				Type:    addonsv1alpha1.ConditionDeploySpecReady,
 				Status:  metav1.ConditionFalse,
-				Reason:  addonsv1alpha1.ReasonRenderFailed,
+				Reason:  renderReason,
+				Message: renderErr.Error(),
+			})
+			meta.SetStatusCondition(&release.Status.Conditions, metav1.Condition{
+				Type:    addonsv1alpha1.ConditionReady,
+				Status:  metav1.ConditionFalse,
+				Reason:  renderReason,
 				Message: renderErr.Error(),
 			})
 			if err := r.patchStatus(ctx, release, releaseBefore); err != nil {
 				return err
 			}
 			log.Info("deploy spec rendering refused", "release", client.ObjectKeyFromObject(release),
-				"error", renderErr.Error())
+				"reason", renderReason, "error", renderErr.Error())
 			continue
 		}
 
@@ -144,15 +153,18 @@ func pinnedRef(ref, digest string) string {
 }
 
 // renderSpecs builds one cluster's deploy-spec files, substituting {{ .Cluster... }} in values
-// and set entries against the target cluster's object content: one document per normalized
-// stage under its stage's file name - deployspec.FileName itself for the single-package form -
-// and, when initPackageRef names a resolved init package, the auto-init spec under
-// deployspec.InitFileName (§6 step 5). A stage whose package has not resolved renders no
-// document yet; its Job is held on the missing file, not on a half-built one.
-func (r *ZarfPackageProxyReconciler) renderSpecs(proxy *addonsv1alpha1.ZarfPackageProxy, cluster *clusterv1.Cluster, initPackageRef string, access resolver.Options) (map[string][]byte, error) {
+// and set entries (plus referenced object names) against the target cluster's object content:
+// one document per normalized stage under its stage's file name - deployspec.FileName itself for
+// the single-package form - and, when initPackageRef names a resolved init package, the auto-init
+// spec under deployspec.InitFileName (§6 step 5). A stage whose package has not resolved renders
+// no document yet; its Job is held on the missing file, not on a half-built one.
+//
+// A non-empty refusalReason with a non-nil error is a configuration or missing-reference failure
+// to surface on the release rather than a transient API error to retry.
+func (r *ZarfPackageProxyReconciler) renderSpecs(ctx context.Context, proxy *addonsv1alpha1.ZarfPackageProxy, cluster *clusterv1.Cluster, initPackageRef string, access resolver.Options) (map[string][]byte, string, error) {
 	content, err := runtime.DefaultUnstructuredConverter.ToUnstructured(cluster)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	files := map[string][]byte{}
@@ -161,10 +173,10 @@ func (r *ZarfPackageProxyReconciler) renderSpecs(proxy *addonsv1alpha1.ZarfPacka
 		if resolution == nil {
 			continue
 		}
-		spec, err := buildSpec(pinnedRef(resolution.ResolvedRef, resolution.ResolvedDigest),
-			st.source.API, st.values, st.set, r.RegistryPlainHTTP, st.source.InsecureSkipTLSVerify, content)
+		spec, reason, err := r.buildStageSpec(ctx, proxy.Namespace, pinnedRef(resolution.ResolvedRef, resolution.ResolvedDigest),
+			st, r.RegistryPlainHTTP, st.source.InsecureSkipTLSVerify, content)
 		if err != nil {
-			return nil, err
+			return nil, reason, err
 		}
 		for _, component := range st.components {
 			spec.Components = append(spec.Components, deployspec.Component{
@@ -182,17 +194,17 @@ func (r *ZarfPackageProxyReconciler) renderSpecs(proxy *addonsv1alpha1.ZarfPacka
 		}
 		raw, err := spec.Marshal()
 		if err != nil {
-			return nil, err
+			return nil, addonsv1alpha1.ReasonRenderFailed, err
 		}
 		files[st.specFileName] = raw
 		if useZarfBinary(proxy) {
 			cfg, err := spec.ZarfConfig(r.CachePath)
 			if err != nil {
-				return nil, err
+				return nil, addonsv1alpha1.ReasonRenderFailed, err
 			}
 			files[deployspec.ZarfConfigFileName(st.name)] = cfg
-			if st.values != nil {
-				// Already cluster-templated above; the Job passes --values at this key.
+			if spec.Values != "" {
+				// Already resolved, merged, and cluster-templated above; the Job passes --values at this key.
 				files[deployspec.ValuesFileName(st.name)] = []byte(spec.Values)
 			}
 		}
@@ -209,7 +221,7 @@ func (r *ZarfPackageProxyReconciler) renderSpecs(proxy *addonsv1alpha1.ZarfPacka
 		source := initSource(proxy)
 		initSpec, err := buildSpec(initPackageRef, source.API, initOpts.Values, initOpts.Set, r.RegistryPlainHTTP, source.InsecureSkipTLSVerify, content)
 		if err != nil {
-			return nil, err
+			return nil, addonsv1alpha1.ReasonRenderFailed, err
 		}
 		for _, component := range initOpts.Components {
 			initSpec.Components = append(initSpec.Components, deployspec.Component{
@@ -220,11 +232,120 @@ func (r *ZarfPackageProxyReconciler) renderSpecs(proxy *addonsv1alpha1.ZarfPacka
 		applyInitSettings(&initSpec, initOpts)
 		initRaw, err := initSpec.Marshal()
 		if err != nil {
-			return nil, err
+			return nil, addonsv1alpha1.ReasonRenderFailed, err
 		}
 		files[deployspec.InitFileName] = initRaw
 	}
-	return files, nil
+	return files, "", nil
+}
+
+// buildStageSpec assembles one stage's deploy-spec document, resolving valuesFrom and setFrom
+// references before applying inline values and set (inline entries take precedence).
+func (r *ZarfPackageProxyReconciler) buildStageSpec(ctx context.Context, ownerNamespace, packageRef string, st stage, plainHTTP, insecureSkipTLSVerify bool, content map[string]any) (deployspec.Spec, string, error) {
+	spec := deployspec.Spec{
+		Package:               packageRef,
+		PackageAPI:            string(st.source.API),
+		PlainHTTP:             plainHTTP,
+		InsecureSkipTLSVerify: insecureSkipTLSVerify,
+	}
+
+	var valueDocs [][]byte
+	for _, src := range st.valuesFrom {
+		key := src.Key
+		if key == "" {
+			key = "values.yaml"
+		}
+		data, reason, err := r.readSourceKey(ctx, ownerNamespace, src.Kind, src.Name, src.Namespace, key, content)
+		if err != nil {
+			return deployspec.Spec{}, reason, err
+		}
+		valueDocs = append(valueDocs, data)
+	}
+	if st.values != nil {
+		rendered, err := deployspec.Render(string(st.values.Raw), content)
+		if err != nil {
+			return deployspec.Spec{}, addonsv1alpha1.ReasonRenderFailed, err
+		}
+		if len(valueDocs) > 0 {
+			valueDocs = append(valueDocs, []byte(rendered))
+		} else {
+			spec.Values = rendered
+		}
+	}
+	if len(valueDocs) > 0 {
+		merged, err := deployspec.MergeValues(valueDocs)
+		if err != nil {
+			return deployspec.Spec{}, addonsv1alpha1.ReasonRenderFailed, err
+		}
+		spec.Values = merged
+	}
+
+	if len(st.setFrom) > 0 || len(st.set) > 0 {
+		spec.Set = map[string]string{}
+		for _, src := range st.setFrom {
+			data, reason, err := r.readSourceKey(ctx, ownerNamespace, src.Kind, src.Name, src.Namespace, src.Key, content)
+			if err != nil {
+				return deployspec.Spec{}, reason, err
+			}
+			spec.Set[src.Variable] = string(data)
+		}
+		for key, value := range st.set {
+			rendered, err := deployspec.Render(value, content)
+			if err != nil {
+				return deployspec.Spec{}, addonsv1alpha1.ReasonRenderFailed, err
+			}
+			spec.Set[key] = rendered
+		}
+	}
+
+	return spec, "", nil
+}
+
+// readSourceKey reads a single key from a Secret or ConfigMap, templating the object name against
+// the target cluster and enforcing --secret-namespaces on cross-namespace references.
+func (r *ZarfPackageProxyReconciler) readSourceKey(ctx context.Context, ownerNamespace string, kind addonsv1alpha1.ValuesReferenceKind, name, namespace, key string, content map[string]any) ([]byte, string, error) {
+	renderedName, err := deployspec.Render(name, content)
+	if err != nil {
+		return nil, addonsv1alpha1.ReasonRenderFailed, err
+	}
+	ref := addonsv1alpha1.NamespacedReference{Name: renderedName, Namespace: namespace}
+	nn, err := ref.Key(ownerNamespace, r.SecretNamespaces, "--secret-namespaces")
+	if err != nil {
+		return nil, addonsv1alpha1.ReasonCrossNamespaceNotEnabled, err
+	}
+
+	switch kind {
+	case addonsv1alpha1.ValuesReferenceKindSecret:
+		secret := &corev1.Secret{}
+		if err := r.Get(ctx, nn, secret); err != nil {
+			if apierrors.IsNotFound(err) {
+				return nil, addonsv1alpha1.ReasonRenderFailed, fmt.Errorf("secret %s does not exist", nn)
+			}
+			return nil, "", err
+		}
+		val, ok := secret.Data[key]
+		if !ok {
+			return nil, addonsv1alpha1.ReasonRenderFailed, fmt.Errorf("secret %s has no key %q", nn, key)
+		}
+		return val, "", nil
+	case addonsv1alpha1.ValuesReferenceKindConfigMap:
+		cm := &corev1.ConfigMap{}
+		if err := r.Get(ctx, nn, cm); err != nil {
+			if apierrors.IsNotFound(err) {
+				return nil, addonsv1alpha1.ReasonRenderFailed, fmt.Errorf("configmap %s does not exist", nn)
+			}
+			return nil, "", err
+		}
+		if val, ok := cm.Data[key]; ok {
+			return []byte(val), "", nil
+		}
+		if val, ok := cm.BinaryData[key]; ok {
+			return val, "", nil
+		}
+		return nil, addonsv1alpha1.ReasonRenderFailed, fmt.Errorf("configmap %s has no key %q", nn, key)
+	default:
+		return nil, addonsv1alpha1.ReasonRenderFailed, fmt.Errorf("unsupported reference kind %q", kind)
+	}
 }
 
 // applyInitSettings copies spec.init's state-shaping knobs onto a document that deploys a

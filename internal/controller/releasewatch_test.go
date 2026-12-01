@@ -73,3 +73,49 @@ func TestReleaseToProxy(t *testing.T) {
 		t.Errorf("releaseToProxy() on a non-release = %v, want nil", reqs)
 	}
 }
+
+func TestProxyReferencesObject(t *testing.T) {
+	literalProxy := &addonsv1alpha1.ZarfPackageProxy{
+		ObjectMeta: metav1.ObjectMeta{Name: "app", Namespace: "fleet-default"},
+		Spec: addonsv1alpha1.ZarfPackageProxySpec{
+			Package: &addonsv1alpha1.ZarfPackageSource{Repository: "r", Version: "1.0.0", API: addonsv1alpha1.PackageAPIV1Alpha1},
+			ValuesFrom: []addonsv1alpha1.ValuesSource{
+				{Kind: addonsv1alpha1.ValuesReferenceKindSecret, Name: "app-values"},
+				{Kind: addonsv1alpha1.ValuesReferenceKindConfigMap, Name: "shared-cm", Namespace: "shared"},
+			},
+		},
+	}
+	templatedProxy := &addonsv1alpha1.ZarfPackageProxy{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-tmpl", Namespace: "fleet-default"},
+		Spec: addonsv1alpha1.ZarfPackageProxySpec{
+			Package: &addonsv1alpha1.ZarfPackageSource{Repository: "r", Version: "1.0.0", API: addonsv1alpha1.PackageAPIV1Alpha1},
+			SetFrom: []addonsv1alpha1.SetSource{
+				{Variable: "TLS", Kind: addonsv1alpha1.ValuesReferenceKindSecret, Name: "tls-{{ .Cluster.metadata.name }}", Key: "tls.key"},
+			},
+		},
+	}
+	tests := []struct {
+		name      string
+		proxy     *addonsv1alpha1.ZarfPackageProxy
+		kind      addonsv1alpha1.ValuesReferenceKind
+		ns        string
+		objName   string
+		allowedNS []string
+		want      bool
+	}{
+		{"same-ns secret match", literalProxy, addonsv1alpha1.ValuesReferenceKindSecret, "fleet-default", "app-values", nil, true},
+		{"wrong kind", literalProxy, addonsv1alpha1.ValuesReferenceKindConfigMap, "fleet-default", "app-values", nil, false},
+		{"cross-ns disallowed", literalProxy, addonsv1alpha1.ValuesReferenceKindConfigMap, "shared", "shared-cm", nil, false},
+		{"cross-ns allowed", literalProxy, addonsv1alpha1.ValuesReferenceKindConfigMap, "shared", "shared-cm", []string{"shared"}, true},
+		{"unrelated secret", literalProxy, addonsv1alpha1.ValuesReferenceKindSecret, "fleet-default", "other", nil, false},
+		{"templated name in proxy ns", templatedProxy, addonsv1alpha1.ValuesReferenceKindSecret, "fleet-default", "tls-edge-1", nil, true},
+		{"templated name in other ns", templatedProxy, addonsv1alpha1.ValuesReferenceKindSecret, "other-ns", "tls-edge-1", []string{"*"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := proxyReferencesObject(tt.proxy, tt.kind, tt.ns, tt.objName, tt.allowedNS); got != tt.want {
+				t.Errorf("proxyReferencesObject() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

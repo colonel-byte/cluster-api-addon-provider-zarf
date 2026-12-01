@@ -455,10 +455,90 @@ type PackageStage struct {
 	// +kubebuilder:pruning:PreserveUnknownFields
 	Values *apiextensionsv1.JSON `json:"values,omitempty"`
 
+	// valuesFrom sources structured YAML values from Secrets or ConfigMaps, merged in order
+	// before inline values (inline values take precedence).
+	// +optional
+	ValuesFrom []ValuesSource `json:"valuesFrom,omitempty"`
+
 	// set are this stage's Zarf variables, with spec.set's semantics and v1alpha1-only rule
 	// against the referenced package's declared api.
 	// +optional
 	Set map[string]string `json:"set,omitempty"`
+
+	// setFrom sources Zarf variables from Secrets or ConfigMaps, applied in order before
+	// inline set (inline set takes precedence). Requires the referenced package's api: v1alpha1.
+	// +optional
+	SetFrom []SetSource `json:"setFrom,omitempty"`
+}
+
+// ValuesReferenceKind names the Kubernetes resource kind a valuesFrom or setFrom entry reads
+// from: Secret or ConfigMap.
+// +kubebuilder:validation:Enum=Secret;ConfigMap
+type ValuesReferenceKind string
+
+const (
+	// ValuesReferenceKindSecret reads from a Kubernetes Secret.
+	ValuesReferenceKindSecret ValuesReferenceKind = "Secret"
+	// ValuesReferenceKindConfigMap reads from a Kubernetes ConfigMap.
+	ValuesReferenceKindConfigMap ValuesReferenceKind = "ConfigMap"
+)
+
+// ValuesSource names a Secret or ConfigMap key holding a YAML values document to merge into
+// deploy-time values.
+type ValuesSource struct {
+	// kind is the Kubernetes resource kind: Secret or ConfigMap.
+	// +required
+	Kind ValuesReferenceKind `json:"kind"`
+
+	// name of the referenced Secret or ConfigMap. Supports Go templates over the target
+	// Cluster, for example "app-values-{{ .Cluster.metadata.name }}".
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	Name string `json:"name"`
+
+	// namespace of the referenced object. Empty means the proxy's namespace; another namespace
+	// requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+	// +optional
+	// +kubebuilder:validation:MaxLength=63
+	Namespace string `json:"namespace,omitempty"`
+
+	// key in the Secret or ConfigMap data holding the YAML values document. Defaults to
+	// "values.yaml" when omitted.
+	// +optional
+	// +kubebuilder:default=values.yaml
+	Key string `json:"key,omitempty"`
+}
+
+// SetSource names a Secret or ConfigMap key supplying a single Zarf deploy-time variable
+// (v1alpha1 packages only).
+type SetSource struct {
+	// variable is the Zarf variable name to set.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	Variable string `json:"variable"`
+
+	// kind is the Kubernetes resource kind: Secret or ConfigMap.
+	// +required
+	Kind ValuesReferenceKind `json:"kind"`
+
+	// name of the referenced Secret or ConfigMap. Supports Go templates over the target
+	// Cluster, for example "app-vars-{{ .Cluster.metadata.name }}".
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	Name string `json:"name"`
+
+	// namespace of the referenced object. Empty means the proxy's namespace; another namespace
+	// requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+	// +optional
+	// +kubebuilder:validation:MaxLength=63
+	Namespace string `json:"namespace,omitempty"`
+
+	// key in the Secret or ConfigMap data holding the variable's value.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	Key string `json:"key"`
 }
 
 // ComponentSelector names a package component to deploy, optionally pinning its flavor.
@@ -573,13 +653,15 @@ type ZarfCLIOptions struct {
 // re-adding it with a different mode in the next would bypass a rule that can only see the
 // struct it sits on.
 // +kubebuilder:validation:XValidation:rule="!has(self.set) || (has(self.package) && has(self.package.api) && self.package.api == 'v1alpha1')",message="spec.set requires spec.package.api: v1alpha1; v1beta1 packages take spec.values"
+// +kubebuilder:validation:XValidation:rule="!has(self.setFrom) || (has(self.package) && has(self.package.api) && self.package.api == 'v1alpha1')",message="spec.setFrom requires spec.package.api: v1alpha1; v1beta1 packages take spec.values or spec.valuesFrom"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.init) || !has(oldSelf.init.registry) || !has(oldSelf.init.registry.mode) || (has(self.init) && has(self.init.registry) && has(self.init.registry.mode) && self.init.registry.mode == oldSelf.init.registry.mode)",message="init.registry.mode is immutable once set, including unsetting it - switching a live cluster's registry mode re-addresses the registry under deployed releases"
 // +kubebuilder:validation:XValidation:rule="has(self.package) != has(self.stages)",message="declare spec.package or spec.stages, exactly one"
 // +kubebuilder:validation:XValidation:rule="has(self.stages) == has(self.packages)",message="spec.stages and spec.packages come together: stages draw their sources from packages"
 // +kubebuilder:validation:XValidation:rule="!has(self.stages) || self.stages.all(s, s.packageRef in self.packages)",message="every stage's packageRef must name a key in spec.packages"
 // +kubebuilder:validation:XValidation:rule="!has(self.stages) || self.strategy == 'Reconcile'",message="spec.strategy is ignored on a staged proxy - stages carry their own; leave it unset"
-// +kubebuilder:validation:XValidation:rule="!has(self.stages) || (!has(self.components) && !has(self.set))",message="components and set belong to the stages on a staged proxy (values too, but its unstructured schema is invisible to CEL and it is ignored there)"
+// +kubebuilder:validation:XValidation:rule="!has(self.stages) || (!has(self.components) && !has(self.set) && !has(self.setFrom) && !has(self.valuesFrom))",message="components, set, setFrom, and valuesFrom belong to the stages on a staged proxy (values too, but its unstructured schema is invisible to CEL and it is ignored there)"
 // +kubebuilder:validation:XValidation:rule="!has(self.stages) || self.stages.all(s, !has(s.set) || (s.packageRef in self.packages && has(self.packages[s.packageRef].api) && self.packages[s.packageRef].api == 'v1alpha1'))",message="a stage's set requires its package's api: v1alpha1; v1beta1 packages take values"
+// +kubebuilder:validation:XValidation:rule="!has(self.stages) || self.stages.all(s, !has(s.setFrom) || (s.packageRef in self.packages && has(self.packages[s.packageRef].api) && self.packages[s.packageRef].api == 'v1alpha1'))",message="a stage's setFrom requires its package's api: v1alpha1; v1beta1 packages take values or valuesFrom"
 // +kubebuilder:validation:XValidation:rule="!has(self.init) || !has(self.init.packageRef) || (has(self.packages) && self.init.packageRef in self.packages)",message="init.packageRef must name a key in spec.packages"
 // +kubebuilder:validation:XValidation:rule="!has(self.init) || !has(self.init.set) || !has(self.init.packageRef) || (has(self.packages) && self.init.packageRef in self.packages && has(self.packages[self.init.packageRef].api) && self.packages[self.init.packageRef].api == 'v1alpha1')",message="init.set requires the referenced package's api: v1alpha1; v1beta1 init packages take init.values"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.stages) || !has(self.stages) || self.stages.all(s, oldSelf.stages.all(o, o.name != s.name || o.strategy == s.strategy))",message="a stage's strategy is immutable once declared - flipping ApplyOnce to Reconcile re-runs a history stage"
@@ -642,11 +724,21 @@ type ZarfPackageProxySpec struct {
 	// +kubebuilder:pruning:PreserveUnknownFields
 	Values *apiextensionsv1.JSON `json:"values,omitempty"`
 
+	// valuesFrom sources structured YAML values from Secrets or ConfigMaps, merged in order
+	// before inline values (inline values take precedence).
+	// +optional
+	ValuesFrom []ValuesSource `json:"valuesFrom,omitempty"`
+
 	// set are Zarf deploy-time variables, supported only by v1alpha1 packages: using it
 	// requires spec.package.api: v1alpha1, enforced at admission. Values support the same Go
 	// templating as values. Deprecated on the same schedule as v1alpha1 package support.
 	// +optional
 	Set map[string]string `json:"set,omitempty"`
+
+	// setFrom sources Zarf deploy-time variables from Secrets or ConfigMaps, applied in order
+	// before inline set (inline set takes precedence). Requires spec.package.api: v1alpha1.
+	// +optional
+	SetFrom []SetSource `json:"setFrom,omitempty"`
 
 	// deployJob customizes the Kubernetes Job each deploy runs in.
 	// +optional

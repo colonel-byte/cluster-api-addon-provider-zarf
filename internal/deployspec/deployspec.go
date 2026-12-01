@@ -182,3 +182,42 @@ func Render(src string, cluster map[string]any) (string, error) {
 	}
 	return out.String(), nil
 }
+
+// MergeValues parses each YAML/JSON values document and deep-merges them in order, so later
+// documents override earlier ones on conflicting keys while preserving disjoint nested keys.
+func MergeValues(docs [][]byte) (string, error) {
+	if len(docs) == 0 {
+		return "", nil
+	}
+	merged := map[string]any{}
+	for _, doc := range docs {
+		if len(bytes.TrimSpace(doc)) == 0 {
+			continue
+		}
+		var next map[string]any
+		if err := yaml.Unmarshal(doc, &next); err != nil {
+			return "", fmt.Errorf("parsing values document: %w", err)
+		}
+		mergeMaps(merged, next)
+	}
+	if len(merged) == 0 {
+		return "", nil
+	}
+	out, err := yaml.Marshal(merged)
+	if err != nil {
+		return "", fmt.Errorf("marshaling merged values: %w", err)
+	}
+	return string(out), nil
+}
+
+func mergeMaps(dst, src map[string]any) {
+	for k, srcVal := range src {
+		if srcMap, ok := srcVal.(map[string]any); ok {
+			if dstMap, ok := dst[k].(map[string]any); ok {
+				mergeMaps(dstMap, srcMap)
+				continue
+			}
+		}
+		dst[k] = srcVal
+	}
+}
