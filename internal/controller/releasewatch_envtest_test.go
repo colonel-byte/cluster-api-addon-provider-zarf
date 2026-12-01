@@ -35,9 +35,9 @@ func TestReleaseToProxiesFanOut(t *testing.T) {
 	ns := envtest.Namespace(t, c)
 
 	newTestProxy(t, c, ns, "csi", nil)
-	newTestProxy(t, c, ns, "logging", []string{"csi"})
-	newTestProxy(t, c, ns, "metrics", []string{"csi"})
-	newTestProxy(t, c, ns, "unrelated", []string{"something-else"})
+	newTestProxy(t, c, ns, "logging", proxyRefs("csi"))
+	newTestProxy(t, c, ns, "metrics", proxyRefs("csi"))
+	newTestProxy(t, c, ns, "unrelated", proxyRefs("something-else"))
 
 	release := &addonsv1alpha1.ZarfPackageRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: "csi-edge-1", Namespace: ns},

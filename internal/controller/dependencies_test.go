@@ -18,14 +18,40 @@ import (
 	"slices"
 	"testing"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	addonsv1alpha1 "github.com/colonel-byte/cluster-api-addon-provider-zarf/api/v1alpha1"
 )
 
 func TestProxyDependencies(t *testing.T) {
+	// The namespace's proxies a selector entry resolves against: two CSI backends sharing a
+	// role label, and one unlabeled bystander.
+	namespaceProxies := []addonsv1alpha1.ZarfPackageProxy{
+		{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:   "csi-rook-ceph",
+				Labels: map[string]string{"addon.zarf.dev/role": "csi"},
+			},
+		},
+		{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:   "csi-ebs",
+				Labels: map[string]string{"addon.zarf.dev/role": "csi"},
+			},
+		},
+		{
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "logging",
+			},
+		},
+	}
+	csiSelector := &metav1.LabelSelector{MatchLabels: map[string]string{"addon.zarf.dev/role": "csi"}}
+
 	tests := []struct {
 		name      string
 		dependsOn []addonsv1alpha1.DependencyReference
 		want      []string
+		wantErr   bool
 	}{
 		{
 			name: "an empty kind is a proxy, so a bare name still works",
@@ -66,13 +92,68 @@ func TestProxyDependencies(t *testing.T) {
 			dependsOn: nil,
 			want:      []string{},
 		},
+		{
+			name: "a selector entry resolves to every matching proxy",
+			dependsOn: []addonsv1alpha1.DependencyReference{
+				{
+					Selector: csiSelector,
+				},
+			},
+			want: []string{"csi-rook-ceph", "csi-ebs"},
+		},
+		{
+			name: "a selector matching nothing resolves to no edge",
+			dependsOn: []addonsv1alpha1.DependencyReference{
+				{
+					Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"addon.zarf.dev/role": "dns"}},
+				},
+			},
+			want: []string{},
+		},
+		{
+			name: "name and selector entries mix",
+			dependsOn: []addonsv1alpha1.DependencyReference{
+				{
+					Name: "baseline",
+				},
+				{
+					Selector: csiSelector,
+				},
+			},
+			want: []string{"baseline", "csi-rook-ceph", "csi-ebs"},
+		},
+		{
+			name: "an invalid selector is an error, not a silent skip",
+			dependsOn: []addonsv1alpha1.DependencyReference{
+				{
+					Selector: &metav1.LabelSelector{
+						MatchExpressions: []metav1.LabelSelectorRequirement{
+							{
+								Key:      "addon.zarf.dev/role",
+								Operator: "NoSuchOperator",
+							},
+						},
+					},
+				},
+			},
+			wantErr: true,
+		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			proxy := &addonsv1alpha1.ZarfPackageProxy{}
 			proxy.Spec.DependsOn = test.dependsOn
-			got := proxyDependencies(proxy)
+			got, err := proxyDependencies(proxy, namespaceProxies)
+			if test.wantErr {
+				if err == nil {
+					t.Fatalf("want an error, got %v", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("proxyDependencies: %v", err)
+			}
 			if !slices.Equal(got, test.want) {
 				t.Fatalf("want %v, got %v", test.want, got)
 			}
