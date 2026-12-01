@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.6.0...v0.6.1) (2026-12-01)
+
+
+### Features
+
+* source values and set variables from Secrets and ConfigMaps ([#442](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/442)) ([b320b74](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/b320b7406390e4f8ba3d414dfe663f756293d83b))
+
 ## [0.6.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.5.2...v0.6.0) (2026-11-30)
 
 
