@@ -16,7 +16,9 @@
 package controller
 
 import (
+	"bytes"
 	"context"
+	"maps"
 	"slices"
 	"strings"
 
@@ -29,9 +31,12 @@ import (
 	"k8s.io/client-go/tools/record"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	addonsv1alpha1 "github.com/colonel-byte/cluster-api-addon-provider-zarf/api/v1alpha1"
@@ -209,9 +214,30 @@ func (r *ZarfPackageProxyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// Deploy Jobs route to the proxy whose release owns them, so completion is absorbed
 		// on the event rather than on resync.
 		Watches(&batchv1.Job{}, handler.EnqueueRequestsFromMapFunc(r.jobToProxy)).
-		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.secretToProxies)).
-		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.configMapToProxies)).
+		// Data-change only: metadata churn on the cluster's Secrets (kubeconfig rotations,
+		// the controller's own deploy-spec writes) would otherwise list proxies per event.
+		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.secretToProxies),
+			builder.WithPredicates(sourceDataChanged)).
+		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.configMapToProxies),
+			builder.WithPredicates(sourceDataChanged)).
 		Complete(r)
+}
+
+// sourceDataChanged passes Secret and ConfigMap update events only when the data actually
+// changed; creates and deletes always pass.
+var sourceDataChanged = predicate.Funcs{
+	UpdateFunc: func(e event.UpdateEvent) bool {
+		switch oldObj := e.ObjectOld.(type) {
+		case *corev1.Secret:
+			newObj, ok := e.ObjectNew.(*corev1.Secret)
+			return !ok || !maps.EqualFunc(oldObj.Data, newObj.Data, bytes.Equal)
+		case *corev1.ConfigMap:
+			newObj, ok := e.ObjectNew.(*corev1.ConfigMap)
+			return !ok || !maps.Equal(oldObj.Data, newObj.Data) ||
+				!maps.EqualFunc(oldObj.BinaryData, newObj.BinaryData, bytes.Equal)
+		}
+		return true
+	},
 }
 
 func (r *ZarfPackageProxyReconciler) secretToProxies(ctx context.Context, obj client.Object) []reconcile.Request {

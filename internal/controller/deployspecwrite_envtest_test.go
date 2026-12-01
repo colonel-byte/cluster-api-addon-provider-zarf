@@ -373,4 +373,26 @@ func TestValuesFromAndSetFrom(t *testing.T) {
 	if proxyReady == nil || proxyReady.Status != metav1.ConditionFalse || proxyReady.Reason != addonsv1alpha1.ReasonRenderFailed {
 		t.Fatalf("proxy Ready = %+v, want False/%s", proxyReady, addonsv1alpha1.ReasonRenderFailed)
 	}
+
+	// Recovery: dropping the bad reference renders again and clears the render-stamped
+	// Ready=False, which no deploy Job would otherwise overwrite.
+	beforeProxy = proxy.DeepCopy()
+	proxy.Spec.SetFrom = proxy.Spec.SetFrom[:len(proxy.Spec.SetFrom)-1]
+	if err := c.Patch(t.Context(), proxy, client.MergeFrom(beforeProxy)); err != nil {
+		t.Fatalf("patching proxy to drop missing reference: %v", err)
+	}
+	if _, err := r.Reconcile(t.Context(), req); err != nil {
+		t.Fatalf("Reconcile after dropping missing reference: %v", err)
+	}
+	if err := c.Get(t.Context(), types.NamespacedName{Namespace: ns, Name: "app-edge-1"}, release); err != nil {
+		t.Fatalf("re-reading release after recovery: %v", err)
+	}
+	if !meta.IsStatusConditionTrue(release.Status.Conditions, addonsv1alpha1.ConditionDeploySpecReady) {
+		t.Fatalf("release DeploySpecReady = %+v, want True",
+			meta.FindStatusCondition(release.Status.Conditions, addonsv1alpha1.ConditionDeploySpecReady))
+	}
+	ready = meta.FindStatusCondition(release.Status.Conditions, addonsv1alpha1.ConditionReady)
+	if ready != nil && (ready.Reason == addonsv1alpha1.ReasonRenderFailed || ready.Reason == addonsv1alpha1.ReasonCrossNamespaceNotEnabled) {
+		t.Fatalf("release Ready still carries the stale render refusal: %+v", ready)
+	}
 }

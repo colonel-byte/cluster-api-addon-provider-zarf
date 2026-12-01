@@ -123,6 +123,13 @@ func (r *ZarfPackageProxyReconciler) writeDeploySpecs(ctx context.Context, proxy
 			Reason:  addonsv1alpha1.ReasonDeploySpecWritten,
 			Message: fmt.Sprintf("%d deploy document(s) rendered", len(files)),
 		})
+		// A Ready=False this loop stamped for a failed render would otherwise outlive the
+		// failure on a release no Job will touch again (a completed ApplyOnce, or a Reconcile
+		// whose re-render is identical); the deploy pipeline owns Ready from here.
+		if ready := meta.FindStatusCondition(release.Status.Conditions, addonsv1alpha1.ConditionReady); ready != nil &&
+			(ready.Reason == addonsv1alpha1.ReasonRenderFailed || ready.Reason == addonsv1alpha1.ReasonCrossNamespaceNotEnabled) {
+			meta.RemoveStatusCondition(&release.Status.Conditions, addonsv1alpha1.ConditionReady)
+		}
 		// The release mirrors the proxy's verification verdict: the digest it deploys is the
 		// digest that was verified (§2B's example shows the condition here).
 		if verified := meta.FindStatusCondition(proxy.Status.Conditions, addonsv1alpha1.ConditionPackageSignatureVerified); verified != nil {
@@ -203,8 +210,10 @@ func (r *ZarfPackageProxyReconciler) renderSpecs(ctx context.Context, proxy *add
 				return nil, addonsv1alpha1.ReasonRenderFailed, err
 			}
 			files[deployspec.ZarfConfigFileName(st.name)] = cfg
-			if spec.Values != "" {
-				// Already resolved, merged, and cluster-templated above; the Job passes --values at this key.
+			if st.values != nil || len(st.valuesFrom) > 0 {
+				// Already resolved, merged, and cluster-templated above; the Job passes
+				// --values at this key under the same condition, so the file must exist even
+				// when the sourced documents merged to nothing.
 				files[deployspec.ValuesFileName(st.name)] = []byte(spec.Values)
 			}
 		}
