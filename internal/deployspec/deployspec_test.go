@@ -15,6 +15,7 @@
 package deployspec
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -155,6 +156,78 @@ func TestZarfConfigRefusesUnmappables(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if _, err := tt.spec.ZarfConfig("/cache"); err == nil {
 				t.Fatal("rendered a config the CLI cannot honor; want an error")
+			}
+		})
+	}
+}
+
+func TestMergeValues(t *testing.T) {
+	tests := []struct {
+		name    string
+		docs    [][]byte
+		want    map[string]any
+		wantErr bool
+	}{
+		{
+			name: "empty slice",
+			docs: nil,
+			want: nil,
+		},
+		{
+			name: "deep merge with later precedence",
+			docs: [][]byte{
+				[]byte("a:\n  k1: 1\n  k2: 2\nb: base\n"),
+				[]byte("a:\n  k2: 20\n  k3: 30\nc: override\n"),
+			},
+			want: map[string]any{
+				"a": map[string]any{
+					"k1": float64(1),
+					"k2": float64(20),
+					"k3": float64(30),
+				},
+				"b": "base",
+				"c": "override",
+			},
+		},
+		{
+			name: "invalid yaml errors",
+			docs: [][]byte{
+				[]byte("not: [valid"),
+			},
+			wantErr: true,
+		},
+		{
+			name: "non-map yaml errors",
+			docs: [][]byte{
+				[]byte("- item1\n- item2\n"),
+			},
+			wantErr: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := MergeValues(tt.docs)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("MergeValues succeeded with %q, want error", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("MergeValues: %v", err)
+			}
+			if tt.want == nil {
+				if got != "" {
+					t.Fatalf("MergeValues = %q, want empty", got)
+				}
+				return
+			}
+			var parsed map[string]any
+			if err := yaml.Unmarshal([]byte(got), &parsed); err != nil {
+				t.Fatalf("unmarshaling output: %v", err)
+			}
+			if !reflect.DeepEqual(parsed, tt.want) {
+				t.Fatalf("MergeValues = %#v, want %#v", parsed, tt.want)
 			}
 		})
 	}

@@ -3444,6 +3444,51 @@ spec:
                   requires spec.package.api: v1alpha1, enforced at admission. Values support the same Go
                   templating as values. Deprecated on the same schedule as v1alpha1 package support.
                 type: object
+              setFrom:
+                description: |-
+                  setFrom sources Zarf deploy-time variables from Secrets or ConfigMaps, applied in order
+                  before inline set (inline set takes precedence). Requires spec.package.api: v1alpha1.
+                items:
+                  description: |-
+                    SetSource names a Secret or ConfigMap key supplying a single Zarf deploy-time variable
+                    (v1alpha1 packages only).
+                  properties:
+                    key:
+                      description: key in the Secret or ConfigMap data holding the
+                        variable's value.
+                      minLength: 1
+                      type: string
+                    kind:
+                      description: 'kind is the Kubernetes resource kind: Secret or
+                        ConfigMap.'
+                      enum:
+                      - Secret
+                      - ConfigMap
+                      type: string
+                    name:
+                      description: |-
+                        name of the referenced Secret or ConfigMap. Supports Go templates over the target
+                        Cluster, for example "app-vars-{{ .Cluster.metadata.name }}".
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                    namespace:
+                      description: |-
+                        namespace of the referenced object. Empty means the proxy's namespace; another namespace
+                        requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+                      maxLength: 63
+                      type: string
+                    variable:
+                      description: variable is the Zarf variable name to set.
+                      minLength: 1
+                      type: string
+                  required:
+                  - key
+                  - kind
+                  - name
+                  - variable
+                  type: object
+                type: array
               stages:
                 description: |-
                   stages is the ordered deployment sequence over packages, run per cluster in declared
@@ -3499,6 +3544,51 @@ spec:
                         set are this stage's Zarf variables, with spec.set's semantics and v1alpha1-only rule
                         against the referenced package's declared api.
                       type: object
+                    setFrom:
+                      description: |-
+                        setFrom sources Zarf variables from Secrets or ConfigMaps, applied in order before
+                        inline set (inline set takes precedence). Requires the referenced package's api: v1alpha1.
+                      items:
+                        description: |-
+                          SetSource names a Secret or ConfigMap key supplying a single Zarf deploy-time variable
+                          (v1alpha1 packages only).
+                        properties:
+                          key:
+                            description: key in the Secret or ConfigMap data holding
+                              the variable's value.
+                            minLength: 1
+                            type: string
+                          kind:
+                            description: 'kind is the Kubernetes resource kind: Secret
+                              or ConfigMap.'
+                            enum:
+                            - Secret
+                            - ConfigMap
+                            type: string
+                          name:
+                            description: |-
+                              name of the referenced Secret or ConfigMap. Supports Go templates over the target
+                              Cluster, for example "app-vars-{{ .Cluster.metadata.name }}".
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          namespace:
+                            description: |-
+                              namespace of the referenced object. Empty means the proxy's namespace; another namespace
+                              requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+                            maxLength: 63
+                            type: string
+                          variable:
+                            description: variable is the Zarf variable name to set.
+                            minLength: 1
+                            type: string
+                        required:
+                        - key
+                        - kind
+                        - name
+                        - variable
+                        type: object
+                      type: array
                     strategy:
                       default: Reconcile
                       description: |-
@@ -3514,6 +3604,46 @@ spec:
                       description: values is this stage's structured values tree,
                         with spec.values' semantics and templating.
                       x-kubernetes-preserve-unknown-fields: true
+                    valuesFrom:
+                      description: |-
+                        valuesFrom sources structured YAML values from Secrets or ConfigMaps, merged in order
+                        before inline values (inline values take precedence).
+                      items:
+                        description: |-
+                          ValuesSource names a Secret or ConfigMap key holding a YAML values document to merge into
+                          deploy-time values.
+                        properties:
+                          key:
+                            default: values.yaml
+                            description: |-
+                              key in the Secret or ConfigMap data holding the YAML values document. Defaults to
+                              "values.yaml" when omitted.
+                            type: string
+                          kind:
+                            description: 'kind is the Kubernetes resource kind: Secret
+                              or ConfigMap.'
+                            enum:
+                            - Secret
+                            - ConfigMap
+                            type: string
+                          name:
+                            description: |-
+                              name of the referenced Secret or ConfigMap. Supports Go templates over the target
+                              Cluster, for example "app-values-{{ .Cluster.metadata.name }}".
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          namespace:
+                            description: |-
+                              namespace of the referenced object. Empty means the proxy's namespace; another namespace
+                              requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+                            maxLength: 63
+                            type: string
+                        required:
+                        - kind
+                        - name
+                        type: object
+                      type: array
                   required:
                   - name
                   - packageRef
@@ -3537,6 +3667,46 @@ spec:
                   structured values). String leaves support Go templates over the target Cluster, for
                   example "{{ .Cluster.metadata.name }}".
                 x-kubernetes-preserve-unknown-fields: true
+              valuesFrom:
+                description: |-
+                  valuesFrom sources structured YAML values from Secrets or ConfigMaps, merged in order
+                  before inline values (inline values take precedence).
+                items:
+                  description: |-
+                    ValuesSource names a Secret or ConfigMap key holding a YAML values document to merge into
+                    deploy-time values.
+                  properties:
+                    key:
+                      default: values.yaml
+                      description: |-
+                        key in the Secret or ConfigMap data holding the YAML values document. Defaults to
+                        "values.yaml" when omitted.
+                      type: string
+                    kind:
+                      description: 'kind is the Kubernetes resource kind: Secret or
+                        ConfigMap.'
+                      enum:
+                      - Secret
+                      - ConfigMap
+                      type: string
+                    name:
+                      description: |-
+                        name of the referenced Secret or ConfigMap. Supports Go templates over the target
+                        Cluster, for example "app-values-{{ .Cluster.metadata.name }}".
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                    namespace:
+                      description: |-
+                        namespace of the referenced object. Empty means the proxy's namespace; another namespace
+                        requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+                      maxLength: 63
+                      type: string
+                  required:
+                  - kind
+                  - name
+                  type: object
+                type: array
               waitForWorkers:
                 description: |-
                   waitForWorkers holds initial deploy and auto-init Jobs until the Cluster reports
@@ -3552,6 +3722,10 @@ spec:
             - message: 'spec.set requires spec.package.api: v1alpha1; v1beta1 packages
                 take spec.values'
               rule: '!has(self.set) || (has(self.package) && has(self.package.api)
+                && self.package.api == ''v1alpha1'')'
+            - message: 'spec.setFrom requires spec.package.api: v1alpha1; v1beta1
+                packages take spec.values or spec.valuesFrom'
+              rule: '!has(self.setFrom) || (has(self.package) && has(self.package.api)
                 && self.package.api == ''v1alpha1'')'
             - message: init.registry.mode is immutable once set, including unsetting
                 it - switching a live cluster's registry mode re-addresses the registry
@@ -3569,13 +3743,19 @@ spec:
             - message: spec.strategy is ignored on a staged proxy - stages carry their
                 own; leave it unset
               rule: '!has(self.stages) || self.strategy == ''Reconcile'''
-            - message: components and set belong to the stages on a staged proxy (values
-                too, but its unstructured schema is invisible to CEL and it is ignored
-                there)
-              rule: '!has(self.stages) || (!has(self.components) && !has(self.set))'
+            - message: components, set, setFrom, and valuesFrom belong to the stages
+                on a staged proxy (values too, but its unstructured schema is invisible
+                to CEL and it is ignored there)
+              rule: '!has(self.stages) || (!has(self.components) && !has(self.set)
+                && !has(self.setFrom) && !has(self.valuesFrom))'
             - message: 'a stage''s set requires its package''s api: v1alpha1; v1beta1
                 packages take values'
               rule: '!has(self.stages) || self.stages.all(s, !has(s.set) || (s.packageRef
+                in self.packages && has(self.packages[s.packageRef].api) && self.packages[s.packageRef].api
+                == ''v1alpha1''))'
+            - message: 'a stage''s setFrom requires its package''s api: v1alpha1;
+                v1beta1 packages take values or valuesFrom'
+              rule: '!has(self.stages) || self.stages.all(s, !has(s.setFrom) || (s.packageRef
                 in self.packages && has(self.packages[s.packageRef].api) && self.packages[s.packageRef].api
                 == ''v1alpha1''))'
             - message: init.packageRef must name a key in spec.packages
