@@ -564,9 +564,26 @@ const (
 	DependencyKindPackageProxy DependencyKind = "ZarfPackageProxy"
 )
 
-// DependencyReference names one object this package waits for. Always in the referring object's
-// own namespace: unlike the secret references, a dependency carries no namespace field, because
-// a dependency graph spanning namespaces is one no single author can read.
+// DependencyMatchPolicy says how many of a selector entry's matching proxies must be deployed
+// on a cluster before the entry is satisfied there.
+type DependencyMatchPolicy string
+
+const (
+	// DependencyMatchAny satisfies the entry once at least one matching, cluster-applicable
+	// proxy is deployed. The default: a capability split across per-platform proxies with
+	// disjoint clusterSelectors is provided by whichever one matches.
+	DependencyMatchAny DependencyMatchPolicy = "Any"
+	// DependencyMatchAll satisfies the entry only when every matching, cluster-applicable
+	// proxy is deployed.
+	DependencyMatchAll DependencyMatchPolicy = "All"
+)
+
+// DependencyReference names one object this package waits for, by name or by label selector.
+// Always in the referring object's own namespace: unlike the secret references, a dependency
+// carries no namespace field, because a dependency graph spanning namespaces is one no single
+// author can read.
+// +kubebuilder:validation:XValidation:rule="has(self.name) != has(self.selector)",message="declare name or selector, exactly one"
+// +kubebuilder:validation:XValidation:rule="!has(self.matchPolicy) || has(self.selector)",message="matchPolicy applies only to selector entries"
 type DependencyReference struct {
 	// kind of the referenced object. Empty means ZarfPackageProxy.
 	// +optional
@@ -574,11 +591,24 @@ type DependencyReference struct {
 	// +kubebuilder:validation:Enum=ZarfPackageProxy
 	Kind DependencyKind `json:"kind,omitempty"`
 
-	// name of the referenced object, in this object's namespace.
-	// +required
+	// name of the referenced object, in this object's namespace. Exactly one of name and
+	// selector is declared.
+	// +optional
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
-	Name string `json:"name"`
+	Name string `json:"name,omitempty"`
+
+	// selector selects the referenced objects by label, in this object's namespace - for a
+	// capability provided by several proxies with disjoint clusterSelectors, such as one CSI
+	// package per infrastructure backend. Exactly one of name and selector is declared.
+	// +optional
+	Selector *metav1.LabelSelector `json:"selector,omitempty"`
+
+	// matchPolicy is Any (at least one matching, cluster-applicable proxy deployed - the
+	// default) or All (every one deployed). Only meaningful with selector.
+	// +optional
+	// +kubebuilder:validation:Enum=Any;All
+	MatchPolicy DependencyMatchPolicy `json:"matchPolicy,omitempty"`
 }
 
 // ProxyKind reports whether the entry refers to a ZarfPackageProxy, which an empty kind does.
@@ -667,7 +697,7 @@ type ZarfCLIOptions struct {
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.stages) || !has(self.stages) || self.stages.all(s, oldSelf.stages.all(o, o.name != s.name || o.strategy == s.strategy))",message="a stage's strategy is immutable once declared - flipping ApplyOnce to Reconcile re-runs a history stage"
 // +kubebuilder:validation:XValidation:rule="!has(self.stages) || self.deletionPolicy == 'Retain'",message="a staged proxy requires deletionPolicy: Retain - removal of a bootstrap sequence must not be something anybody gets by deleting an object"
 // +kubebuilder:validation:XValidation:rule="!has(self.deployJob) || !has(self.deployJob.zarf) || !has(self.init)",message="deployJob.zarf does not support spec.init - the init flow needs this project's deploy subcommand"
-// +kubebuilder:validation:XValidation:rule="!has(self.deployJob) || !has(self.deployJob.zarf) || (has(self.deployJob.image) && self.deployJob.image != ")",message="deployJob.zarf requires deployJob.image - the controller's own image carries no zarf binary"
+// +kubebuilder:validation:XValidation:rule="!has(self.deployJob) || !has(self.deployJob.zarf) || (has(self.deployJob.image) && size(self.deployJob.image) != 0)",message="deployJob.zarf requires deployJob.image - the controller's own image carries no zarf binary"
 type ZarfPackageProxySpec struct {
 	// clusterSelector selects the CAPI Clusters this package deploys to, by label. Only
 	// Clusters in the proxy's own namespace match unless the controller was started with
@@ -705,7 +735,8 @@ type ZarfPackageProxySpec struct {
 	Strategy DeploymentStrategy `json:"strategy,omitempty"`
 
 	// dependsOn names other objects in the same namespace whose releases must be Deployed (or
-	// Completed, for ApplyOnce) on a cluster before this package deploys there.
+	// Completed, for ApplyOnce) on a cluster before this package deploys there. An entry refers
+	// by name, or by label selector with a matchPolicy of Any or All.
 	// +optional
 	DependsOn []DependencyReference `json:"dependsOn,omitempty"`
 

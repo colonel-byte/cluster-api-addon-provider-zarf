@@ -178,12 +178,14 @@ spec:
               dependsOn:
                 description: |-
                   dependsOn names other objects in the same namespace whose releases must be Deployed (or
-                  Completed, for ApplyOnce) on a cluster before this package deploys there.
+                  Completed, for ApplyOnce) on a cluster before this package deploys there. An entry refers
+                  by name, or by label selector with a matchPolicy of Any or All.
                 items:
                   description: |-
-                    DependencyReference names one object this package waits for. Always in the referring object's
-                    own namespace: unlike the secret references, a dependency carries no namespace field, because
-                    a dependency graph spanning namespaces is one no single author can read.
+                    DependencyReference names one object this package waits for, by name or by label selector.
+                    Always in the referring object's own namespace: unlike the secret references, a dependency
+                    carries no namespace field, because a dependency graph spanning namespaces is one no single
+                    author can read.
                   properties:
                     kind:
                       default: ZarfPackageProxy
@@ -191,15 +193,76 @@ spec:
                       enum:
                       - ZarfPackageProxy
                       type: string
+                    matchPolicy:
+                      description: |-
+                        matchPolicy is Any (at least one matching, cluster-applicable proxy deployed - the
+                        default) or All (every one deployed). Only meaningful with selector.
+                      enum:
+                      - Any
+                      - All
+                      type: string
                     name:
-                      description: name of the referenced object, in this object's
-                        namespace.
+                      description: |-
+                        name of the referenced object, in this object's namespace. Exactly one of name and
+                        selector is declared.
                       maxLength: 253
                       minLength: 1
                       type: string
-                  required:
-                  - name
+                    selector:
+                      description: |-
+                        selector selects the referenced objects by label, in this object's namespace - for a
+                        capability provided by several proxies with disjoint clusterSelectors, such as one CSI
+                        package per infrastructure backend. Exactly one of name and selector is declared.
+                      properties:
+                        matchExpressions:
+                          description: matchExpressions is a list of label selector
+                            requirements. The requirements are ANDed.
+                          items:
+                            description: |-
+                              A label selector requirement is a selector that contains values, a key, and an operator that
+                              relates the key and values.
+                            properties:
+                              key:
+                                description: key is the label key that the selector
+                                  applies to.
+                                type: string
+                              operator:
+                                description: |-
+                                  operator represents a key's relationship to a set of values.
+                                  Valid operators are In, NotIn, Exists and DoesNotExist.
+                                type: string
+                              values:
+                                description: |-
+                                  values is an array of string values. If the operator is In or NotIn,
+                                  the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                                  the values array must be empty. This array is replaced during a strategic
+                                  merge patch.
+                                items:
+                                  type: string
+                                type: array
+                                x-kubernetes-list-type: atomic
+                            required:
+                            - key
+                            - operator
+                            type: object
+                          type: array
+                          x-kubernetes-list-type: atomic
+                        matchLabels:
+                          additionalProperties:
+                            type: string
+                          description: |-
+                            matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                            map is equivalent to an element of matchExpressions, whose key field is "key", the
+                            operator is "In", and the values array contains only "value". The requirements are ANDed.
+                          type: object
+                      type: object
+                      x-kubernetes-map-type: atomic
                   type: object
+                  x-kubernetes-validations:
+                  - message: declare name or selector, exactly one
+                    rule: has(self.name) != has(self.selector)
+                  - message: matchPolicy applies only to selector entries
+                    rule: '!has(self.matchPolicy) || has(self.selector)'
                 type: array
               deployJob:
                 description: deployJob customizes the Kubernetes Job each deploy runs
@@ -3781,7 +3844,7 @@ spec:
             - message: deployJob.zarf requires deployJob.image - the controller's
                 own image carries no zarf binary
               rule: '!has(self.deployJob) || !has(self.deployJob.zarf) || (has(self.deployJob.image)
-                && self.deployJob.image != '''')'
+                && size(self.deployJob.image) != 0)'
           status:
             description: status is the observed state of ZarfPackageProxy.
             properties:
