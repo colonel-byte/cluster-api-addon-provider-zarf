@@ -17,8 +17,10 @@
 package controller
 
 import (
+	"fmt"
 	"testing"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -57,6 +59,84 @@ func newTestProxy(t *testing.T, c client.Client, ns, name string, dependsOn []st
 	}
 	if err := c.Create(t.Context(), proxy); err != nil {
 		t.Fatalf("unable to create proxy %s: %v", name, err)
+	}
+}
+
+// TestDependencyReferenceAdmission drives the CEL rules on a dependsOn entry against a real API
+// server: exactly one of name and selector, and matchPolicy only beside selector.
+func TestDependencyReferenceAdmission(t *testing.T) {
+	c := envtest.Client(t)
+	ns := envtest.Namespace(t, c)
+
+	selector := &metav1.LabelSelector{MatchLabels: map[string]string{"addon.zarf.dev/role": "csi"}}
+	tests := []struct {
+		name    string
+		entry   addonsv1alpha1.DependencyReference
+		invalid bool
+	}{
+		{
+			name: "a name entry",
+			entry: addonsv1alpha1.DependencyReference{
+				Name: "csi",
+			},
+		},
+		{
+			name: "a selector entry",
+			entry: addonsv1alpha1.DependencyReference{
+				Selector: selector,
+			},
+		},
+		{
+			name: "a selector entry with a match policy",
+			entry: addonsv1alpha1.DependencyReference{
+				Selector:    selector,
+				MatchPolicy: addonsv1alpha1.DependencyMatchAll,
+			},
+		},
+		{
+			name: "name and selector together",
+			entry: addonsv1alpha1.DependencyReference{
+				Name:     "csi",
+				Selector: selector,
+			},
+			invalid: true,
+		},
+		{
+			name:    "neither name nor selector",
+			entry:   addonsv1alpha1.DependencyReference{},
+			invalid: true,
+		},
+		{
+			name: "a match policy on a name entry",
+			entry: addonsv1alpha1.DependencyReference{
+				Name:        "csi",
+				MatchPolicy: addonsv1alpha1.DependencyMatchAny,
+			},
+			invalid: true,
+		},
+	}
+
+	for i, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			proxy := &addonsv1alpha1.ZarfPackageProxy{
+				ObjectMeta: metav1.ObjectMeta{Name: fmt.Sprintf("admission-%d", i), Namespace: ns},
+				Spec: addonsv1alpha1.ZarfPackageProxySpec{
+					ClusterSelector: metav1.LabelSelector{MatchLabels: map[string]string{"tier": "edge"}},
+					Package: &addonsv1alpha1.ZarfPackageSource{
+						Repository: "registry.internal/zarf/admission",
+						Version:    "1.0.0",
+					},
+					DependsOn: []addonsv1alpha1.DependencyReference{test.entry},
+				},
+			}
+			err := c.Create(t.Context(), proxy)
+			if test.invalid && !apierrors.IsInvalid(err) {
+				t.Fatalf("create = %v, want an Invalid rejection", err)
+			}
+			if !test.invalid && err != nil {
+				t.Fatalf("create: %v", err)
+			}
+		})
 	}
 }
 
