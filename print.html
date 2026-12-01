@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-d1cb0e6f.js";
+            window.path_to_searchindex_js = "searchindex-85f4bfb8.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-acbbff86.js"></script>
+        <script src="toc-17c2669c.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -226,7 +226,7 @@ spec:
 <ul>
 <li><strong>clusterctl</strong>: <code>addon-components.yaml</code> and <code>metadata.yaml</code> on the release page, fetched by name.</li>
 <li><strong>Rancher Turtles / Cluster API Operator</strong>: a <code>CAPIProvider</code> of type <code>addon</code>, from the release page, from in-cluster ConfigMaps, or from the OCI artifact at <code>ghcr.io/colonel-byte/turtle/addon-zarf</code> - see <a href="#installing-the-provider-with-rancher-turtles">the Rancher Turtles guide</a>.</li>
-<li><strong>Air-gapped</strong>: a Zarf package at <code>ghcr.io/colonel-byte/zarf/cluster-api-addon-provider-zarf</code>, carrying the controller image and the manifest, cosign-signed. Its optional <code>rancher-turtle-artifacts</code> component pre-renders the Turtles install.</li>
+<li><strong>Air-gapped</strong>: a Zarf package at <code>ghcr.io/colonel-byte/zarf/cluster-api-addon-provider-zarf</code>, carrying the controller image and the manifest, cosign-signed. Its optional <code>rancher-turtle-artifacts</code> and <code>sig-operator-artifacts</code> components pre-render the install for Rancher Turtles and the plain Cluster API Operator respectively.</li>
 </ul>
 <p>The controller image is <code>ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller</code>, and everything is verifiable against <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/cosign.pub"><code>cosign.pub</code></a> at the repository root.</p>
 <h2 id="development"><a class="header" href="#development">Development</a></h2>
@@ -542,6 +542,26 @@ spec:
 </code></pre>
 <p>Those secrets, not the objects on the management cluster, are what <code>ApplyOnce</code> adoption and uninstall both key on. Deleting a release does not delete them; that is why a recreated release adopts instead of re-running a seed.</p>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="deploying-packages-whose-actions-need-bash"><a class="header" href="#deploying-packages-whose-actions-need-bash">Deploying packages whose actions need bash</a></h1>
+<p>Why the release ships a second deploy-Job image, <code>cluster-api-addon-provider-zarf-deployjob-bash</code>, and when to point a proxy at it.</p>
+<h2 id="the-problem"><a class="header" href="#the-problem">The problem</a></h2>
+<p>Every deploy runs in a Job pod, and the default pod image - <code>ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob</code>, set by the manager’s <code>--deploy-image</code> flag - is built on <code>wolfi-base</code>: it carries the stock <code>zarf</code> binary and a busybox <code>sh</code>, and nothing more. That is enough for Zarf’s default action shell, which is <code>sh</code> on Linux.</p>
+<p>It is not enough for a package that hard-codes bash. A component action that sets <code>shell.linux: bash</code>, or whose <code>cmd</code> invokes <code>bash</code> directly, fails on the default image the moment the action runs:</p>
+<pre><code>exec: "bash": executable file not found in $PATH
+</code></pre>
+<p>The failure surfaces as the action failing inside the deploy Job’s log, not as anything wrong with the package or the cluster - and since the package’s actions are upstream’s choice, not yours, rebuilding the package to use <code>sh</code> is usually not an option.</p>
+<h2 id="the-fix"><a class="header" href="#the-fix">The fix</a></h2>
+<p>The release builds a second deploy-Job image for exactly this case: same <code>zarf</code> binary, same entrypoint, but based on <code>cgr.dev/chainguard/bash</code> so <code>bash</code> is on <code>PATH</code>. It ships inside every component of the air-gapped Zarf package, so it is already staged in your internal registry alongside the default image.</p>
+<p>Point the proxy at it with <code>spec.deployJob.image</code>:</p>
+<!-- x-release-please-start-version -->
+<pre><code class="language-yaml">spec:
+  deployJob:
+    image: registry.internal/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.6.1
+</code></pre>
+<!-- x-release-please-end-version -->
+<p>The tag must match the controller’s own version - both images are built from the same binary per release. Only the proxies whose packages need bash should carry this; the default image stays the default for the same reason the controller image carries no shell at all: a smaller surface inside the Job’s blast radius.</p>
+<p>To switch the whole fleet instead of one proxy, set the manager’s <code>--deploy-image</code> flag to the bash image - but prefer the per-proxy field, which keeps the wider shell scoped to the packages that asked for it.</p>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="getting-started"><a class="header" href="#getting-started">Getting started</a></h1>
 <p>What you end up with: this provider running in a Cluster API management cluster, and one Zarf package deployed to a workload cluster because you declared that it should be.</p>
 <!-- x-release-please-start-version -->
@@ -852,6 +872,61 @@ kubectl label configmap v0.6.1 --namespace caapz-system provider-components=addo
 <p>The row reaches <code>Ready</code> in <code>Phase</code>, with <code>zarf</code> as <code>ProviderName</code> and the release tag as <code>InstalledVersion</code>. A row stuck in <code>Provisioning</code> is the operator failing to fetch or apply the components, and its reason is in the Turtles controller’s log rather than on the object.</p>
 <h2 id="what-this-does-not-solve"><a class="header" href="#what-this-does-not-solve">What this does not solve</a></h2>
 <p><code>clusterctl</code> and Turtles are two ways to install the same component manifest, and installing with one leaves the other unaware. If the provider was installed with the Zarf package’s default component instead, Turtles does not manage it and <code>kubectl get capiproviders</code> shows nothing - deploy the next package to upgrade, or delete it and declare the <code>CAPIProvider</code> to hand it over. On a Turtles cluster, the selector or OCI routes above are the better air-gapped options, because what they install is still a provider Turtles manages.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="installing-the-provider-with-the-cluster-api-operator"><a class="header" href="#installing-the-provider-with-the-cluster-api-operator">Installing the provider with the Cluster API Operator</a></h1>
+<p>The <a href="https://cluster-api-operator.sigs.k8s.io">Cluster API Operator</a> is the sig-maintained operator that <a href="#installing-the-provider-with-rancher-turtles">Rancher Turtles</a> wraps, and it installs providers the same way Turtles does - declare an object, the operator fetches and applies the components. This guide is for clusters running the operator on its own, without Turtles; everything else about the provider - the CRDs, the controller, the flags - is the same install however the components arrive.</p>
+<h2 id="declare-the-provider-1"><a class="header" href="#declare-the-provider-1">Declare the provider</a></h2>
+<p>Where Turtles has one <code>CAPIProvider</code> kind with a <code>spec.type</code>, the operator has a kind per type, in its own API group. The namespace is not created for you, and the operator installs the provider into the namespace of the object that asked for it - using the one this repository’s manifests already name keeps log commands portable:</p>
+<pre><code class="language-sh">kubectl create namespace caapz-system
+</code></pre>
+<!-- x-release-please-start-version -->
+<pre><code class="language-yaml">apiVersion: operator.cluster.x-k8s.io/v1alpha2
+kind: AddonProvider
+metadata:
+  name: zarf
+  namespace: caapz-system
+spec:
+  version: v0.6.1
+  fetchConfig:
+    url: https://github.com/colonel-byte/cluster-api-addon-provider-zarf/releases
+</code></pre>
+<!-- x-release-please-end-version -->
+<p>Three things differ from the Turtles object, and they are the things to get right:</p>
+<ul>
+<li><strong><code>metadata.name</code> is the provider name.</strong> There is no <code>spec.name</code> to fall back to: the operator resolves the provider from the object’s own name, so it is called <code>zarf</code>, not <code>addon-zarf</code>.</li>
+<li><strong>There is no <code>spec.type</code>.</strong> The kind carries it.</li>
+<li><strong><code>fetchConfig</code> is not optional for this provider.</strong> The operator’s built-in provider list is clusterctl’s, and zarf is not in it; an object without a <code>fetchConfig</code> asks the operator to look the provider up there and fails. Turtles’ <code>ClusterctlConfig</code> central registry has no operator equivalent - the object carries its own <code>fetchConfig</code>.</li>
+</ul>
+<p>As with Turtles, <code>spec.version</code> must be semver with a leading <code>v</code>, and it names the release tag the operator reads - including the <code>metadata.yaml</code> beside the components that carries the contract version.</p>
+<h2 id="air-gapped"><a class="header" href="#air-gapped">Air-gapped</a></h2>
+<p>All three air-gapped routes in the <a href="#installing-the-provider-with-rancher-turtles">Turtles guide</a> work identically here, because they are the operator’s own mechanisms - Turtles only passes them through. The ConfigMap commands, the label, the OCI artifact at <code>ghcr.io/colonel-byte/turtle/addon-zarf</code>, the image-override <code>configSecret</code>, and every caveat listed there apply unchanged; only the object they attach to is the one above.</p>
+<ul>
+<li>
+<p><strong>From a ConfigMap</strong>: build the labeled ConfigMap exactly as <a href="#air-gapped-from-configmaps">Air-gapped, from ConfigMaps</a> shows, and give the object the selector instead of the URL:</p>
+<pre><code class="language-yaml">  fetchConfig:
+    selector:
+      matchLabels:
+        provider-components: addon-zarf
+</code></pre>
+</li>
+<li>
+<p><strong>From a registry</strong>: mirror the release’s OCI artifact as <a href="#air-gapped-from-a-registry">Air-gapped, from a registry</a> shows, and point <code>fetchConfig.oci</code> at the mirror.</p>
+</li>
+</ul>
+<h3 id="or-let-the-zarf-package-carry-it-1"><a class="header" href="#or-let-the-zarf-package-carry-it-1">Or let the Zarf package carry it</a></h3>
+<p>The ConfigMap and the object above are pre-rendered into the air-gapped Zarf package as its <code>sig-operator-artifacts</code> component - the operator-flavoured twin of <code>rancher-turtle-artifacts</code>, carrying the same ConfigMap with an <code>AddonProvider</code> object in place of the <code>CAPIProvider</code> wrapper:</p>
+<!-- x-release-please-start-version -->
+<pre><code class="language-sh">zarf package deploy zarf-package-cluster-api-addon-provider-zarf-amd64-0.6.1.tar.zst \
+  --components sig-operator-artifacts
+</code></pre>
+<!-- x-release-please-end-version -->
+<p>The same three notes as the Turtles component: it is optional so it has to be named, the operator’s CRDs have to be on the cluster first, and it is built at the version <code>zarf.yaml</code> pins. Deploy it <strong>or</strong> <code>rancher-turtle-artifacts</code>, never both - they install the same ConfigMap, and the second Helm release Zarf generates would fight the first over ownership of it.</p>
+<h2 id="check-it-came-up-1"><a class="header" href="#check-it-came-up-1">Check it came up</a></h2>
+<pre><code class="language-sh">kubectl get addonproviders --all-namespaces
+</code></pre>
+<p>The row reaches <code>True</code> under <code>READY</code> with the release tag as <code>INSTALLEDVERSION</code>. A row that stays not-ready is the operator failing to fetch or apply the components, and its reason is in the operator controller’s log rather than on the object.</p>
+<h2 id="what-this-does-not-solve-1"><a class="header" href="#what-this-does-not-solve-1">What this does not solve</a></h2>
+<p>The <a href="#what-this-does-not-solve">same section of the Turtles guide</a> carries over whole: the operator and <code>clusterctl</code> are two ways to install the same component manifest, and installing with one leaves the other unaware. A provider installed by the plain Zarf component or <code>clusterctl</code> shows nothing under <code>kubectl get addonproviders</code> - deploy the next package to upgrade it, or delete it and declare the object above to hand it over.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="staged-packages"><a class="header" href="#staged-packages">Staged packages</a></h1>
 <p>How to declare an ordered, multi-pass bootstrap - the same package deployed more than once with a different component selection each time, interleaved with another package doing the same - as one <code>ZarfPackageProxy</code>, and what the controller does with it per cluster. If you deploy one package per proxy to already-initialized clusters, you do not need this page; <a href="#bootstrap-order"><code>bootstrap-order.md</code></a> explains when you do, and this page is how you write it down once you do.</p>
@@ -1665,7 +1740,7 @@ Update <code>ZarfPackageRelease.status</code> and surface condition <code>Ready:
 <h1 id="design-ordered-stages-on-a-package-proxy"><a class="header" href="#design-ordered-stages-on-a-package-proxy">Design: ordered stages on a package proxy</a></h1>
 <p><strong>Status: proposed.</strong> Nothing here is implemented. Tracked in <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/379">#379</a>.</p>
 <p>This replaces an earlier draft that proposed a separate <code>ZarfPackageBundle</code> kind with its own per-cluster release. The problem it solves is unchanged; the shape is not, for the reason in <a href="#the-proxy-is-already-a-two-stage-pipeline">The proxy is already a two-stage pipeline</a>. Revised 2026-11-27: the init step now stays outside the stage list - see <a href="#init-stays-outside-the-stage-list">Init stays outside the stage list</a> - which also gives <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/381">#381</a>’s registry-mode knobs their home.</p>
-<h2 id="the-problem"><a class="header" href="#the-problem">The problem</a></h2>
+<h2 id="the-problem-1"><a class="header" href="#the-problem-1">The problem</a></h2>
 <p>A <code>ZarfPackageProxy</code> declares one package and one component selection for every cluster it matches. A bootstrap is not that shape: it is a sequence in which <strong>the same package is deployed more than once with a different component selection each time</strong>, interleaved with another package doing the same.</p>
 <p>The reference case is a cluster with no storage and no registry, which is the case this provider exists for. <a href="#bootstrap-order"><code>bootstrap-order.md</code></a> describes the cycle and the ways out of it; the one an operator actually runs, when no reachable registry exists and storage is a Zarf package, is a staged sequence. Here is the real one, from <code>uds-bundles/minimus/init-ceph/uds-bundle.yaml</code> in the sister repository:</p>
 <div class="table-wrapper">
@@ -1760,7 +1835,7 @@ spec:
         - name: cluster-chart
         - name: registry-bucket
 </code></pre>
-<p>Mapped onto <a href="#the-problem">the reference bundle</a>: its stage 1 is <code>spec.init</code> here, and its stages 2-4 are the three declared stages.</p>
+<p>Mapped onto <a href="#the-problem-1">the reference bundle</a>: its stage 1 is <code>spec.init</code> here, and its stages 2-4 are the three declared stages.</p>
 <p><strong>Hoisting the sources is not cosmetic.</strong> A stage list of near-complete sources means a version bump is edited in two places, and a half-finished edit produces two digests of one package name - two revisions of one Helm release lineage with disagreeing values, which is the measured revert in <a href="#why-the-init-package-cannot-be-split"><code>bootstrap-order.md</code></a> reintroduced inside a single object. A <code>packageRef</code> makes that disagreement structurally impossible.</p>
 <p><strong>On <code>ZarfPackageRelease</code>:</strong> <code>status.stages[]</code>, one entry per stage that has run on this cluster, carrying the stage name, the applied identity and when. The release is already the per-cluster object, already owner-referenced to the <code>Cluster</code>, and already carries the per-cluster phase - so per-cluster stage progress belongs here and nowhere new.</p>
 <p><strong>And <code>spec.package</code> becomes sugar for a single stage carrying <code>spec.strategy</code>.</strong> <code>spec.init</code> is <em>not</em> sugar for a stage - the next section is why - but the rest of the claim holds: internally everything is a stage list, every proxy written before this existed is the one-stage case, there is no <code>oneOf</code> for a reader to learn, and no second code path to keep in step.</p>
