@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-da53ebc2.js";
+            window.path_to_searchindex_js = "../searchindex-56a1b9c3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-17c2669c.js"></script>
@@ -196,7 +196,7 @@
 <!-- x-release-please-start-version -->
 <pre><code class="language-yaml">spec:
   deployJob:
-    image: registry.internal/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.6.1
+    image: registry.internal/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.7.0
 </code></pre>
 <!-- x-release-please-end-version -->
 <p>The tag must match the controller’s own version - both images are built from the same binary per release. Only the proxies whose packages need bash should carry this; the default image stays the default for the same reason the controller image carries no shell at all: a smaller surface inside the Job’s blast radius.</p>
