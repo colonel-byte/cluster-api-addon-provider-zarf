@@ -31,7 +31,8 @@ import (
 
 // spec.options end to end, behaviorally: a ConfigMap created by hand on the workload cluster
 // carries no Helm ownership metadata, so a deploy whose package contains it fails with
-// `invalid ownership metadata` - unless takeOwnership made the trip from the proxy to Zarf.
+// `invalid ownership metadata` - unless takeOwnership made the trip from the proxy to Zarf
+// (and forceConflicts with it, for the planted field's foreign field manager).
 // Reaching Deployed over the planted conflict is therefore the proof, on both paths the
 // options travel: the deploy-spec Secret into the SDK pod, and the rendered flags onto the
 // stock CLI (which also proves the flag spellings against a released zarf binary - nothing
@@ -44,7 +45,9 @@ const (
 )
 
 // optionsProxy declares a single-package proxy over the options fixture with every benign
-// deploy option set - takeOwnership is the one the planted conflict makes load-bearing.
+// deploy option set. The planted conflict makes two of them load-bearing: takeOwnership gets
+// Helm past the missing ownership metadata, and forceConflicts past the Server-Side Apply
+// conflict with the test client's field manager, which owns the planted marker field.
 func optionsProxy(name, marker string) *addonsv1alpha1.ZarfPackageProxy {
 	retries := int32(2)
 	concurrency := int32(4)
@@ -61,6 +64,7 @@ func optionsProxy(name, marker string) *addonsv1alpha1.ZarfPackageProxy {
 			Set: map[string]string{"MARKER": marker},
 			Options: &addonsv1alpha1.DeployOptions{
 				TakeOwnership:  true,
+				ForceConflicts: true,
 				Timeout:        &metav1.Duration{Duration: 10 * time.Minute},
 				Retries:        &retries,
 				OCIConcurrency: &concurrency,
@@ -148,7 +152,6 @@ func TestDeployOptionsCLIFlags(t *testing.T) {
 	workload := workloadClient(t)
 
 	proxy := optionsProxy("deploy-options-cli", "cli-options")
-	proxy.Spec.Options.ForceConflicts = true
 	proxy.Spec.Options.Skip = &addonsv1alpha1.SkipOptions{
 		ValuesSchemaValidation: true,
 		ArchitectureCheck:      true,
