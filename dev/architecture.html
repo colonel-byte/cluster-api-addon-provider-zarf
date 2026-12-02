@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-85f4bfb8.js";
+            window.path_to_searchindex_js = "../searchindex-da53ebc2.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-17c2669c.js"></script>
@@ -443,6 +443,14 @@ spec:
       name: csi-ceph
 </code></pre>
 <p>Each entry is a <code>{kind, name}</code> reference rather than a bare name. <code>kind</code> defaults to <code>ZarfPackageProxy</code>, which is the only kind the enum admits today, so the short form above is the ordinary one. It is typed because ordered bundles will be a second kind a package can wait for, and a bare string cannot say which of two kinds a name means; taking the break while the API is <code>v1alpha1</code> is cheaper than a second field later. A dependency carries no namespace - the graph resolves in the referring object’s own namespace, because one that spans namespaces is one no single author can read.</p>
+<p>An entry can instead carry a <code>selector</code>, a label selector over the namespace’s proxies, for a capability that is one logical dependency but several proxies - per-platform CSI backends with disjoint <code>clusterSelector</code>s being the motivating case. Exactly one of <code>name</code> and <code>selector</code> is declared, enforced by CEL at admission. A selector entry optionally carries <code>matchPolicy: Any</code> (the default - at least one matching, cluster-applicable proxy deployed satisfies the entry) or <code>matchPolicy: All</code> (every one must be):</p>
+<pre><code class="language-yaml">spec:
+  dependsOn:
+    - selector:
+        matchLabels:
+          addon.zarf.dev/role: csi
+      matchPolicy: Any
+</code></pre>
 <h3 id="b-dependency-resolution--reconcile-gating"><a class="header" href="#b-dependency-resolution--reconcile-gating">B. Dependency Resolution &amp; Reconcile Gating</a></h3>
 <p>For each workload cluster, every entry in <code>dependsOn</code> is resolved to a verdict. The rule that prevents deadlock: <strong>a dependency that cannot be satisfied on this cluster is a named error condition, never a silent wait.</strong> Waiting is reserved for the one case where progress is actually coming.</p>
 <div class="table-wrapper">
@@ -458,14 +466,15 @@ spec:
 </tbody>
 </table>
 </div>
+<p>A selector entry resolves through the same table with the lookup generalized to a label match: no proxy matching the selector is <code>DependencyNotFound</code>, and matches whose <code>clusterSelector</code>s all miss this cluster are <code>DependencyNotApplicable</code> - the mislabeled cluster stays a surfaced error, never a silent skip. Among the cluster-applicable matches, <code>matchPolicy: Any</code> is satisfied by one deployed release and <code>All</code> waits for every one, <code>WaitingForDependency</code> naming the pending proxies either way.</p>
 <ul>
 <li>The dependent release holds in <code>phase: Pending</code> with <code>DependenciesSatisfied: False</code> and the reason above; the message names the offending dependency.</li>
 <li><code>DependencyNotApplicable</code> is deliberately an error rather than auto-satisfied: declaring “X needs Y here” when Y’s selector will never match this cluster is a configuration contradiction, and silently skipping the ordering would hide exactly the label mistake the admin needs to see.</li>
-<li>All verdicts are level-triggered: fixing labels, creating the missing proxy, or the dependency deploying re-evaluates the dependent with no operator intervention. Re-evaluation is watch-driven - the proxy reconciler watches <code>ZarfPackageRelease</code> phase changes and maps them back to dependents - with the periodic resync as backstop; there is no requeue polling loop.</li>
+<li>All verdicts are level-triggered: fixing labels, creating the missing proxy, or the dependency deploying re-evaluates the dependent with no operator intervention. Re-evaluation is watch-driven - the proxy reconciler watches <code>ZarfPackageRelease</code> phase changes and maps them back to dependents, and watches proxy label changes to re-enqueue every proxy carrying a selector entry (deliberately over-enqueueing, since a label removal is invisible to the map func) - with the periodic resync as backstop; there is no requeue polling loop.</li>
 <li>A dependency proxy deleted <em>after</em> its ApplyOnce package seeded a cluster reports <code>DependencyNotFound</code>, even though the package is on the cluster. This is strict on purpose - keep proxies that the dependency graph references. (Softening it by probing the workload cluster’s deployed-package record (§3) is a possible later relaxation, not a commitment.)</li>
 </ul>
 <h3 id="c-circular-dependency-detection"><a class="header" href="#c-circular-dependency-detection">C. Circular Dependency Detection</a></h3>
-<p>Directed Acyclic Graph (DAG) validation runs <strong>at reconcile time, not admission</strong> - cross-object graph checks cannot be expressed in CEL, and a validating webhook is not worth its cert plumbing in air-gapped installs when admission-time validation can be invalidated by the very next edit to a <em>different</em> proxy anyway. Each reconcile builds the dependency graph from the namespace’s proxies (informer cache, no API round trips) and runs a cycle check; every proxy in a detected cycle gets <code>DependenciesValid: False, reason: DependencyCycle</code> and deploys nothing until the cycle is broken.</p>
+<p>Directed Acyclic Graph (DAG) validation runs <strong>at reconcile time, not admission</strong> - cross-object graph checks cannot be expressed in CEL, and a validating webhook is not worth its cert plumbing in air-gapped installs when admission-time validation can be invalidated by the very next edit to a <em>different</em> proxy anyway. Each reconcile builds the dependency graph from the namespace’s proxies (informer cache, no API round trips) and runs a cycle check; every proxy in a detected cycle gets <code>DependenciesValid: False, reason: DependencyCycle</code> and deploys nothing until the cycle is broken. Selector entries resolve to edges before the walk, so a selector matching the proxy’s own labels is a self-edge and a cycle like any other.</p>
 <hr>
 <h2 id="6-reconcile-workflow"><a class="header" href="#6-reconcile-workflow">6. Reconcile Workflow</a></h2>
 <ol>
