@@ -124,8 +124,14 @@ func Options(spec deployspec.Spec, cachePath string) (packager.LoadOptions, pack
 	deployOpts := packager.DeployOptions{
 		// Air-gap is this provider's whole premise; YOLO packages flip themselves to
 		// connected inside Deploy.
-		Connectivity: state.PackageConnectivityAirGap,
-		SetVariables: spec.Set,
+		Connectivity:               state.PackageConnectivityAirGap,
+		SetVariables:               spec.Set,
+		TakeOwnership:              spec.TakeOwnership,
+		ForceConflicts:             spec.ForceConflicts,
+		NamespaceOverride:          spec.NamespaceOverride,
+		SkipValuesSchemaValidation: spec.SkipValuesSchemaValidation,
+		SkipArchitectureCheck:      spec.SkipArchitectureCheck,
+		SkipVersionCheck:           spec.SkipVersionCheck,
 		RemoteOptions: types.RemoteOptions{
 			PlainHTTP:             spec.PlainHTTP,
 			InsecureSkipTLSVerify: spec.InsecureSkipTLSVerify,
@@ -137,6 +143,15 @@ func Options(spec deployspec.Spec, cachePath string) (packager.LoadOptions, pack
 			Port:         int(spec.RegistryPort),
 		},
 		InjectorImage: spec.InjectorImage,
+	}
+	if spec.Timeout != nil {
+		deployOpts.Timeout = spec.Timeout.Duration
+	}
+	if spec.Retries != nil {
+		deployOpts.Retries = int(*spec.Retries)
+	}
+	if spec.OCIConcurrency != nil {
+		deployOpts.OCIConcurrency = int(*spec.OCIConcurrency)
 	}
 	if spec.Values != "" {
 		if err := yaml.Unmarshal([]byte(spec.Values), &deployOpts.Values); err != nil {

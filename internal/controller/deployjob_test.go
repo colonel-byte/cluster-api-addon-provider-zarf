@@ -17,6 +17,7 @@ package controller
 import (
 	"strings"
 	"testing"
+	"time"
 
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -341,6 +342,42 @@ func TestBuildDeployJobZarfBinaryValues(t *testing.T) {
 	args := strings.Join(job.Spec.Template.Spec.Containers[0].Args, " ")
 	if !strings.Contains(args, "--values /etc/caapz/spec/values.yaml") {
 		t.Errorf("args = %q, want the rendered values file passed via --values", args)
+	}
+}
+
+func TestBuildDeployJobZarfBinaryDeployOptions(t *testing.T) {
+	proxy := testProxy(&addonsv1alpha1.DeployJobOptions{Zarf: &addonsv1alpha1.ZarfCLIOptions{}})
+	proxy.Status.ResolvedRef = "registry.local/packages/security-baseline:1.4.2"
+	proxy.Status.ResolvedDigest = "sha256:abc"
+	st := legacyStage()
+	st.options = &addonsv1alpha1.DeployOptions{
+		TakeOwnership:     true,
+		ForceConflicts:    true,
+		Timeout:           &metav1.Duration{Duration: 20 * time.Minute},
+		Retries:           ptr.To(int32(5)),
+		NamespaceOverride: "custom-ns",
+		OCIConcurrency:    ptr.To(int32(4)),
+		Skip: &addonsv1alpha1.SkipOptions{
+			ValuesSchemaValidation: true,
+			ArchitectureCheck:      true,
+		},
+	}
+
+	job := BuildDeployJob(proxy, testRelease(), "controller:dev", "/cache", st)
+	args := strings.Join(job.Spec.Template.Spec.Containers[0].Args, " ")
+	for _, want := range []string{
+		"--take-ownership",
+		"--force-conflicts",
+		"--timeout 20m0s",
+		"--retries 5",
+		"--namespace custom-ns",
+		"--oci-concurrency 4",
+		"--skip-values-schema-validation",
+		"--skip-architecture-check",
+	} {
+		if !strings.Contains(args, want) {
+			t.Errorf("args = %q, want %q", args, want)
+		}
 	}
 }
 

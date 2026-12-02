@@ -3134,6 +3134,66 @@ spec:
                     - first init has no registry to pull an injector from'
                   rule: '!has(self.registry) || !has(self.registry.mode) || self.registry.mode
                     != ''proxy'' || has(self.injectorImage)'
+              options:
+                description: options configures Zarf deploy-time behavior (such as
+                  takeOwnership and forceConflicts).
+                properties:
+                  forceConflicts:
+                    description: |-
+                      forceConflicts forces Helm to take ownership of conflicting fields during Server-Side
+                      Apply operations (--force-conflicts). Useful when external tools (kubectl, HPAs, etc.)
+                      have modified managed resources.
+                    type: boolean
+                  namespaceOverride:
+                    description: |-
+                      namespaceOverride overrides the namespace used by deployed resources (--namespace).
+                      Requires the package to define only one distinct namespace.
+                    type: string
+                  ociConcurrency:
+                    description: |-
+                      ociConcurrency sets the number of concurrent layer operations when pulling or pushing
+                      images or packages to/from OCI registries (--oci-concurrency).
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  retries:
+                    description: |-
+                      retries sets the maximum attempts for retryable Zarf operations, including image, Git,
+                      and transient Helm failures (--retries).
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  skip:
+                    description: skip disables specific Zarf deploy-time validations.
+                    properties:
+                      architectureCheck:
+                        description: |-
+                          architectureCheck allows application images to deploy to nodes with a different
+                          architecture (--skip-architecture-check). Requires node emulation support.
+                        type: boolean
+                      valuesSchemaValidation:
+                        description: |-
+                          valuesSchemaValidation skips validation of merged package values against the package's
+                          values schema (--skip-values-schema-validation).
+                        type: boolean
+                      versionCheck:
+                        description: |-
+                          versionCheck skips Zarf's minimum version requirement validation. Only supported by
+                          the default SDK deploy pod; refused when deployJob.zarf is set.
+                        type: boolean
+                    type: object
+                  takeOwnership:
+                    description: |-
+                      takeOwnership adopts pre-existing Kubernetes resources into the Helm charts managed by
+                      Zarf (--take-ownership). Useful when adopting resources created outside Zarf or handing
+                      off a component from another package.
+                    type: boolean
+                  timeout:
+                    description: |-
+                      timeout sets the timeout for Helm operations and health checks (--timeout). Defaults to
+                      Zarf's 15m0s when unset.
+                    type: string
+                type: object
               package:
                 description: |-
                   package is the package source and verification settings - the single-package form, and
@@ -3593,6 +3653,66 @@ spec:
                       minLength: 1
                       pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
                       type: string
+                    options:
+                      description: options configures Zarf deploy-time behavior for
+                        this stage.
+                      properties:
+                        forceConflicts:
+                          description: |-
+                            forceConflicts forces Helm to take ownership of conflicting fields during Server-Side
+                            Apply operations (--force-conflicts). Useful when external tools (kubectl, HPAs, etc.)
+                            have modified managed resources.
+                          type: boolean
+                        namespaceOverride:
+                          description: |-
+                            namespaceOverride overrides the namespace used by deployed resources (--namespace).
+                            Requires the package to define only one distinct namespace.
+                          type: string
+                        ociConcurrency:
+                          description: |-
+                            ociConcurrency sets the number of concurrent layer operations when pulling or pushing
+                            images or packages to/from OCI registries (--oci-concurrency).
+                          format: int32
+                          minimum: 1
+                          type: integer
+                        retries:
+                          description: |-
+                            retries sets the maximum attempts for retryable Zarf operations, including image, Git,
+                            and transient Helm failures (--retries).
+                          format: int32
+                          minimum: 0
+                          type: integer
+                        skip:
+                          description: skip disables specific Zarf deploy-time validations.
+                          properties:
+                            architectureCheck:
+                              description: |-
+                                architectureCheck allows application images to deploy to nodes with a different
+                                architecture (--skip-architecture-check). Requires node emulation support.
+                              type: boolean
+                            valuesSchemaValidation:
+                              description: |-
+                                valuesSchemaValidation skips validation of merged package values against the package's
+                                values schema (--skip-values-schema-validation).
+                              type: boolean
+                            versionCheck:
+                              description: |-
+                                versionCheck skips Zarf's minimum version requirement validation. Only supported by
+                                the default SDK deploy pod; refused when deployJob.zarf is set.
+                              type: boolean
+                          type: object
+                        takeOwnership:
+                          description: |-
+                            takeOwnership adopts pre-existing Kubernetes resources into the Helm charts managed by
+                            Zarf (--take-ownership). Useful when adopting resources created outside Zarf or handing
+                            off a component from another package.
+                          type: boolean
+                        timeout:
+                          description: |-
+                            timeout sets the timeout for Helm operations and health checks (--timeout). Defaults to
+                            Zarf's 15m0s when unset.
+                          type: string
+                      type: object
                     packageRef:
                       description: |-
                         packageRef names a key in spec.packages as this stage's source. A reference rather than
@@ -3811,6 +3931,8 @@ spec:
                 to CEL and it is ignored there)
               rule: '!has(self.stages) || (!has(self.components) && !has(self.set)
                 && !has(self.setFrom) && !has(self.valuesFrom))'
+            - message: options belongs to the stages on a staged proxy
+              rule: '!has(self.stages) || !has(self.options)'
             - message: 'a stage''s set requires its package''s api: v1alpha1; v1beta1
                 packages take values'
               rule: '!has(self.stages) || self.stages.all(s, !has(s.set) || (s.packageRef
