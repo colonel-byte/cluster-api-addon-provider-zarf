@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.7.0...v0.7.1) (2026-12-02)
+
+
+### Features
+
+* expose remaining deploy flags ([#452](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/452)) ([c339913](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/c3399139eacd8c0d1fac8056282c94e09c5829f7))
+
 ## [0.7.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.6.1...v0.7.0) (2026-12-02)
 
 
