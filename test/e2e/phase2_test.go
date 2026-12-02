@@ -103,15 +103,17 @@ func publicKeySecret(t *testing.T, c client.Client, name, pair string) {
 // deleteProxy removes a proxy left over from an earlier run and waits for it to go. Proxies
 // carry a cleanup finalizer, so the object outlives the delete call by however long its releases
 // take to finalize - creating the replacement before that lands fails with "already exists".
+// WithoutCancel because this also runs from t.Cleanup, where t.Context() is already canceled.
 func deleteProxy(t *testing.T, c client.Client, proxy *addonsv1alpha1.ZarfPackageProxy) {
 	t.Helper()
-	if err := c.Delete(t.Context(), proxy); err != nil {
+	ctx := context.WithoutCancel(t.Context())
+	if err := c.Delete(ctx, proxy); err != nil {
 		if apierrors.IsNotFound(err) {
 			return
 		}
 		t.Fatalf("deleting the leftover proxy: %v", err)
 	}
-	if err := wait.PollUntilContextTimeout(t.Context(), 2*time.Second, 5*time.Minute, true,
+	if err := wait.PollUntilContextTimeout(ctx, 2*time.Second, 5*time.Minute, true,
 		func(ctx context.Context) (bool, error) {
 			err := c.Get(ctx, client.ObjectKeyFromObject(proxy), &addonsv1alpha1.ZarfPackageProxy{})
 			return apierrors.IsNotFound(err), nil
