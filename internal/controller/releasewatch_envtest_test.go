@@ -64,3 +64,44 @@ func TestReleaseToProxiesFanOut(t *testing.T) {
 		}
 	}
 }
+
+// TestProxyToDependentsFanOut checks the selector fan-out: a proxy event enqueues every other
+// proxy in the namespace carrying a selector-based dependsOn entry - whether or not the selector
+// matches the event object, since a label removal is invisible to the map func - and no
+// name-based or entry-less proxy.
+func TestProxyToDependentsFanOut(t *testing.T) {
+	c := envtest.Client(t)
+	ns := envtest.Namespace(t, c)
+
+	newTestProxy(t, c, ns, "csi-ebs", nil)
+	newTestProxy(t, c, ns, "logging", proxyRefs("csi-ebs"))
+	newTestProxy(t, c, ns, "postgres", []addonsv1alpha1.DependencyReference{
+		{
+			Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"addon.zarf.dev/role": "csi"}},
+		},
+	})
+	newTestProxy(t, c, ns, "monitoring", []addonsv1alpha1.DependencyReference{
+		{
+			Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"addon.zarf.dev/role": "dns"}},
+		},
+	})
+
+	event := &addonsv1alpha1.ZarfPackageProxy{
+		ObjectMeta: metav1.ObjectMeta{Name: "csi-ebs", Namespace: ns},
+	}
+	r := &ZarfPackageProxyReconciler{Client: c}
+	got := r.proxyToDependents(t.Context(), event)
+
+	want := map[reconcile.Request]bool{
+		{NamespacedName: types.NamespacedName{Namespace: ns, Name: "postgres"}}:   true,
+		{NamespacedName: types.NamespacedName{Namespace: ns, Name: "monitoring"}}: true,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d requests (%v), want %d", len(got), got, len(want))
+	}
+	for _, req := range got {
+		if !want[req] {
+			t.Errorf("unexpected request %v", req)
+		}
+	}
+}
