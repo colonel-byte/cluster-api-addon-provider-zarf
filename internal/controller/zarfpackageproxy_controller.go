@@ -210,6 +210,12 @@ func (r *ZarfPackageProxyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// fan-out: every proxy whose dependsOn names that proxy, so verdicts re-evaluate
 		// on phase changes rather than on resync.
 		Watches(&addonsv1alpha1.ZarfPackageRelease{}, handler.EnqueueRequestsFromMapFunc(r.releaseToProxies)).
+		// Label changes on a proxy move it in and out of other proxies' dependsOn selectors,
+		// with no release event to carry the news; this fan-out is what re-evaluates them.
+		// Creates and deletes pass too, label-less updates do not - the For watch already
+		// covers a proxy's own spec edits.
+		Watches(&addonsv1alpha1.ZarfPackageProxy{}, handler.EnqueueRequestsFromMapFunc(r.proxyToDependents),
+			builder.WithPredicates(predicate.LabelChangedPredicate{})).
 		Watches(&clusterv1.Cluster{}, handler.EnqueueRequestsFromMapFunc(r.clusterToProxies)).
 		// Deploy Jobs route to the proxy whose release owns them, so completion is absorbed
 		// on the event rather than on resync.
@@ -358,6 +364,35 @@ func releaseToProxy(_ context.Context, obj client.Object) []reconcile.Request {
 		Namespace: namespace,
 		Name:      release.Spec.PackageProxyRef.Name,
 	}}}
+}
+
+// proxyToDependents enqueues, for a proxy event, every other proxy in the namespace carrying a
+// selector-based dependsOn entry. The map func cannot see the labels an update removed, so it
+// over-enqueues rather than matching the selector against the event object; reconciles are
+// idempotent and selector-based dependents are few. Name-based dependents are not enqueued -
+// their verdicts change only with the named proxy's releases, which releaseToProxies carries.
+func (r *ZarfPackageProxyReconciler) proxyToDependents(ctx context.Context, obj client.Object) []reconcile.Request {
+	proxies := &addonsv1alpha1.ZarfPackageProxyList{}
+	if err := r.List(ctx, proxies, client.InNamespace(obj.GetNamespace())); err != nil {
+		return nil
+	}
+	var requests []reconcile.Request
+	for i := range proxies.Items {
+		proxy := &proxies.Items[i]
+		if proxy.Name == obj.GetName() {
+			continue
+		}
+		for _, entry := range proxy.Spec.DependsOn {
+			if entry.ProxyKind() && entry.Selector != nil {
+				requests = append(requests, reconcile.Request{NamespacedName: types.NamespacedName{
+					Namespace: proxy.Namespace,
+					Name:      proxy.Name,
+				}})
+				break
+			}
+		}
+	}
+	return requests
 }
 
 // releaseToProxies is releaseToProxy plus §5B's dependent fan-out: proxies whose dependsOn names
