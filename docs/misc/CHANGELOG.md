@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.7.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.6.1...v0.7.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** selector and matchPolicy on dependsOn entries ([#444](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/444))
+
+### Features
+
+* add bash deploy-Job image and sig cluster-api-operator install path ([#449](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/449)) ([305ceea](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/305ceeaedc81c00d2e087e534eb583d5a1c13789))
+* **api:** selector and matchPolicy on dependsOn entries ([#444](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/444)) ([01698d9](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/01698d90295a7251d93d96b46917464ff4437eaf))
+* **controller:** re-reconcile selector dependents on proxy label changes ([#446](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/446)) ([9add945](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/9add9458bd5a9818d3ba24432e55c8855e68b7c3))
+* **controller:** resolve selector dependsOn entries with Any/All verdicts ([#445](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/445)) ([5b968b3](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/5b968b35ce107aaa857b59fe939c39bbac71af2b))
+
+
+### Documentation
+
+* **architecture:** selector dependsOn entries and Any/All verdict rules ([#447](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/447)) ([6759957](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/6759957acf4b65da75451e5abf3ef395d75d61aa))
+
 ## [0.6.1](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.6.0...v0.6.1) (2026-12-01)
 
 
