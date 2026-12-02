@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-56a1b9c3.js";
+            window.path_to_searchindex_js = "../searchindex-18d08b60.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-17c2669c.js"></script>
@@ -404,7 +404,7 @@ spec:
 </tbody>
 </table>
 </div>
-<p><strong>B is where to start, and it is also the cheapest thing that is not wrong.</strong> <code>hasDeployedPackage(ctx, workload, &lt;stage's package name&gt;)</code> is the probe a proxy’s <code>ApplyOnce</code> already uses. Two holes it leaves, neither arguing for a different start: a driver installed by something that is not Zarf leaves no record, so the seed stage collides with the existing Helm release - the <code>takeOwnership</code> gap, which already exists for proxies; and a half-finished init can leave state without a registry, where B skips the seed stage and the next one fails, which is the recoverable direction.</p>
+<p><strong>B is where to start, and it is also the cheapest thing that is not wrong.</strong> <code>hasDeployedPackage(ctx, workload, &lt;stage's package name&gt;)</code> is the probe a proxy’s <code>ApplyOnce</code> already uses. Two holes it leaves, neither arguing for a different start: a driver installed by something that is not Zarf leaves no record, so the seed stage collides with the existing Helm release - the same collision a proxy hits, and the same <code>options.takeOwnership</code> opt-in resolves; and a half-finished init can leave state without a registry, where B skips the seed stage and the next one fails, which is the recoverable direction.</p>
 <p>One thing to verify before committing to B: whether Zarf writes <code>zarf-package-&lt;name&gt;</code> on a partially-failed deploy. Nothing in this tree establishes it either way.</p>
 <h2 id="editing-a-stage-list-that-clusters-have-already-run"><a class="header" href="#editing-a-stage-list-that-clusters-have-already-run">Editing a stage list that clusters have already run</a></h2>
 <p><strong>A stage’s identity is its name</strong>, which is why stages are named rather than positional - and that is the hazard: <strong>a rename reads as a removal plus an insertion.</strong> The new name has never been applied, so it runs. On a <code>Reconcile</code> stage that is an idempotent redeploy; on an <code>ApplyOnce</code> seed stage it is the destructive case this design spends most of its decisions avoiding.</p>

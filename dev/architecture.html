@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-56a1b9c3.js";
+            window.path_to_searchindex_js = "../searchindex-18d08b60.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-17c2669c.js"></script>
@@ -395,7 +395,7 @@ status:
 <ul>
 <li>One shared init proxy (or <code>autoInit</code>), identical fleet-wide; per-variant proxies (<code>csi-vsphere</code>, <code>csi-rook-ceph</code>) with disjoint <code>clusterSelector</code>s keyed on the cluster’s existing labels, each with <code>dependsOn: [zarf-init]</code>. The DAG and the init-first eligibility gate (§6) order everything; a cluster gets the variant its labels declare. Where variants share most content, Zarf <code>flavor</code>s via <code>spec.components</code> let two thin proxies select from one package.</li>
 <li><strong>Bundling components into a custom init package is the escape hatch for one constraint only</strong>: storage that must exist before init can finish - Zarf’s internal registry needing a real <code>StorageClass</code> with nothing provisioning one pre-init. Zarf’s component <code>import</code> mechanism composes this (a custom <code>ZarfInitConfig</code> importing, say, rook-ceph’s components); the cost is per-variant init packages, paid knowingly by the fleet segment that needs it. The decision rule per segment: <em>can init complete on this cluster’s day-zero storage?</em> Yes - shared init, selector-driven variants. No - that segment carries a variant init package. The init package’s own storage-class knob (<code>init.set</code>’s <code>REGISTRY_STORAGE_CLASS</code>, or its v1beta1 value equivalent) bridges the two where a StorageClass exists at provision time.</li>
-<li><strong>Day-2 handoff of bundled components follows the package name</strong>, per the handoff rules above. The clean path is one <code>Retain</code> Reconcile proxy managing the custom init package itself - same name, same record, in-place upgrades. Splitting a bundled component out to its own proxy later changes the package name: no adoption, no shared record, and the first deploy collides with Helm releases the init components own. Zarf’s <code>DeployOptions.TakeOwnership</code> exists for exactly that adoption, which implies a proxy-level <code>takeOwnership</code> knob - <strong>not in the API today; decide whether to add it before v1alpha1 ships to real users</strong>, since the name-discontinuous handoff is impossible without it.</li>
+<li><strong>Day-2 handoff of bundled components follows the package name</strong>, per the handoff rules above. The clean path is one <code>Retain</code> Reconcile proxy managing the custom init package itself - same name, same record, in-place upgrades. Splitting a bundled component out to its own proxy later changes the package name: no adoption, no shared record, and the first deploy collides with Helm releases the init components own. Zarf’s <code>DeployOptions.TakeOwnership</code> exists for exactly that adoption, and <code>spec.options.takeOwnership</code> exposes it - the name-discontinuous handoff is possible, but it is a deliberate adoption the operator opts into, not something the split performs for free.</li>
 </ul>
 <hr>
 <h2 id="4-native-zarfdevv1beta1-package-support"><a class="header" href="#4-native-zarfdevv1beta1-package-support">4. Native <code>zarf.dev/v1beta1</code> Package Support</a></h2>

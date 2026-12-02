@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-56a1b9c3.js";
+            window.path_to_searchindex_js = "../searchindex-18d08b60.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-17c2669c.js"></script>
@@ -285,7 +285,7 @@ spec:
 <ul>
 <li><strong>Proxy mode’s host ports are forbidden under the <code>baseline</code> Pod Security standard.</strong> The injector (hostPort 5001) and the per-node registry proxy (hostPort 5000) sat at <code>FailedCreate</code> until the <code>zarf</code> namespace carried <code>pod-security.kubernetes.io/enforce: privileged</code>. The init deploy creates that namespace, so either create it with the label before the proxy matches the cluster, or set the label cluster-side policy-wise; without it the seed registry waits forever for an injector that will never schedule. The same standard bites storage provisioners: local-path’s helper pod mounts a <code>hostPath</code> volume to create each node directory, so its namespace needs the same label or every PVC sits at <code>ProvisioningFailed</code> while the provisioner itself runs happily - bake the label into the namespace your storage package creates.</li>
 <li><strong>The seed registry needs its storage driver named when the seed stage runs alone.</strong> The seed phase disables persistence - correct, no StorageClass exists yet - but that also drops <code>REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY</code> from the chart’s env, and distribution refuses to start with no storage driver: a crashloop logging <code>no storage configuration provided</code>. The <code>init.values</code> entry in the example maps it back through the package’s <code>.registry.extraEnvVars</code>. The all-components-at-once init path does not hit this, because the permanent registry’s values immediately supersede the seed’s on the same Helm release.</li>
-<li><strong>Leftovers from a previous non-Zarf install are an ownership conflict, not a merge.</strong> A storage provisioner installed by hand earlier leaves cluster-scoped RBAC behind even after its namespace is deleted, and Helm refuses to adopt resources it does not own: the stage fails with <code>invalid ownership metadata</code>. Delete the leftovers (or wait for a <code>takeOwnership</code> knob); the stage retries once its Job is deleted or its spec edited.</li>
+<li><strong>Leftovers from a previous non-Zarf install are an ownership conflict, not a merge.</strong> A storage provisioner installed by hand earlier leaves cluster-scoped RBAC behind even after its namespace is deleted, and Helm refuses to adopt resources it does not own: the stage fails with <code>invalid ownership metadata</code>. Delete the leftovers, or set <code>options.takeOwnership: true</code> on the stage to have Helm adopt them; the stage retries once its Job is deleted or its spec edited.</li>
 </ul>
 <p>Also observed, and worth knowing is normal: zarf writes zarf-state <em>early</em> in the init deploy, so a seed that fails after that point leaves a cluster whose <code>kubectl get zarfpackagereleases -o wide</code> already shows the declared mode in the <code>Registry</code> column while the release holds on the failure - the state is real, the registry behind it is not yet.</p>
 <h2 id="how-the-controller-runs-it"><a class="header" href="#how-the-controller-runs-it">How the controller runs it</a></h2>
