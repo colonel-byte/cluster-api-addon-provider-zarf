@@ -60,6 +60,11 @@ const (
 	// the staged tests.
 	legacyPackage = "e2e-legacy"
 
+	// optionsPackage is the spec.options fixture: the same v1alpha1 variable-marked shape as
+	// the staged pair, under its own name so the takeOwnership adoption tests own its ConfigMap
+	// and deployed-package record outright.
+	optionsPackage = "e2e-options"
+
 	// valuesPackage is the deployJob.zarf fixture for the new end: a v1beta1 package whose one
 	// ConfigMap is go-templated from package values, with a values schema - what proves
 	// spec.values reaches the stock CLI through the rendered values file and --values.
@@ -282,7 +287,7 @@ func seedFixturePackages() error {
 			return fmt.Errorf("creating fixture %s:%s: %w", fixture.name, fixture.version, err)
 		}
 	}
-	for _, name := range []string{stagePackageA, stagePackageB, legacyPackage} {
+	for _, name := range []string{stagePackageA, stagePackageB, legacyPackage, optionsPackage} {
 		zarfYAML, configMap := stagedFixtureDefinition(name, fixtureVersion)
 		files := map[string]string{"zarf.yaml": zarfYAML, "configmap.yaml": configMap}
 		if err := pushFixturePackage(name, fixtureVersion, files); err != nil {

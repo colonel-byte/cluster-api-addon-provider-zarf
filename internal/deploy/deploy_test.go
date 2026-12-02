@@ -20,8 +20,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zarf-dev/zarf/src/api"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/yaml"
 
 	"github.com/colonel-byte/cluster-api-addon-provider-zarf/internal/deployspec"
@@ -236,6 +239,34 @@ func TestOptionsComponentFilter(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("forwards deploy options to DeployOptions", func(t *testing.T) {
+		spec := deployspec.Spec{
+			Package:                    "registry.local/pkg@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+			TakeOwnership:              true,
+			ForceConflicts:             true,
+			Timeout:                    &metav1.Duration{Duration: 20 * time.Minute},
+			Retries:                    ptr.To(int32(5)),
+			NamespaceOverride:          "custom-ns",
+			OCIConcurrency:             ptr.To(int32(4)),
+			SkipValuesSchemaValidation: true,
+			SkipArchitectureCheck:      true,
+			SkipVersionCheck:           true,
+		}
+		_, deployOpts, err := Options(spec, "/cache")
+		if err != nil {
+			t.Fatalf("Options: %v", err)
+		}
+		if !deployOpts.TakeOwnership || !deployOpts.ForceConflicts {
+			t.Fatalf("TakeOwnership=%v ForceConflicts=%v, want both true", deployOpts.TakeOwnership, deployOpts.ForceConflicts)
+		}
+		if deployOpts.Timeout != 20*time.Minute || deployOpts.Retries != 5 || deployOpts.NamespaceOverride != "custom-ns" || deployOpts.OCIConcurrency != 4 {
+			t.Fatalf("unexpected deploy options: %+v", deployOpts)
+		}
+		if !deployOpts.SkipValuesSchemaValidation || !deployOpts.SkipArchitectureCheck || !deployOpts.SkipVersionCheck {
+			t.Fatalf("skip options not forwarded: %+v", deployOpts)
+		}
+	})
 }
 
 func TestWriteResult(t *testing.T) {

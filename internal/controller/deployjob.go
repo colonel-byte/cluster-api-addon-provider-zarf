@@ -18,6 +18,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"strconv"
 	"strings"
 
 	batchv1 "k8s.io/api/batch/v1"
@@ -101,6 +102,34 @@ func BuildDeployJob(proxy *addonsv1alpha1.ZarfPackageProxy, release *addonsv1alp
 			ref = pinnedRef(resolution.ResolvedRef, resolution.ResolvedDigest)
 		}
 		args = []string{"package", "deploy", "oci://" + ref, "--confirm"}
+		if st.options != nil {
+			if st.options.TakeOwnership {
+				args = append(args, "--take-ownership")
+			}
+			if st.options.ForceConflicts {
+				args = append(args, "--force-conflicts")
+			}
+			if st.options.Timeout != nil {
+				args = append(args, "--timeout", st.options.Timeout.Duration.String())
+			}
+			if st.options.Retries != nil {
+				args = append(args, "--retries", strconv.FormatInt(int64(*st.options.Retries), 10))
+			}
+			if st.options.NamespaceOverride != "" {
+				args = append(args, "--namespace", st.options.NamespaceOverride)
+			}
+			if st.options.OCIConcurrency != nil {
+				args = append(args, "--oci-concurrency", strconv.FormatInt(int64(*st.options.OCIConcurrency), 10))
+			}
+			if st.options.Skip != nil {
+				if st.options.Skip.ValuesSchemaValidation {
+					args = append(args, "--skip-values-schema-validation")
+				}
+				if st.options.Skip.ArchitectureCheck {
+					args = append(args, "--skip-architecture-check")
+				}
+			}
+		}
 		if st.values != nil || len(st.valuesFrom) > 0 {
 			// The rendered values document, beside the config in the spec Secret; zarf's
 			// config file has no key for values, so the flag is the only way in.

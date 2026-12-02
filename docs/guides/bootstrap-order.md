@@ -180,7 +180,7 @@ spec:
 
 Editing the component list re-renders the deploy and the package redeploys with the wider selection, which is Zarf doing an in-place upgrade of a package it already has a record for.
 
-**What you cannot do is split those two passes across two packages, one per proxy.** The reason is not this provider's missing `takeOwnership` knob, which is what it looks like; it is that the seed registry and the permanent registry are *the same Helm release*, so two packages that each carry one of them fight over it - measured in [Why the init package cannot be split](#why-the-init-package-cannot-be-split). So the staging is a sequence of edits - a GitOps commit each - rather than something the DAG performs for you. If your bootstrap genuinely needs two passes with nobody in between, option 1 removes the need and option 5 is the one that performs it.
+**What you cannot do is split those two passes across two packages, one per proxy.** The reason is not ownership adoption - `options.takeOwnership` exists for that; it is that the seed registry and the permanent registry are *the same Helm release*, so two packages that each carry one of them fight over it - measured in [Why the init package cannot be split](#why-the-init-package-cannot-be-split). So the staging is a sequence of edits - a GitOps commit each - rather than something the DAG performs for you. If your bootstrap genuinely needs two passes with nobody in between, option 1 removes the need and option 5 is the one that performs it.
 
 ## Option 5: put the storage inside a custom init package
 

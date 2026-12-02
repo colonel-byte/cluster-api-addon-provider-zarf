@@ -469,6 +469,69 @@ type PackageStage struct {
 	// inline set (inline set takes precedence). Requires the referenced package's api: v1alpha1.
 	// +optional
 	SetFrom []SetSource `json:"setFrom,omitempty"`
+
+	// options configures Zarf deploy-time behavior for this stage.
+	// +optional
+	Options *DeployOptions `json:"options,omitempty"`
+}
+
+// DeployOptions configures Zarf deploy-time flags for a package or stage.
+type DeployOptions struct {
+	// takeOwnership adopts pre-existing Kubernetes resources into the Helm charts managed by
+	// Zarf (--take-ownership). Useful when adopting resources created outside Zarf or handing
+	// off a component from another package.
+	// +optional
+	TakeOwnership bool `json:"takeOwnership,omitempty"`
+
+	// forceConflicts forces Helm to take ownership of conflicting fields during Server-Side
+	// Apply operations (--force-conflicts). Useful when external tools (kubectl, HPAs, etc.)
+	// have modified managed resources.
+	// +optional
+	ForceConflicts bool `json:"forceConflicts,omitempty"`
+
+	// timeout sets the timeout for Helm operations and health checks (--timeout). Defaults to
+	// Zarf's 15m0s when unset.
+	// +optional
+	Timeout *metav1.Duration `json:"timeout,omitempty"`
+
+	// retries sets the maximum attempts for retryable Zarf operations, including image, Git,
+	// and transient Helm failures (--retries).
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	Retries *int32 `json:"retries,omitempty"`
+
+	// namespaceOverride overrides the namespace used by deployed resources (--namespace).
+	// Requires the package to define only one distinct namespace.
+	// +optional
+	NamespaceOverride string `json:"namespaceOverride,omitempty"`
+
+	// ociConcurrency sets the number of concurrent layer operations when pulling or pushing
+	// images or packages to/from OCI registries (--oci-concurrency).
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	OCIConcurrency *int32 `json:"ociConcurrency,omitempty"`
+
+	// skip disables specific Zarf deploy-time validations.
+	// +optional
+	Skip *SkipOptions `json:"skip,omitempty"`
+}
+
+// SkipOptions disables specific Zarf deploy-time validations.
+type SkipOptions struct {
+	// valuesSchemaValidation skips validation of merged package values against the package's
+	// values schema (--skip-values-schema-validation).
+	// +optional
+	ValuesSchemaValidation bool `json:"valuesSchemaValidation,omitempty"`
+
+	// architectureCheck allows application images to deploy to nodes with a different
+	// architecture (--skip-architecture-check). Requires node emulation support.
+	// +optional
+	ArchitectureCheck bool `json:"architectureCheck,omitempty"`
+
+	// versionCheck skips Zarf's minimum version requirement validation. Only supported by
+	// the default SDK deploy pod; refused when deployJob.zarf is set.
+	// +optional
+	VersionCheck bool `json:"versionCheck,omitempty"`
 }
 
 // ValuesReferenceKind names the Kubernetes resource kind a valuesFrom or setFrom entry reads
@@ -690,6 +753,7 @@ type ZarfCLIOptions struct {
 // +kubebuilder:validation:XValidation:rule="!has(self.stages) || self.stages.all(s, s.packageRef in self.packages)",message="every stage's packageRef must name a key in spec.packages"
 // +kubebuilder:validation:XValidation:rule="!has(self.stages) || self.strategy == 'Reconcile'",message="spec.strategy is ignored on a staged proxy - stages carry their own; leave it unset"
 // +kubebuilder:validation:XValidation:rule="!has(self.stages) || (!has(self.components) && !has(self.set) && !has(self.setFrom) && !has(self.valuesFrom))",message="components, set, setFrom, and valuesFrom belong to the stages on a staged proxy (values too, but its unstructured schema is invisible to CEL and it is ignored there)"
+// +kubebuilder:validation:XValidation:rule="!has(self.stages) || !has(self.options)",message="options belongs to the stages on a staged proxy"
 // +kubebuilder:validation:XValidation:rule="!has(self.stages) || self.stages.all(s, !has(s.set) || (s.packageRef in self.packages && has(self.packages[s.packageRef].api) && self.packages[s.packageRef].api == 'v1alpha1'))",message="a stage's set requires its package's api: v1alpha1; v1beta1 packages take values"
 // +kubebuilder:validation:XValidation:rule="!has(self.stages) || self.stages.all(s, !has(s.setFrom) || (s.packageRef in self.packages && has(self.packages[s.packageRef].api) && self.packages[s.packageRef].api == 'v1alpha1'))",message="a stage's setFrom requires its package's api: v1alpha1; v1beta1 packages take values or valuesFrom"
 // +kubebuilder:validation:XValidation:rule="!has(self.init) || !has(self.init.packageRef) || (has(self.packages) && self.init.packageRef in self.packages)",message="init.packageRef must name a key in spec.packages"
@@ -791,6 +855,10 @@ type ZarfPackageProxySpec struct {
 	// launching before those nodes exist.
 	// +optional
 	WaitForWorkers bool `json:"waitForWorkers,omitempty"`
+
+	// options configures Zarf deploy-time behavior (such as takeOwnership and forceConflicts).
+	// +optional
+	Options *DeployOptions `json:"options,omitempty"`
 }
 
 // PackageResolution is one spec.packages entry's resolution verdict, keyed by its map key.

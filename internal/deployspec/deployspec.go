@@ -25,6 +25,7 @@ import (
 	"strings"
 	"text/template"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 )
 
@@ -84,6 +85,17 @@ type Spec struct {
 	// the CA travel as mounted files rather than fields - see DockerConfigFileName.
 	InsecureSkipTLSVerify bool `json:"insecureSkipTLSVerify,omitempty"`
 
+	// Deploy options mapped to packager.DeployOptions.
+	TakeOwnership              bool             `json:"takeOwnership,omitempty"`
+	ForceConflicts             bool             `json:"forceConflicts,omitempty"`
+	Timeout                    *metav1.Duration `json:"timeout,omitempty"`
+	Retries                    *int32           `json:"retries,omitempty"`
+	NamespaceOverride          string           `json:"namespaceOverride,omitempty"`
+	OCIConcurrency             *int32           `json:"ociConcurrency,omitempty"`
+	SkipValuesSchemaValidation bool             `json:"skipValuesSchemaValidation,omitempty"`
+	SkipArchitectureCheck      bool             `json:"skipArchitectureCheck,omitempty"`
+	SkipVersionCheck           bool             `json:"skipVersionCheck,omitempty"`
+
 	// RegistryMode, RegistryPort and InjectorImage shape the zarf-state this deploy creates.
 	// The controller sets them only on documents whose package is a ZarfInitConfig; upstream
 	// applies a mode only when it is non-empty, so re-deploys carrying these re-assert the
@@ -133,6 +145,9 @@ func ValuesFileName(stage string) string {
 func (s Spec) ZarfConfig(cachePath string) ([]byte, error) {
 	if s.RegistryMode != "" || s.RegistryPort != 0 || s.InjectorImage != "" {
 		return nil, fmt.Errorf("init packages are not supported with deployJob.zarf - registry mode, port, and injector image are SDK-level settings")
+	}
+	if s.SkipVersionCheck {
+		return nil, fmt.Errorf("options.skip.versionCheck is not supported with deployJob.zarf - the zarf CLI has no --skip-version-check flag")
 	}
 	names := make([]string, 0, len(s.Components))
 	for _, component := range s.Components {

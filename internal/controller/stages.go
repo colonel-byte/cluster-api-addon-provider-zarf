@@ -44,6 +44,7 @@ type stage struct {
 	valuesFrom []addonsv1alpha1.ValuesSource
 	set        map[string]string
 	setFrom    []addonsv1alpha1.SetSource
+	options    *addonsv1alpha1.DeployOptions
 
 	// jobSuffix is the buildJob suffix this stage's deploy Job carries: "-deploy" for the
 	// single-package form, "-<name>-deploy" otherwise.
@@ -72,6 +73,7 @@ func effectiveStages(proxy *addonsv1alpha1.ZarfPackageProxy) []stage {
 			valuesFrom:   spec.ValuesFrom,
 			set:          spec.Set,
 			setFrom:      spec.SetFrom,
+			options:      spec.Options,
 			jobSuffix:    "-deploy",
 			specFileName: deployspec.FileName,
 		}}
@@ -98,6 +100,7 @@ func effectiveStages(proxy *addonsv1alpha1.ZarfPackageProxy) []stage {
 			valuesFrom:    declared.ValuesFrom,
 			set:           declared.Set,
 			setFrom:       declared.SetFrom,
+			options:       declared.Options,
 			jobSuffix:     "-" + declared.Name + "-deploy",
 			specFileName:  deployspec.StageFileName(declared.Name),
 		})

@@ -123,6 +123,26 @@ func TestEffectiveStages(t *testing.T) {
 	if stages := effectiveStages(dangling); len(stages) != 1 {
 		t.Errorf("dangling ref produced %d stages, want 1", len(stages))
 	}
+
+	// options propagate from both the legacy proxy and individual stages.
+	legacyFlags := legacy.DeepCopy()
+	legacyFlags.Spec.Options = &addonsv1alpha1.DeployOptions{
+		TakeOwnership:  true,
+		ForceConflicts: true,
+	}
+	if got := effectiveStages(legacyFlags); got[0].options == nil || !got[0].options.TakeOwnership || !got[0].options.ForceConflicts {
+		t.Errorf("legacy options = %+v, want TakeOwnership=true ForceConflicts=true", got[0].options)
+	}
+	stagedFlags := staged.DeepCopy()
+	stagedFlags.Spec.Stages[0].Options = &addonsv1alpha1.DeployOptions{TakeOwnership: true}
+	stagedFlags.Spec.Stages[1].Options = &addonsv1alpha1.DeployOptions{ForceConflicts: true}
+	gotStaged := effectiveStages(stagedFlags)
+	if gotStaged[0].options == nil || !gotStaged[0].options.TakeOwnership || gotStaged[0].options.ForceConflicts {
+		t.Errorf("stage 0 options = %+v, want TakeOwnership=true ForceConflicts=false", gotStaged[0].options)
+	}
+	if gotStaged[1].options == nil || gotStaged[1].options.TakeOwnership || !gotStaged[1].options.ForceConflicts {
+		t.Errorf("stage 1 options = %+v, want TakeOwnership=false ForceConflicts=true", gotStaged[1].options)
+	}
 }
 
 // TestStageDivergence pins option D's boundary: ApplyOnce history is immutable - renames,
