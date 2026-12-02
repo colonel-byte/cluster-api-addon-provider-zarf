@@ -287,6 +287,17 @@ spec:
 
 Each entry is a `{kind, name}` reference rather than a bare name. `kind` defaults to `ZarfPackageProxy`, which is the only kind the enum admits today, so the short form above is the ordinary one. It is typed because ordered bundles will be a second kind a package can wait for, and a bare string cannot say which of two kinds a name means; taking the break while the API is `v1alpha1` is cheaper than a second field later. A dependency carries no namespace - the graph resolves in the referring object's own namespace, because one that spans namespaces is one no single author can read.
 
+An entry can instead carry a `selector`, a label selector over the namespace's proxies, for a capability that is one logical dependency but several proxies - per-platform CSI backends with disjoint `clusterSelector`s being the motivating case. Exactly one of `name` and `selector` is declared, enforced by CEL at admission. A selector entry optionally carries `matchPolicy: Any` (the default - at least one matching, cluster-applicable proxy deployed satisfies the entry) or `matchPolicy: All` (every one must be):
+
+```yaml
+spec:
+  dependsOn:
+    - selector:
+        matchLabels:
+          addon.zarf.dev/role: csi
+      matchPolicy: Any
+```
+
 ### B. Dependency Resolution & Reconcile Gating
 For each workload cluster, every entry in `dependsOn` is resolved to a verdict. The rule that prevents deadlock: **a dependency that cannot be satisfied on this cluster is a named error condition, never a silent wait.** Waiting is reserved for the one case where progress is actually coming.
 
@@ -297,13 +308,15 @@ For each workload cluster, every entry in `dependsOn` is resolved to a verdict. 
 | Proxy exists but its selector does not match this cluster | error     | `DependencyNotApplicable`      |
 | Proxy does not exist in this namespace                    | error     | `DependencyNotFound`           |
 
+A selector entry resolves through the same table with the lookup generalized to a label match: no proxy matching the selector is `DependencyNotFound`, and matches whose `clusterSelector`s all miss this cluster are `DependencyNotApplicable` - the mislabeled cluster stays a surfaced error, never a silent skip. Among the cluster-applicable matches, `matchPolicy: Any` is satisfied by one deployed release and `All` waits for every one, `WaitingForDependency` naming the pending proxies either way.
+
 - The dependent release holds in `phase: Pending` with `DependenciesSatisfied: False` and the reason above; the message names the offending dependency.
 - `DependencyNotApplicable` is deliberately an error rather than auto-satisfied: declaring "X needs Y here" when Y's selector will never match this cluster is a configuration contradiction, and silently skipping the ordering would hide exactly the label mistake the admin needs to see.
-- All verdicts are level-triggered: fixing labels, creating the missing proxy, or the dependency deploying re-evaluates the dependent with no operator intervention. Re-evaluation is watch-driven - the proxy reconciler watches `ZarfPackageRelease` phase changes and maps them back to dependents - with the periodic resync as backstop; there is no requeue polling loop.
+- All verdicts are level-triggered: fixing labels, creating the missing proxy, or the dependency deploying re-evaluates the dependent with no operator intervention. Re-evaluation is watch-driven - the proxy reconciler watches `ZarfPackageRelease` phase changes and maps them back to dependents, and watches proxy label changes to re-enqueue every proxy carrying a selector entry (deliberately over-enqueueing, since a label removal is invisible to the map func) - with the periodic resync as backstop; there is no requeue polling loop.
 - A dependency proxy deleted *after* its ApplyOnce package seeded a cluster reports `DependencyNotFound`, even though the package is on the cluster. This is strict on purpose - keep proxies that the dependency graph references. (Softening it by probing the workload cluster's deployed-package record (§3) is a possible later relaxation, not a commitment.)
 
 ### C. Circular Dependency Detection
-Directed Acyclic Graph (DAG) validation runs **at reconcile time, not admission** - cross-object graph checks cannot be expressed in CEL, and a validating webhook is not worth its cert plumbing in air-gapped installs when admission-time validation can be invalidated by the very next edit to a *different* proxy anyway. Each reconcile builds the dependency graph from the namespace's proxies (informer cache, no API round trips) and runs a cycle check; every proxy in a detected cycle gets `DependenciesValid: False, reason: DependencyCycle` and deploys nothing until the cycle is broken.
+Directed Acyclic Graph (DAG) validation runs **at reconcile time, not admission** - cross-object graph checks cannot be expressed in CEL, and a validating webhook is not worth its cert plumbing in air-gapped installs when admission-time validation can be invalidated by the very next edit to a *different* proxy anyway. Each reconcile builds the dependency graph from the namespace's proxies (informer cache, no API round trips) and runs a cycle check; every proxy in a detected cycle gets `DependenciesValid: False, reason: DependencyCycle` and deploys nothing until the cycle is broken. Selector entries resolve to edges before the walk, so a selector matching the proxy's own labels is a self-edge and a cycle like any other.
 
 ---
 
