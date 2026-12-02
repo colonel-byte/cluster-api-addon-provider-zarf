@@ -243,3 +243,74 @@ func TestDependsOnVerdicts(t *testing.T) {
 		})
 	}
 }
+
+// TestSelectorDependsOnVerdicts observes the selector form of §5B on live releases: a selector
+// whose matches are all pending is a wait, one matching only a never-applicable proxy is a
+// surfaced error, and one matching nothing is NotFound. It then labels a proxy into that last
+// selector and watches the dependent's verdict flip with no edit to the dependent - the
+// label-change fan-out, live.
+func TestSelectorDependsOnVerdicts(t *testing.T) {
+	c := phase1Client(t)
+
+	base := testProxy("e2e-sel-base", "default")
+	base.Labels = map[string]string{"e2e.zarf.dev/role": "csi"}
+	createProxy(t, c, base)
+	narrow := testProxy("e2e-sel-narrow", "default")
+	narrow.Labels = map[string]string{"e2e.zarf.dev/role": "narrow"}
+	narrow.Spec.ClusterSelector = metav1.LabelSelector{MatchLabels: map[string]string{"e2e": "never-matches"}}
+	createProxy(t, c, narrow)
+
+	roleSelector := func(role string) *metav1.LabelSelector {
+		return &metav1.LabelSelector{MatchLabels: map[string]string{"e2e.zarf.dev/role": role}}
+	}
+	cases := []struct {
+		name string
+		role string
+		want string
+	}{
+		{
+			name: "e2e-sel-waiting",
+			role: "csi",
+			want: addonsv1alpha1.ReasonWaitingForDependency,
+		},
+		{
+			name: "e2e-sel-inapplicable",
+			role: "narrow",
+			want: addonsv1alpha1.ReasonDependencyNotApplicable,
+		},
+		{
+			name: "e2e-sel-missing",
+			role: "ghost",
+			want: addonsv1alpha1.ReasonDependencyNotFound,
+		},
+	}
+	for _, tc := range cases {
+		proxy := testProxy(tc.name, "default")
+		proxy.Spec.DependsOn = []addonsv1alpha1.DependencyReference{{Selector: roleSelector(tc.role)}}
+		createProxy(t, c, proxy)
+	}
+	verdict := func(t *testing.T, name, want string) {
+		t.Helper()
+		release := &addonsv1alpha1.ZarfPackageRelease{}
+		releaseKey := types.NamespacedName{Namespace: "default", Name: name + "-" + workloadCluster}
+		waitFor(t, name+" never carried the expected verdict", func(ctx context.Context) (bool, error) {
+			if err := c.Get(ctx, releaseKey, release); err != nil {
+				return false, client.IgnoreNotFound(err)
+			}
+			cond := meta.FindStatusCondition(release.Status.Conditions, addonsv1alpha1.ConditionDependenciesSatisfied)
+			return cond != nil && cond.Reason == want, nil
+		})
+	}
+	for _, tc := range cases {
+		verdict(t, tc.name, tc.want)
+	}
+
+	// Label the base proxy into the ghost selector: the NotFound dependent flips to a wait on
+	// a proxy event alone, which only the label-change fan-out carries.
+	before := base.DeepCopy()
+	base.Labels["e2e.zarf.dev/role"] = "ghost"
+	if err := c.Patch(t.Context(), base, client.MergeFrom(before)); err != nil {
+		t.Fatalf("relabeling the base proxy: %v", err)
+	}
+	verdict(t, "e2e-sel-missing", addonsv1alpha1.ReasonWaitingForDependency)
+}
