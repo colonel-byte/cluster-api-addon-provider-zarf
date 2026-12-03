@@ -685,6 +685,8 @@ func (d DependencyReference) ProxyKind() bool {
 // in AGENTS.md on package sizes is the reason to.
 type DeployJobOptions struct {
 	// image overrides the deploy pod's image. Defaults to the controller's --deploy-image.
+	// The literal `{{ .Meta.version }}` anywhere in the value expands to the controller's own
+	// released version, so a tag can track the operator across upgrades.
 	// +optional
 	Image string `json:"image,omitempty"`
 

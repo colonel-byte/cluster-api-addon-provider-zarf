@@ -151,7 +151,7 @@ spec:
 
 Three things the override does not change, so the commands must tolerate them: the container still runs as non-root with a read-only root filesystem (the cache volume at `--cache-path` is the writable path, or add your own under `deployJob.volumes`); the image must be reachable from the management cluster's registry like any other air-gapped artifact; and the image must carry this provider's `manager` binary semantics only if you replace the entrypoint - the controller passes `deploy`/`remove` subcommand args, so the natural custom image is the released controller image rebuilt onto a shell-carrying base, not an unrelated toolbox image.
 
-`deployJob.image` is per proxy, so one sequence's packages can run on a shell-carrying image while the rest of the fleet keeps the hardened default.
+`deployJob.image` is per proxy, so one sequence's packages can run on a shell-carrying image while the rest of the fleet keeps the hardened default. A `{{ .Meta.version }}` in the value expands to the controller's own version, so an image built per release can track the operator without a per-upgrade edit (see [the bash deploy-image guide](deployjob-bash.md)).
 
 ## Editing the list once clusters have run it
 
