@@ -28,6 +28,14 @@ spec:
 ```
 <!-- x-release-please-end-version -->
 
-The tag must match the controller's own version - both images are built from the same binary per release. Only the proxies whose packages need bash should carry this; the default image stays the default for the same reason the controller image carries no shell at all: a smaller surface inside the Job's blast radius.
+The tag must match the controller's own version - both images are built from the same binary per release. Rather than pinning it by hand, write the literal `{{ .Meta.version }}` and the controller expands it to its own version when it stamps the Job, so the proxy tracks the operator across upgrades with no edit:
+
+```yaml
+spec:
+  deployJob:
+    image: registry.internal/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:{{ .Meta.version }}
+```
+
+Only the proxies whose packages need bash should carry this; the default image stays the default for the same reason the controller image carries no shell at all: a smaller surface inside the Job's blast radius.
 
 To switch the whole fleet instead of one proxy, set the manager's `--deploy-image` flag to the bash image - but prefer the per-proxy field, which keeps the wider shell scoped to the packages that asked for it.

@@ -26,6 +26,7 @@ import (
 	"k8s.io/utils/ptr"
 
 	addonsv1alpha1 "github.com/colonel-byte/cluster-api-addon-provider-zarf/api/v1alpha1"
+	"github.com/colonel-byte/cluster-api-addon-provider-zarf/config"
 	"github.com/colonel-byte/cluster-api-addon-provider-zarf/internal/deployspec"
 )
 
@@ -101,6 +102,39 @@ func TestBuildDeployJobDefaults(t *testing.T) {
 		if strings.Contains(arg, ":") && strings.Contains(arg, "/") {
 			t.Errorf("args carry a registry reference (%q); the pod's only inputs are mounted files", arg)
 		}
+	}
+}
+
+func TestBuildDeployJobImageVersionVariable(t *testing.T) {
+	tests := []struct {
+		name  string
+		image string
+		want  string
+	}{
+		{
+			name:  "spaced placeholder",
+			image: "registry.internal/caapz:{{ .Meta.version }}",
+			want:  "registry.internal/caapz:" + config.CLIVersion,
+		},
+		{
+			name:  "unspaced placeholder",
+			image: "registry.internal/caapz:{{.Meta.version}}",
+			want:  "registry.internal/caapz:" + config.CLIVersion,
+		},
+		{
+			name:  "no placeholder",
+			image: "registry.internal/caapz:v1.2.3",
+			want:  "registry.internal/caapz:v1.2.3",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			job := BuildDeployJob(testProxy(&addonsv1alpha1.DeployJobOptions{Image: tt.image}),
+				testRelease(), "controller:dev", "/var/lib/caapz/cache", legacyStage())
+			if got := job.Spec.Template.Spec.Containers[0].Image; got != tt.want {
+				t.Errorf("image = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

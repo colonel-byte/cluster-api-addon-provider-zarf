@@ -18,6 +18,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -29,6 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	addonsv1alpha1 "github.com/colonel-byte/cluster-api-addon-provider-zarf/api/v1alpha1"
+	"github.com/colonel-byte/cluster-api-addon-provider-zarf/config"
 	"github.com/colonel-byte/cluster-api-addon-provider-zarf/internal/deployspec"
 )
 
@@ -191,6 +193,11 @@ func BuildRemovalJob(proxy *addonsv1alpha1.ZarfPackageProxy, release *addonsv1al
 	return buildJob(proxy, release, defaultImage, cachePath, "-remove", args, false)
 }
 
+// imageVersionVariable is the `{{ .Meta.version }}` placeholder a deploy image reference may
+// carry, expanded to the controller's own released version. Whitespace inside the braces is
+// tolerated; any other spelling passes through and fails image-reference parsing loudly.
+var imageVersionVariable = regexp.MustCompile(`\{\{\s*\.Meta\.version\s*\}\}`)
+
 // useZarfBinary reports whether the proxy's deployJob.zarf knob routes its Jobs through the
 // stock zarf CLI rather than this project's deploy subcommand.
 func useZarfBinary(proxy *addonsv1alpha1.ZarfPackageProxy) bool {
@@ -211,6 +218,7 @@ func buildJob(proxy *addonsv1alpha1.ZarfPackageProxy, release *addonsv1alpha1.Za
 	if opts.Image != "" {
 		image = opts.Image
 	}
+	image = imageVersionVariable.ReplaceAllString(image, config.CLIVersion)
 
 	podSecurity := opts.PodSecurityContext
 	if podSecurity == nil {
