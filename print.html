@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-8cd51ad0.js";
+            window.path_to_searchindex_js = "searchindex-f851d60a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-17c2669c.js"></script>
@@ -559,7 +559,12 @@ spec:
     image: registry.internal/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.7.1
 </code></pre>
 <!-- x-release-please-end-version -->
-<p>The tag must match the controller’s own version - both images are built from the same binary per release. Only the proxies whose packages need bash should carry this; the default image stays the default for the same reason the controller image carries no shell at all: a smaller surface inside the Job’s blast radius.</p>
+<p>The tag must match the controller’s own version - both images are built from the same binary per release. Rather than pinning it by hand, write the literal <code>{{ .Meta.version }}</code> and the controller expands it to its own version when it stamps the Job, so the proxy tracks the operator across upgrades with no edit:</p>
+<pre><code class="language-yaml">spec:
+  deployJob:
+    image: registry.internal/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:{{ .Meta.version }}
+</code></pre>
+<p>Only the proxies whose packages need bash should carry this; the default image stays the default for the same reason the controller image carries no shell at all: a smaller surface inside the Job’s blast radius.</p>
 <p>To switch the whole fleet instead of one proxy, set the manager’s <code>--deploy-image</code> flag to the bash image - but prefer the per-proxy field, which keeps the wider shell scoped to the packages that asked for it.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="getting-started"><a class="header" href="#getting-started">Getting started</a></h1>
@@ -1070,7 +1075,7 @@ spec:
     image: registry.internal/tools/deploy-runner:v1   # staged into your internal registry
 </code></pre>
 <p>Three things the override does not change, so the commands must tolerate them: the container still runs as non-root with a read-only root filesystem (the cache volume at <code>--cache-path</code> is the writable path, or add your own under <code>deployJob.volumes</code>); the image must be reachable from the management cluster’s registry like any other air-gapped artifact; and the image must carry this provider’s <code>manager</code> binary semantics only if you replace the entrypoint - the controller passes <code>deploy</code>/<code>remove</code> subcommand args, so the natural custom image is the released controller image rebuilt onto a shell-carrying base, not an unrelated toolbox image.</p>
-<p><code>deployJob.image</code> is per proxy, so one sequence’s packages can run on a shell-carrying image while the rest of the fleet keeps the hardened default.</p>
+<p><code>deployJob.image</code> is per proxy, so one sequence’s packages can run on a shell-carrying image while the rest of the fleet keeps the hardened default. A <code>{{ .Meta.version }}</code> in the value expands to the controller’s own version, so an image built per release can track the operator without a per-upgrade edit (see <a href="#deploying-packages-whose-actions-need-bash">the bash deploy-image guide</a>).</p>
 <h2 id="editing-the-list-once-clusters-have-run-it"><a class="header" href="#editing-the-list-once-clusters-have-run-it">Editing the list once clusters have run it</a></h2>
 <p><code>Reconcile</code> stages are desired state: insert, remove, and reorder them freely. <code>ApplyOnce</code> stages are history: once applied on any cluster, renaming one, removing it, or inserting a new <code>ApplyOnce</code> stage before it holds that cluster’s release with reason <code>StageListDiverged</code> and a message naming the first divergence - because a rename reads as a removal plus an insertion, and the insertion would run. Appending at the end is always the unambiguous edit.</p>
 <h2 id="watching-it"><a class="header" href="#watching-it">Watching it</a></h2>
