@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.7.1...v0.7.2) (2026-12-03)
+
+
+### Features
+
+* expand {{ .Meta.version }} in deployJob.image to the controller version ([#454](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/454)) ([c7b87cc](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/c7b87cc5d625de78a2bffd22a6784b319b9e4e48))
+
 ## [0.7.1](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.7.0...v0.7.1) (2026-12-02)
 
 
