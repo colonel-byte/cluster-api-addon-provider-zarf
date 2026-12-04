@@ -2367,7 +2367,7 @@ github.com/pierrec/lz4/v4/internal/xxh32
 ## explicit; go 1.21
 github.com/piprate/json-gold/ld
 github.com/piprate/json-gold/ld/internal/jsoncanonicalizer
-# github.com/pjbgf/sha1cd v0.7.0
+# github.com/pjbgf/sha1cd v0.8.0
 ## explicit; go 1.24.0
 github.com/pjbgf/sha1cd
 github.com/pjbgf/sha1cd/internal
