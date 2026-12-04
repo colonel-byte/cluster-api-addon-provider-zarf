@@ -19,7 +19,7 @@ The other cache Renovate keeps, the repository cache of branch SHAs and pull req
 
 Two things follow. The cache key carries `github.run_id`, so every run writes a new entry and `restore-keys` picks up the newest previous one; a fixed key would be written once and then never updated. And the `renovate` concurrency group holds `cancel-in-progress: false`, so a run that outlasts its hour queues the next one instead of overlapping it - the schedule degrades to "as often as a run takes" rather than breaking. "Hourly" is also an intent rather than a guarantee: GitHub delivers scheduled events best-effort and drops them under load, so the cron fires at minute 15 to stay out of the top-of-the-hour congestion that was costing most firings.
 
-How often this fires is not how many pull requests arrive. That ceiling is `prHourlyLimit` and `prConcurrentLimit` in [`.github/renovate.json5`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/renovate.json5); the cron only decides how quickly a new release is noticed.
+How often this fires is not how many pull requests arrive. The concurrency and hourly limits in [`.github/renovate.json5`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/renovate.json5) are all set to `0` (unlimited), so every update Renovate resolves becomes a pull request in the same run; the grouping rules there are what keep the count sane, and the cron only decides how quickly a new release is noticed.
 
 ## What it needs
 
