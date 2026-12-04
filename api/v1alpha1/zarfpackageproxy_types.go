@@ -235,7 +235,8 @@ type ZarfPackageSource struct {
 	// +optional
 	API ZarfPackageAPI `json:"api,omitempty"`
 
-	// version is the package version (OCI tag) to deploy.
+	// version is the package version to deploy: an OCI tag, or an immutable digest given as
+	// "sha256:...". A digest is already pinned, so tag-drift checking does not apply to it.
 	// +required
 	Version string `json:"version"`
 
