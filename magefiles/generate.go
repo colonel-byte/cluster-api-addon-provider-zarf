@@ -18,6 +18,7 @@
 package main
 
 import (
+	"github.com/colonel-byte/cluster-api-addon-provider-zarf/magefiles/pkg/gen/crdschema"
 	"github.com/colonel-byte/cluster-api-addon-provider-zarf/magefiles/pkg/gen/docs"
 	"github.com/colonel-byte/cluster-api-addon-provider-zarf/magefiles/pkg/gen/metadata"
 	"github.com/magefile/mage/mg"
@@ -38,6 +39,12 @@ func (Generate) Document() error {
 // entry past it. Idempotent; release-please.yaml runs it against every release PR.
 func (Generate) Metadata() error {
 	return metadata.Sync("metadata.yaml")
+}
+
+// Schema extracts the openAPIV3Schema from each CRD manifest under config/crd/bases into
+// schema/<crd-name>_<version>.json, as plain JSON Schema.
+func (Generate) Schema() error {
+	return crdschema.Extract("config/crd/bases", "schema")
 }
 
 // TEMPLATE: the generators that belong here once there is something to generate from, each a

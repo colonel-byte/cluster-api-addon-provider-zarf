@@ -27,6 +27,11 @@ api/**/zz_generated.deepcopy.go linguist-generated
 config/crd/bases/*.yaml linguist-generated
 config/rbac/role.yaml linguist-generated
 
+# mage generate:schema
+# Each CRD version's openAPIV3Schema, extracted as JSON from the rendered manifests in
+# config/crd/bases (themselves generated, above):
+schema/*.json linguist-generated
+
 # release-please
 # The changelog, rewritten wholesale from the conventional commit messages on main by
 # .github/workflows/release-please.yaml. It lives under docs/ so the book publishes it.
