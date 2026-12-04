@@ -21,7 +21,7 @@ ARG TARGETPLATFORM
 # to "zarf " when ActionsUseSystemZarf is true) resolves without embedding Zarf's CLI tree.
 # This tag must track go.mod's github.com/zarf-dev/zarf version - the vendored SDK and this
 # CLI share state and package formats; renovate.json5's zarf group bumps both in one PR.
-COPY --from=ghcr.io/zarf-dev/zarf/agent:v1.0.1@sha256:81b6e798133e7ac055b2755baed93b45dfb8a38dfc075ca5a88d0501c3d701e0 /zarf /usr/local/bin/zarf
+COPY --from=ghcr.io/zarf-dev/zarf/agent:v1.1.0@sha256:b993003e6a4d2958cd4bad27150e8af0e1f1f9eb91aefdaac734ff93a611f105 /zarf /usr/local/bin/zarf
 
 # Renamed to /manager to match the controller image's entrypoint layout.
 COPY ${TARGETPLATFORM}/cluster-api-addon-provider-zarf /manager

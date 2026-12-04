@@ -7,7 +7,7 @@ require (
 	github.com/opencontainers/image-spec v1.1.1
 	github.com/sigstore/cosign/v3 v3.1.3
 	github.com/stretchr/testify v1.12.1
-	github.com/zarf-dev/zarf v1.0.1
+	github.com/zarf-dev/zarf v1.1.0
 	golang.org/x/crypto v0.59.0
 	k8s.io/api v0.37.3
 	k8s.io/apiextensions-apiserver v0.37.2

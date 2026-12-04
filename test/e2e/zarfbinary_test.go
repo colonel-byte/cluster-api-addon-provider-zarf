@@ -51,7 +51,7 @@ const (
 	// must hold, and the one that moves. Renovate owns the tag.
 	//
 	// renovate: datasource=docker depName=ghcr.io/zarf-dev/zarf/agent extractVersion=^(?<version>v\d+\.\d+\.\d+)$
-	latestZarfImage = "ghcr.io/zarf-dev/zarf/agent:v1.0.1"
+	latestZarfImage = "ghcr.io/zarf-dev/zarf/agent:v1.1.0"
 )
 
 // TestZarfBinaryLegacyCLIDeploy deploys the v1alpha1 legacy fixture through a zarf v0.89.0
