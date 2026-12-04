@@ -64,7 +64,7 @@ func (r *ZarfPackageProxyReconciler) resolvePackage(ctx context.Context, proxy *
 
 	// ApplyOnce proxies take no part in re-resolution or tag drift (§3): a seed's identity was
 	// fixed the day it pinned, and the escape hatch is on the workload cluster, not here.
-	ref := proxy.Spec.Package.Repository + ":" + proxy.Spec.Package.Version
+	ref := resolver.JoinRef(proxy.Spec.Package.Repository, proxy.Spec.Package.Version)
 	resolvedAlready := proxy.Status.ResolvedDigest != "" && proxy.Status.ResolvedRef == ref
 	if proxy.Spec.Strategy == addonsv1alpha1.StrategyApplyOnce && resolvedAlready {
 		return 0, nil
@@ -139,7 +139,12 @@ func (r *ZarfPackageProxyReconciler) resolvePackage(ctx context.Context, proxy *
 		return interval, nil
 	}
 
-	// Already pinned: re-check the tag (§3). Drift is a warning, never an adoption.
+	// Already pinned: re-check the tag (§3). Drift is a warning, never an adoption. A digest
+	// version cannot drift, so it earns no registry round-trip.
+	if resolver.IsDigest(proxy.Spec.Package.Version) {
+		meta.RemoveStatusCondition(&proxy.Status.Conditions, addonsv1alpha1.ConditionTagDrift)
+		return interval, nil
+	}
 	current, err := r.Resolver.ResolveDigest(ctx, proxy.Spec.Package.Repository, proxy.Spec.Package.Version, opts)
 	if err != nil {
 		log.Info("unable to re-check the tag against the pinned digest", "error", err.Error())
@@ -220,7 +225,7 @@ func (r *ZarfPackageProxyReconciler) resolveInitPackage(ctx context.Context, pro
 	}
 
 	pkg := initOpts.Package
-	ref := pkg.Repository + ":" + pkg.Version
+	ref := resolver.JoinRef(pkg.Repository, pkg.Version)
 	if proxy.Status.InitResolvedDigest != "" && proxy.Status.InitResolvedRef == ref {
 		return nil
 	}
@@ -303,7 +308,7 @@ func (r *ZarfPackageProxyReconciler) resolveStagedPackages(ctx context.Context, 
 	failReason, failMessage := "", ""
 	for _, key := range keys {
 		pkg := proxy.Spec.Packages[key]
-		ref := pkg.Repository + ":" + pkg.Version
+		ref := resolver.JoinRef(pkg.Repository, pkg.Version)
 		if prev, ok := previous[key]; ok && prev.ResolvedDigest != "" && prev.ResolvedRef == ref {
 			entries = append(entries, prev)
 			continue

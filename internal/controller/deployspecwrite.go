@@ -147,13 +147,16 @@ func (r *ZarfPackageProxyReconciler) writeDeploySpecs(ctx context.Context, proxy
 	return nil
 }
 
-// pinnedRef turns a pinned "repository:version" status ref and its digest into the
-// "repository@digest" reference a deploy spec carries. The repository comes from the status ref,
-// not the live spec: an ApplyOnce proxy whose spec moved after pinning keeps deploying what it
-// pinned. The last colon is the version separator (a registry port sits before a slash).
+// pinnedRef turns a pinned "repository:version" or "repository@digest" status ref and its digest
+// into the "repository@digest" reference a deploy spec carries. The repository comes from the
+// status ref, not the live spec: an ApplyOnce proxy whose spec moved after pinning keeps
+// deploying what it pinned. A digest ref splits on its "@"; otherwise the last colon is the
+// version separator (a registry port sits before a slash).
 func pinnedRef(ref, digest string) string {
 	repository := ref
-	if i := strings.LastIndex(ref, ":"); i >= 0 {
+	if i := strings.LastIndex(ref, "@"); i >= 0 {
+		repository = ref[:i]
+	} else if i := strings.LastIndex(ref, ":"); i >= 0 {
 		repository = ref[:i]
 	}
 	return repository + "@" + digest

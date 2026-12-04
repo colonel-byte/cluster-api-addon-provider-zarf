@@ -184,7 +184,7 @@ Borrowing from core CAPI's `ClusterResourceSet.spec.strategy`, CAAPZ supports tw
 
 #### Package identity: a tag resolves once to a digest
 
-`spec.package.version` is an OCI tag, and tags are mutable; the deployed fleet must not be. So the tag is an *input to resolution*, not the package's identity:
+`spec.package.version` is an OCI tag, and tags are mutable; the deployed fleet must not be. So the tag is an *input to resolution*, not the package's identity. (A `version` given as a digest - `sha256:...` - is already the identity: it resolves and verifies the same way, but the drift re-check below is skipped, since a digest cannot drift, and the follow-tag opt-in is a no-op on it.)
 
 - On first resolution - proxy creation, or any edit to `spec.package.repository`/`version` - the controller resolves the tag to its digest and records it in `status.resolvedDigest`. Every subsequent pull, Cosign verification, and deploy uses **the digest, not the tag** (Zarf resolves digest references natively), and each release records the digest it actually deployed. A re-pushed tag therefore cannot change what the fleet runs, even in principle.
 - The controller still re-checks the tag on reconcile. When the registry's tag no longer matches the pinned digest, the proxy gets a warning condition with `reason: TagContentChanged`, naming both digests. Pinned deploys continue untouched; the new content is **not** adopted. The update path is the one that already exists: bump `spec.package.version`, which re-resolves and re-pins.

@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"github.com/zarf-dev/zarf/src/api"
@@ -95,6 +96,21 @@ type Interface interface {
 	ResolveDigest(ctx context.Context, repository, version string, opts Options) (string, error)
 }
 
+// IsDigest reports whether a spec version is an immutable digest ("sha256:...") rather than a
+// tag - the one rule every ref-building site shares.
+func IsDigest(version string) bool {
+	return strings.HasPrefix(version, "sha256:")
+}
+
+// JoinRef joins a repository and a version into an OCI reference: "repository@sha256:..." for a
+// digest, "repository:version" for a tag.
+func JoinRef(repository, version string) string {
+	if IsDigest(version) {
+		return repository + "@" + version
+	}
+	return repository + ":" + version
+}
+
 // Resolver implements Interface against a real registry.
 type Resolver struct{}
 
@@ -118,7 +134,7 @@ func remote(ctx context.Context, repository, version string, opts Options) (*zoc
 	// exactly that. A long-lived controller also has no business holding a scheme decision
 	// forever, which is what the shared negotiator's zero TTL means.
 	ctx = ocischeme.WithNegotiator(ctx, ocischeme.New(ocischeme.Options{}))
-	return zoci.NewRemote(ctx, fmt.Sprintf("oci://%s:%s", repository, version), platform, clientOpts)
+	return zoci.NewRemote(ctx, "oci://"+JoinRef(repository, version), platform, clientOpts)
 }
 
 // ResolveDigest resolves the tag to its current digest and nothing more - the cheap read the
@@ -144,7 +160,7 @@ func (Resolver) Resolve(ctx context.Context, repository, version string, opts Op
 	}
 	root, err := rmt.ResolveRoot(ctx)
 	if err != nil {
-		return Result{}, fmt.Errorf("resolving %s:%s: %w", repository, version, err)
+		return Result{}, fmt.Errorf("resolving %s: %w", JoinRef(repository, version), err)
 	}
 
 	manifest, err := rmt.FetchRoot(ctx)
