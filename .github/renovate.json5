@@ -315,6 +315,15 @@
       ],
       enabled: false,
     },
+    // Transitive submodule that follows whatever package brings it in; Renovate fails to
+    // resolve its pseudo-version digest directly.
+    {
+      matchManagers: ["gomod"],
+      matchPackageNames: [
+        "github.com/envoyproxy/go-control-plane/envoy",
+      ],
+      enabled: false,
+    },
   ],
 
   // A vendored tree has to be regenerated in the same commit, or the branch does not build.
@@ -348,10 +357,15 @@
   // but Renovate's gomodTidy only runs in modules whose go.mod it edited, and it cannot see
   // the replace linkage, so the e2e lockfile drifts and check-go-mod's `Test go mod (test/e2e)`
   // step fails on the tidy diff (#413, #414 were the first to hit it).
+  //
+  // Both commands are guarded with `command -v go` because `postUpgradeTasks` runs on every
+  // branch regardless of manager, while Renovate only installs `go` into its container on
+  // demand when `gomod` updates a branch; a non-gomod branch (such as a docker digest bump)
+  // processed before any `gomod` branch otherwise fails with `spawn go ENOENT`.
   postUpgradeTasks: {
     commands: [
-      "go run ./magefiles/core dev:writeOSVOverrides",
-      "go -C test/e2e mod tidy",
+      "sh -c 'command -v go >/dev/null 2>&1 || exit 0; exec go run ./magefiles/core dev:writeOSVOverrides'",
+      "sh -c 'command -v go >/dev/null 2>&1 || exit 0; exec go -C test/e2e mod tidy'",
     ],
     fileFilters: [
       "**/osv-scanner.toml",

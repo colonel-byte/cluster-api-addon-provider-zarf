@@ -133,4 +133,4 @@ jobs:
           # from a repository file, by design, since a repository could otherwise run anything
           # on this runner. An anchored regex per command, so widening it is a deliberate edit
           # here.
-          RENOVATE_ALLOWED_COMMANDS: '["^go run \\./magefiles/core dev:writeOSVOverrides$", "^go -C test/e2e mod tidy$"]'
+          RENOVATE_ALLOWED_COMMANDS: '["^sh -c ''command -v go >/dev/null 2>&1 \\|\\| exit 0; exec go run \\./magefiles/core dev:writeOSVOverrides''$", "^sh -c ''command -v go >/dev/null 2>&1 \\|\\| exit 0; exec go -C test/e2e mod tidy''$"]'
