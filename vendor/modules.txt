@@ -2711,8 +2711,8 @@ github.com/spdx/tools-golang/spdx/v3/internal/ld
 github.com/spdx/tools-golang/spdx/v3/v3_0
 github.com/spdx/tools-golang/tagvalue
 github.com/spdx/tools-golang/tagvalue/reader
-# github.com/spf13/afero v1.15.0
-## explicit; go 1.23.0
+# github.com/spf13/afero v1.16.1
+## explicit; go 1.26.0
 github.com/spf13/afero
 github.com/spf13/afero/internal/common
 github.com/spf13/afero/mem
