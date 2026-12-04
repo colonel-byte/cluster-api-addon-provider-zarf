@@ -37,10 +37,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1da321e5.js";
+            window.path_to_searchindex_js = "searchindex-15b67a18.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-17c2669c.js"></script>
+        <script src="toc-b0c28ac7.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -222,6 +222,18 @@ spec:
 </code></pre>
 <p><code>strategy: Reconcile</code> keeps matching clusters converged on the declared version; <code>strategy: ApplyOnce</code> deploys exactly once per cluster and never re-executes, for bootstrap and seed payloads.</p>
 <p><code>deletionPolicy: Delete</code> (the default) uninstalls the package from each cluster when its release is deleted - a proxy deletion or a selector un-match; <code>deletionPolicy: Retain</code> orphans it there, left running and operator-owned. ApplyOnce proxies always behave as <code>Retain</code> - a seed cannot be un-run. Note the default’s reach: deleting a <code>Delete</code> proxy uninstalls its package fleet-wide.</p>
+<p><code>externalClusters: true</code> additionally targets clusters provisioned outside CAPI: enroll one by loading its admin kubeconfig into the management cluster as a secret named <code>&lt;cluster-name&gt;-admin-cred</code>, of type <code>creds.addons.colonel-byte.dev/zarf</code>, and the same <code>clusterSelector</code> matches against that secret’s labels. Deleting the secret un-enrolls the cluster.</p>
+<pre><code class="language-yaml">apiVersion: v1
+kind: Secret
+metadata:
+  name: edge-site-7-admin-cred
+  labels:
+    environment: production
+type: creds.addons.colonel-byte.dev/zarf
+stringData:
+  value: |
+    # the cluster's admin kubeconfig, same shape as CAPI's &lt;name&gt;-kubeconfig secret
+</code></pre>
 <p>A proxy can also declare an ordered multi-stage bootstrap - the same package deployed more than once with a different component selection each pass, interleaved with other packages - through <code>spec.packages</code> and <code>spec.stages</code>, with zarf-state initialization settings (registry mode, injector image) on <code>spec.init</code>. See <a href="guides/staged-packages.html">the staged packages guide</a> and the runnable sample at <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/config/samples/staged-rook-ceph.yaml"><code>config/samples/staged-rook-ceph.yaml</code></a>.</p>
 <h2 id="installation"><a class="header" href="#installation">Installation</a></h2>
 <p>Each release publishes the provider three ways, all carrying the same component manifest:</p>

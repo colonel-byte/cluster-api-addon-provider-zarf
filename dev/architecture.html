@@ -37,10 +37,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-1da321e5.js";
+            window.path_to_searchindex_js = "../searchindex-15b67a18.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-17c2669c.js"></script>
+        <script src="../toc-b0c28ac7.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -319,6 +319,10 @@ status:
 <li><code>clusterctl move</code> moves what a Cluster owns; a proxy or secret in another namespace is not that, and arrives missing on the new management cluster.</li>
 <li>A manager whose cache is scoped to one namespace reads every cross-namespace referent as <code>NotFound</code>, whatever the flags permit.</li>
 </ul>
+<h3 id="d-external-non-capi-clusters-via-credential-secrets"><a class="header" href="#d-external-non-capi-clusters-via-credential-secrets">D. External (Non-CAPI) Clusters via Credential Secrets</a></h3>
+<p>A proxy with <code>spec.externalClusters: true</code> additionally targets clusters provisioned outside the CAPI lifecycle. The operator enrolls such a cluster by loading its admin kubeconfig into the management cluster as a Secret of type <code>creds.addons.colonel-byte.dev/zarf</code>, named <code>&lt;cluster-name&gt;-admin-cred</code>, with the kubeconfig under the <code>value</code> key - the same shape as CAPI’s <code>&lt;name&gt;-kubeconfig</code> secret. The proxy’s <code>clusterSelector</code> then runs against the <strong>secret’s labels</strong>, in the same namespaces §2C permits for Clusters; the secret type, not the name, is what enrolls it, so an unrelated secret can never become a deploy target by naming accident. With the opt-in set and an empty selector, every enrolled secret in scope is a target - enrollment is the operator’s explicit act.</p>
+<p>Internally each matched secret is synthesized into an in-memory <code>Cluster</code> (name, labels, annotations, and UID from the secret) so the whole pipeline keeps its one currency; the synthesized Cluster never reaches the API server. The stamped <code>ZarfPackageRelease</code> records the secret in <code>spec.credentialSecretRef</code> and is controller-owned by the <strong>Secret</strong>, so deleting the secret garbage-collects the release just as Cluster deletion does, and a missing or deleting secret is §7C teardown - the removal finalizer lets go without an uninstall. Deploy Jobs and the controller’s probes read the credential secret wherever a CAPI target reads <code>&lt;name&gt;-kubeconfig</code>.</p>
+<p>An external target has no CAPI status, so the control-plane-initialized stamp gate and <code>waitForWorkers</code> do not apply, and <code>{{ .Cluster }}</code> templating sees only the name, labels, and annotations the secret carries. The <code>concurrent-deploys</code> annotation is honored on the secret, since the synthesized Cluster inherits its annotations. Why the type gates rather than the name, and why the name is not CAPI’s <code>&lt;cluster&gt;-kubeconfig</code>, is recorded in <a href="../agent/choice-external-credential-secret.html"><code>docs/agent/choice-external-credential-secret.md</code></a>.</p>
 <hr>
 <h2 id="3-the-seed-package-pattern-applyonce"><a class="header" href="#3-the-seed-package-pattern-applyonce">3. The “Seed” Package Pattern (ApplyOnce)</a></h2>
 <p>An ideal capability for this architecture is supporting <strong>Seed Packages</strong> that run <strong>strictly once per imported or provisioned cluster</strong>:</p>

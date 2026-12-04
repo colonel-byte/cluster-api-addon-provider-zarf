@@ -38,10 +38,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-1da321e5.js";
+            window.path_to_searchindex_js = "searchindex-15b67a18.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-17c2669c.js"></script>
+        <script src="toc-b0c28ac7.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -220,6 +220,18 @@ spec:
 </code></pre>
 <p><code>strategy: Reconcile</code> keeps matching clusters converged on the declared version; <code>strategy: ApplyOnce</code> deploys exactly once per cluster and never re-executes, for bootstrap and seed payloads.</p>
 <p><code>deletionPolicy: Delete</code> (the default) uninstalls the package from each cluster when its release is deleted - a proxy deletion or a selector un-match; <code>deletionPolicy: Retain</code> orphans it there, left running and operator-owned. ApplyOnce proxies always behave as <code>Retain</code> - a seed cannot be un-run. Note the default’s reach: deleting a <code>Delete</code> proxy uninstalls its package fleet-wide.</p>
+<p><code>externalClusters: true</code> additionally targets clusters provisioned outside CAPI: enroll one by loading its admin kubeconfig into the management cluster as a secret named <code>&lt;cluster-name&gt;-admin-cred</code>, of type <code>creds.addons.colonel-byte.dev/zarf</code>, and the same <code>clusterSelector</code> matches against that secret’s labels. Deleting the secret un-enrolls the cluster.</p>
+<pre><code class="language-yaml">apiVersion: v1
+kind: Secret
+metadata:
+  name: edge-site-7-admin-cred
+  labels:
+    environment: production
+type: creds.addons.colonel-byte.dev/zarf
+stringData:
+  value: |
+    # the cluster's admin kubeconfig, same shape as CAPI's &lt;name&gt;-kubeconfig secret
+</code></pre>
 <p>A proxy can also declare an ordered multi-stage bootstrap - the same package deployed more than once with a different component selection each pass, interleaved with other packages - through <code>spec.packages</code> and <code>spec.stages</code>, with zarf-state initialization settings (registry mode, injector image) on <code>spec.init</code>. See <a href="#staged-packages">the staged packages guide</a> and the runnable sample at <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/config/samples/staged-rook-ceph.yaml"><code>config/samples/staged-rook-ceph.yaml</code></a>.</p>
 <h2 id="installation"><a class="header" href="#installation">Installation</a></h2>
 <p>Each release publishes the provider three ways, all carrying the same component manifest:</p>
@@ -1470,6 +1482,10 @@ status:
 <li><code>clusterctl move</code> moves what a Cluster owns; a proxy or secret in another namespace is not that, and arrives missing on the new management cluster.</li>
 <li>A manager whose cache is scoped to one namespace reads every cross-namespace referent as <code>NotFound</code>, whatever the flags permit.</li>
 </ul>
+<h3 id="d-external-non-capi-clusters-via-credential-secrets"><a class="header" href="#d-external-non-capi-clusters-via-credential-secrets">D. External (Non-CAPI) Clusters via Credential Secrets</a></h3>
+<p>A proxy with <code>spec.externalClusters: true</code> additionally targets clusters provisioned outside the CAPI lifecycle. The operator enrolls such a cluster by loading its admin kubeconfig into the management cluster as a Secret of type <code>creds.addons.colonel-byte.dev/zarf</code>, named <code>&lt;cluster-name&gt;-admin-cred</code>, with the kubeconfig under the <code>value</code> key - the same shape as CAPI’s <code>&lt;name&gt;-kubeconfig</code> secret. The proxy’s <code>clusterSelector</code> then runs against the <strong>secret’s labels</strong>, in the same namespaces §2C permits for Clusters; the secret type, not the name, is what enrolls it, so an unrelated secret can never become a deploy target by naming accident. With the opt-in set and an empty selector, every enrolled secret in scope is a target - enrollment is the operator’s explicit act.</p>
+<p>Internally each matched secret is synthesized into an in-memory <code>Cluster</code> (name, labels, annotations, and UID from the secret) so the whole pipeline keeps its one currency; the synthesized Cluster never reaches the API server. The stamped <code>ZarfPackageRelease</code> records the secret in <code>spec.credentialSecretRef</code> and is controller-owned by the <strong>Secret</strong>, so deleting the secret garbage-collects the release just as Cluster deletion does, and a missing or deleting secret is §7C teardown - the removal finalizer lets go without an uninstall. Deploy Jobs and the controller’s probes read the credential secret wherever a CAPI target reads <code>&lt;name&gt;-kubeconfig</code>.</p>
+<p>An external target has no CAPI status, so the control-plane-initialized stamp gate and <code>waitForWorkers</code> do not apply, and <code>{{ .Cluster }}</code> templating sees only the name, labels, and annotations the secret carries. The <code>concurrent-deploys</code> annotation is honored on the secret, since the synthesized Cluster inherits its annotations. Why the type gates rather than the name, and why the name is not CAPI’s <code>&lt;cluster&gt;-kubeconfig</code>, is recorded in <a href="#external-credential-secrets-are-typed-and-named--admin-cred-rather-than--kubeconfig"><code>docs/agent/choice-external-credential-secret.md</code></a>.</p>
 <hr>
 <h2 id="3-the-seed-package-pattern-applyonce"><a class="header" href="#3-the-seed-package-pattern-applyonce">3. The “Seed” Package Pattern (ApplyOnce)</a></h2>
 <p>An ideal capability for this architecture is supporting <strong>Seed Packages</strong> that run <strong>strictly once per imported or provisioned cluster</strong>:</p>
@@ -2712,6 +2728,26 @@ gh api "repos/$REPO/pages" --jq .html_url                                  # 404
 <p>The deploy subcommand may re-verify on load (<code>LoadOptions.VerifyBlobOptions</code>) as cheap defense in depth; that is an implementation choice, not part of this contract. What <em>is</em> part of it: the rendered spec handed to the Job carries a digest reference, never a tag, and a Job must never be stamped from an unresolved or unverified proxy.</p>
 <h2 id="the-pod-is-a-pure-operator-files-in-termination-message-out"><a class="header" href="#the-pod-is-a-pure-operator-files-in-termination-message-out">The pod is a pure operator: files in, termination message out</a></h2>
 <p>Decided with the verification placement, for the same trust-boundary reason: the deploy pod knows nothing of the management cluster beyond the files on its disk. Its inputs are three mounts - the rendered deploy spec (a per-release Secret the controller writes: digest-pinned package reference, rendered values and variables, component selection), the target cluster’s kubeconfig, and the cache volume. It holds no management-cluster credentials, its service account grants nothing, and it makes no management-cluster API calls - which also settles where rendering runs (the controller, which can read Cluster metadata; the pod cannot and must not). Results return in the pod termination message; the controller reads the finished Job and patches release status. The alternative - the pod patching its own release status - would hand every deploy pod, and therefore every package <code>action</code>, a management-cluster write credential, re-opening the blast radius the Job model exists to close.</p>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="external-credential-secrets-are-typed-and-named--admin-cred-rather-than--kubeconfig"><a class="header" href="#external-credential-secrets-are-typed-and-named--admin-cred-rather-than--kubeconfig">External credential secrets are typed, and named <code>-admin-cred</code> rather than <code>-kubeconfig</code></a></h1>
+<p>A cluster provisioned outside the CAPI lifecycle is enrolled as a deploy target by a Secret of type <code>creds.addons.colonel-byte.dev/zarf</code>, named <code>&lt;cluster-name&gt;-admin-cred</code>, holding an admin kubeconfig under the <code>value</code> key. Decided 2026-12-04, with the <code>spec.externalClusters</code> opt-in. The user-facing contract is <code>docs/dev/architecture.md</code> §2D; this file is the why behind the two naming decisions, both of which look reversible from the code alone.</p>
+<h2 id="why-the-secret-type-is-the-gate-not-the-name"><a class="header" href="#why-the-secret-type-is-the-gate-not-the-name">Why the Secret <code>type</code> is the gate, not the name</a></h2>
+<p>The first design matched any label-selected secret with the <code>-admin-cred</code> suffix. The operator proposed the custom type instead, and it won:</p>
+<ul>
+<li><strong>A name is something any secret can drift into; a type is an explicit act.</strong> With name-only gating, a proxy carrying <code>externalClusters: true</code> and a broad selector turns every coincidentally-suffixed secret in scope into a cluster credential and a deploy target. The type must be written at creation (it is immutable after), so enrollment can never happen by naming accident.</li>
+<li><strong>It mirrors CAPI’s own convention.</strong> CAPI marks its kubeconfig secrets <code>type: cluster.x-k8s.io/secret</code>; a first-class type is how this ecosystem already says “this secret participates in machinery”.</li>
+<li><strong>It keeps the watch cheap.</strong> The data-change predicate (<code>sourceDataChanged</code>) must pass label updates for enrollment secrets - labels are what the selector matches - but only for them. Filtering on the type keeps CAPI kubeconfig rotations and the controller’s own deploy-spec writes out of the enqueue path.</li>
+</ul>
+<p>The name suffix still exists, but only as the convention the cluster name is derived from (<code>&lt;cluster-name&gt;-admin-cred</code>, suffix trimmed). A secret carrying the type without the suffix is skipped with a log line rather than guessed at.</p>
+<h2 id="why--admin-cred-and-not-cluster-kubeconfig"><a class="header" href="#why--admin-cred-and-not-cluster-kubeconfig">Why <code>-admin-cred</code> and not <code>&lt;cluster&gt;-kubeconfig</code></a></h2>
+<p>Reusing CAPI’s <code>&lt;cluster&gt;-kubeconfig</code> name was considered - it would collapse <code>kubeconfigSecretName</code> to one expression and make the deploy Job mount read identically for both target kinds. It was rejected because <code>&lt;cluster&gt;-kubeconfig</code> is CAPI’s reserved slot, and sharing it fails silently in the one scenario that matters:</p>
+<ul>
+<li><strong>Credential cross-wiring on name collision.</strong> Enroll external cluster <code>prod-1</code>, then later create a CAPI Cluster <code>prod-1</code> in the same namespace. CAPI treats a pre-existing <code>prod-1-kubeconfig</code> as a user-provided kubeconfig and uses it - so the new CAPI cluster’s deploys would run against the <em>external</em> cluster’s credentials, silently. With distinct names the two coexist, and <code>matchClusters</code>’s dedupe logs “a CAPI Cluster shadows an external credential secret” instead - the failure is loud and the CAPI Cluster wins.</li>
+<li><strong>Deletion intent stays unambiguous.</strong> Deleting an <code>-admin-cred</code> secret means “un-enroll this cluster”: the release it owns garbage-collects, and the removal finalizer treats the missing secret as §7C teardown. Deleting a <code>&lt;cluster&gt;-kubeconfig</code> secret breaks CAPI’s own machinery. Keeping the destructive actions under different names keeps <code>kubectl delete secret</code> from meaning two very different things depending on who owns the cluster.</li>
+<li><strong>The enrollment roster is greppable.</strong> <code>kubectl get secrets -A | grep admin-cred</code> (or a field selector on the type) lists exactly the externally-enrolled fleet; mixed in with CAPI’s kubeconfigs it is not a roster at all.</li>
+</ul>
+<p>The symmetry argument only ever saved a two-branch helper (<code>kubeconfigSecretName</code> in <code>internal/controller/workload.go</code>); the release’s <code>spec.credentialSecretRef</code> field is needed regardless, because gates, finalization, and ownership all branch on secret-backed versus Cluster-backed. Do not unwind the distinct name to simplify that helper.</p>
+<p>One caveat recorded rather than verified: CAPI’s exact behavior on finding a pre-existing, differently-typed <code>&lt;cluster&gt;-kubeconfig</code> secret (adopt versus error) was not traced through the vendored version. The ambiguity is itself the argument - a name whose collision semantics depend on another controller’s adoption logic is not a name to share.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="why-vendor-carries-two-generated-osv-scannertoml-files"><a class="header" href="#why-vendor-carries-two-generated-osv-scannertoml-files">Why <code>vendor/</code> carries two generated <code>osv-scanner.toml</code> files</a></h1>
 <p><code>go mod vendor</code> copies two files into <code>vendor/</code> that have nothing to do with Go: a <code>requirements-test.txt</code> under <code>github.com/theupdateframework/go-tuf</code>, and a <code>requirements.txt</code> under <code>go.opentelemetry.io/otel</code>. Next to each of them now sits a generated <code>osv-scanner.toml</code> that tells a scanner to skip that ecosystem. This document records why those files exist, why they are generated rather than committed by hand, and what they deliberately do not cover.</p>
