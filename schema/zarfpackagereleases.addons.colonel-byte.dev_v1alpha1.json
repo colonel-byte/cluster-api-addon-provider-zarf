@@ -1,0 +1,208 @@
+{
+  "description": "ZarfPackageRelease records one cluster's deployment of one ZarfPackageProxy. The controller\ncreates it with an ownerReference to the CAPI Cluster, so deleting the Cluster garbage-collects\nthe release - deliberately, so nothing CAAPZ owns can block cluster deletion.",
+  "properties": {
+    "apiVersion": {
+      "description": "APIVersion defines the versioned schema of this representation of an object.\nServers should convert recognized schemas to the latest internal value, and\nmay reject unrecognized values.\nMore info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
+      "type": "string"
+    },
+    "kind": {
+      "description": "Kind is a string value representing the REST resource this object represents.\nServers may infer this from the endpoint the client submits requests to.\nCannot be updated.\nIn CamelCase.\nMore info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
+      "type": "string"
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "spec": {
+      "description": "spec is the desired state of ZarfPackageRelease.",
+      "properties": {
+        "clusterRef": {
+          "description": "clusterRef names the CAPI Cluster, in this namespace, the package deploys to.",
+          "properties": {
+            "name": {
+              "default": "",
+              "description": "Name of the referent.\nThis field is effectively required, but due to backwards compatibility is\nallowed to be empty. Instances of this type with an empty value here are\nalmost certainly wrong.\nMore info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "x-kubernetes-map-type": "atomic"
+        },
+        "packageProxyRef": {
+          "description": "packageProxyRef names the ZarfPackageProxy this release realizes. In this namespace\nunless cross-namespace selection (--cluster-namespaces) created this release from a\nproxy in another one.",
+          "properties": {
+            "name": {
+              "description": "name of the referenced object.",
+              "maxLength": 253,
+              "minLength": 1,
+              "type": "string"
+            },
+            "namespace": {
+              "description": "namespace of the referenced object. Empty means the namespace of the object holding this\nreference. A namespace other than that one is refused unless the controller was started\nwith a flag naming it (--secret-namespaces for secret references, --cluster-namespaces\nfor the proxy references cross-namespace selection creates), surfaced as a condition with\nreason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.",
+              "maxLength": 63,
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "clusterRef",
+        "packageProxyRef"
+      ],
+      "type": "object"
+    },
+    "status": {
+      "description": "status is the observed state of ZarfPackageRelease.",
+      "properties": {
+        "applied": {
+          "description": "applied is true once an ApplyOnce release has executed; it is never reset.",
+          "type": "boolean"
+        },
+        "appliedStageCount": {
+          "description": "appliedStageCount is how many declared stages have settled on this cluster - carried as\na number because a printer column cannot take the length of a list.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "conditions": {
+          "description": "conditions detail the release's state: Ready, PackageSignatureVerified,\nDependenciesSatisfied.",
+          "items": {
+            "description": "Condition contains details for one aspect of the current state of this API Resource.",
+            "properties": {
+              "lastTransitionTime": {
+                "description": "lastTransitionTime is the last time the condition transitioned from one status to another.\nThis should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "message": {
+                "description": "message is a human readable message indicating details about the transition.\nThis may be an empty string.",
+                "maxLength": 32768,
+                "type": "string"
+              },
+              "observedGeneration": {
+                "description": "observedGeneration represents the .metadata.generation that the condition was set based upon.\nFor instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date\nwith respect to the current state of the instance.",
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "reason": {
+                "description": "reason contains a programmatic identifier indicating the reason for the condition's last transition.\nProducers of specific condition types may define expected values and meanings for this field,\nand whether the values are considered a guaranteed API.\nThe value should be a CamelCase string.\nThis field may not be empty.",
+                "maxLength": 1024,
+                "minLength": 1,
+                "pattern": "^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$",
+                "type": "string"
+              },
+              "status": {
+                "description": "status of the condition, one of True, False, Unknown.",
+                "enum": [
+                  "True",
+                  "False",
+                  "Unknown"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "description": "type of condition in CamelCase or in foo.example.com/CamelCase.",
+                "maxLength": 316,
+                "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "lastTransitionTime",
+              "message",
+              "reason",
+              "status",
+              "type"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "deployedDigest": {
+          "description": "deployedDigest is the package manifest digest the last successful deploy ran from -\nrecorded per release so a fleet mid-rollout is legible digest by digest (§3).",
+          "type": "string"
+        },
+        "deployedVersion": {
+          "description": "deployedVersion is the package version last deployed successfully.",
+          "type": "string"
+        },
+        "observedRegistryMode": {
+          "description": "observedRegistryMode is the registry mode the cluster's own zarf-state records, read on\neach deploy-gating pass - what `kubectl get zarfpackagereleases -o wide` shows beside\nthe declaration, so a fleet whose clusters disagree about their mode is legible without\nopening a single cluster. Empty when the cluster has no state, or its state predates\nmodes.",
+          "type": "string"
+        },
+        "phase": {
+          "description": "phase is where the release is in its lifecycle.",
+          "enum": [
+            "Pending",
+            "Deploying",
+            "Deployed",
+            "Completed",
+            "Failed",
+            "Removing"
+          ],
+          "type": "string"
+        },
+        "stageCount": {
+          "description": "stageCount is how many stages the proxy declared, stamped onto the release so it stays\nself-describing after a clusterctl move separates it from its proxy. Zero on the\nsingle-package form.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "stages": {
+          "description": "stages are the per-stage applied records of a staged proxy's release, one entry per\nstage that has run on this cluster, in applied order. The identity each record carries\nis the controller's own hash of the stage's rendered spec - never the pod-reported\ndigest, which a lost termination message leaves empty (docs/dev/design-package-stages.md,\n\"Per-stage state, not a cursor\").",
+          "items": {
+            "description": "StageState is one stage's applied record on one cluster: what ran, identified by the spec\nhash it ran from, and when.",
+            "properties": {
+              "appliedAt": {
+                "description": "appliedAt is when the stage's deploy Job completed.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "deployedDigest": {
+                "description": "deployedDigest is the digest the stage's pod reported, for display; possibly empty when\nthe termination message was lost, which is why it is never the applied identity.",
+                "type": "string"
+              },
+              "deployedVersion": {
+                "description": "deployedVersion is the package version the stage's pod reported.",
+                "type": "string"
+              },
+              "name": {
+                "description": "name is the declared stage name this record belongs to.",
+                "type": "string"
+              },
+              "specHash": {
+                "description": "specHash is the controller's hash of the rendered stage document the applied run was\nstamped from - the identity a changed stage is detected by.",
+                "type": "string"
+              },
+              "strategy": {
+                "description": "strategy is the stage's strategy as declared when it applied, so history stays\nself-describing after the stage leaves the spec - the structural-divergence check needs\nto know whether an undeclared record was ApplyOnce without the list that said so.",
+                "enum": [
+                  "Reconcile",
+                  "ApplyOnce"
+                ],
+                "type": "string"
+              },
+              "undeclared": {
+                "description": "undeclared is true when the spec no longer declares a stage of this name. The record is\nkept rather than pruned - it is the evidence an ApplyOnce decision rests on.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "x-kubernetes-list-map-keys": [
+            "name"
+          ],
+          "x-kubernetes-list-type": "map"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "type": "object"
+}
