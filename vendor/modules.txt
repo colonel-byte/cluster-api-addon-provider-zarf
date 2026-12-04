@@ -2068,7 +2068,7 @@ github.com/miekg/pkcs11
 # github.com/mikelolasagasti/xz v1.0.1
 ## explicit; go 1.15
 github.com/mikelolasagasti/xz
-# github.com/minio/minlz v1.3.1
+# github.com/minio/minlz v1.3.2
 ## explicit; go 1.25.0
 github.com/minio/minlz
 github.com/minio/minlz/internal/cpu
@@ -3002,7 +3002,7 @@ github.com/zclconf/go-cty/cty/gocty
 github.com/zclconf/go-cty/cty/internal/graphemes
 github.com/zclconf/go-cty/cty/json
 github.com/zclconf/go-cty/cty/set
-# github.com/zeebo/xxh3 v1.1.1-0.20261118193009-e05079abbd7d
+# github.com/zeebo/xxh3 v1.1.1-0.20261202184556-c6fdb4dbc380
 ## explicit; go 1.22
 github.com/zeebo/xxh3
 # gitlab.com/gitlab-org/api/client-go v1.46.0
