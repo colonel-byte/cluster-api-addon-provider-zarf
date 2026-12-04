@@ -20,6 +20,7 @@ import (
 	"time"
 
 	batchv1 "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -162,13 +163,29 @@ func (r *ZarfPackageProxyReconciler) finalizeRelease(ctx context.Context, proxy 
 	log := ctrl.LoggerFrom(ctx)
 
 	// §7C: a deleting or gone Cluster is infrastructure teardown; never uninstall toward it.
+	// An external target's credential secret stands in for the Cluster: gone or deleting
+	// means the operator is tearing the enrollment down, so let go the same way.
 	cluster := &clusterv1.Cluster{}
-	err := r.Get(ctx, client.ObjectKey{Namespace: release.Namespace, Name: release.Spec.ClusterRef.Name}, cluster)
-	switch {
-	case apierrors.IsNotFound(err), err == nil && !cluster.DeletionTimestamp.IsZero():
-		return 0, r.dropRemovalFinalizer(ctx, release)
-	case err != nil:
-		return 0, err
+	if release.Spec.CredentialSecretRef != nil {
+		secret := &corev1.Secret{}
+		err := r.Get(ctx, client.ObjectKey{Namespace: release.Namespace, Name: release.Spec.CredentialSecretRef.Name}, secret)
+		switch {
+		case apierrors.IsNotFound(err), err == nil && !secret.DeletionTimestamp.IsZero():
+			return 0, r.dropRemovalFinalizer(ctx, release)
+		case err != nil:
+			return 0, err
+		}
+		// A stub for the later slot-holder check; the annotations carry its opt-out.
+		cluster.Name = release.Spec.ClusterRef.Name
+		cluster.Annotations = secret.Annotations
+	} else {
+		err := r.Get(ctx, client.ObjectKey{Namespace: release.Namespace, Name: release.Spec.ClusterRef.Name}, cluster)
+		switch {
+		case apierrors.IsNotFound(err), err == nil && !cluster.DeletionTimestamp.IsZero():
+			return 0, r.dropRemovalFinalizer(ctx, release)
+		case err != nil:
+			return 0, err
+		}
 	}
 
 	if proxy.Status.PackageName == "" {
@@ -190,7 +207,7 @@ func (r *ZarfPackageProxyReconciler) finalizeRelease(ctx context.Context, proxy 
 	}
 
 	job := &batchv1.Job{}
-	err = r.Get(ctx, client.ObjectKey{Namespace: release.Namespace, Name: jobName(release.Name, "-remove")}, job)
+	err := r.Get(ctx, client.ObjectKey{Namespace: release.Namespace, Name: jobName(release.Name, "-remove")}, job)
 	switch {
 	case err == nil:
 		switch DeployJobPhase(job, addonsv1alpha1.StrategyReconcile) {
@@ -231,7 +248,7 @@ func (r *ZarfPackageProxyReconciler) finalizeRelease(ctx context.Context, proxy 
 
 	// No Job yet. Probe for zarf's deployed-package record first: a release deleted before its
 	// package ever deployed has nothing to remove, and an unreachable cluster is §7C teardown.
-	workload, err := r.workloadClient(ctx, release.Namespace, cluster.Name)
+	workload, err := r.workloadClient(ctx, release)
 	if err == nil {
 		var deployed bool
 		deployed, err = hasDeployedPackage(ctx, workload, proxy.Status.PackageName)

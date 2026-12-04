@@ -98,6 +98,24 @@ spec:
                     type: string
                 type: object
                 x-kubernetes-map-type: atomic
+              credentialSecretRef:
+                description: |-
+                  credentialSecretRef names the admin-kubeconfig Secret, in this namespace, this
+                  release's cluster is reached through - set when the target is an external (non-CAPI)
+                  cluster matched via its <cluster-name>-admin-cred Secret. Empty means a CAPI Cluster,
+                  reached through the <name>-kubeconfig secret CAPI maintains.
+                properties:
+                  name:
+                    default: ""
+                    description: |-
+                      Name of the referent.
+                      This field is effectively required, but due to backwards compatibility is
+                      allowed to be empty. Instances of this type with an empty value here are
+                      almost certainly wrong.
+                      More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                    type: string
+                type: object
+                x-kubernetes-map-type: atomic
               packageProxyRef:
                 description: |-
                   packageProxyRef names the ZarfPackageProxy this release realizes. In this namespace

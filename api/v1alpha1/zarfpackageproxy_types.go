@@ -772,6 +772,17 @@ type ZarfPackageProxySpec struct {
 	// +required
 	ClusterSelector metav1.LabelSelector `json:"clusterSelector"`
 
+	// externalClusters additionally matches clusters provisioned outside CAPI. The same
+	// clusterSelector runs against the labels of Secrets of type
+	// creds.addons.colonel-byte.dev/zarf, named <cluster-name>-admin-cred and holding an
+	// admin kubeconfig under the "value" key (the same shape as CAPI's <name>-kubeconfig),
+	// in the same namespaces Clusters are matched in. An external target has no CAPI
+	// status, so the control-plane-initialized gate and waitForWorkers do not apply to it,
+	// and {{ .Cluster }} templating sees only the name, labels, and annotations the Secret
+	// carries.
+	// +optional
+	ExternalClusters bool `json:"externalClusters,omitempty"`
+
 	// package is the package source and verification settings - the single-package form, and
 	// sugar for a one-stage list carrying spec.strategy. Exactly one of package and stages is
 	// declared.

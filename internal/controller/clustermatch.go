@@ -19,14 +19,32 @@ import (
 	"slices"
 	"strings"
 
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	addonsv1alpha1 "github.com/colonel-byte/cluster-api-addon-provider-zarf/api/v1alpha1"
 )
+
+// externalCredentialType is the Secret type that enrolls an external (non-CAPI) cluster as a
+// deploy target - the type, not the name, is the gate, so an unrelated secret can never become
+// a target by naming accident. Mirrors CAPI's own cluster.x-k8s.io/secret typing.
+const externalCredentialType corev1.SecretType = "creds.addons.colonel-byte.dev/zarf"
+
+// externalCredentialSuffix is the naming convention for external credential secrets; the
+// cluster name is the secret name with this suffix trimmed.
+const externalCredentialSuffix = "-admin-cred"
+
+// annotationExternalCredential marks a Cluster synthesized from an external credential Secret
+// and carries the secret's name. In-memory only, between matchClusters and stampReleases - it
+// is never written to the API server.
+const annotationExternalCredential = "addons.colonel-byte.dev/internal.credential-secret"
 
 // matchClusters lists the Clusters the proxy's selector currently matches, in name order.
 //
@@ -41,16 +59,7 @@ func (r *ZarfPackageProxyReconciler) matchClusters(ctx context.Context, proxy *a
 		return nil, err
 	}
 
-	namespaces := []string{proxy.Namespace}
-	for _, ns := range r.ClusterNamespaces {
-		if ns == "*" {
-			namespaces = nil // every namespace, one unscoped list
-			break
-		}
-		if ns != proxy.Namespace {
-			namespaces = append(namespaces, ns)
-		}
-	}
+	namespaces := r.selectionNamespaces(proxy.Namespace)
 
 	var matched []clusterv1.Cluster
 	list := func(opts ...client.ListOption) error {
@@ -73,6 +82,27 @@ func (r *ZarfPackageProxyReconciler) matchClusters(ctx context.Context, proxy *a
 		}
 	}
 
+	if proxy.Spec.ExternalClusters {
+		external, err := r.matchExternalClusters(ctx, selector, namespaces)
+		if err != nil {
+			return nil, err
+		}
+		// A real Cluster and a same-name credential secret dedupe with the Cluster winning.
+		capi := map[string]bool{}
+		for _, cluster := range matched {
+			capi[cluster.Namespace+"/"+cluster.Name] = true
+		}
+		for _, cluster := range external {
+			if capi[cluster.Namespace+"/"+cluster.Name] {
+				ctrl.LoggerFrom(ctx).Info("a CAPI Cluster shadows an external credential secret",
+					"cluster", cluster.Namespace+"/"+cluster.Name,
+					"secret", cluster.Annotations[annotationExternalCredential])
+				continue
+			}
+			matched = append(matched, cluster)
+		}
+	}
+
 	// The proxy's own namespace sorts first - its entries read bare in status.matchingClusters,
 	// so they lead - then the rest by namespace.
 	slices.SortFunc(matched, func(a, b clusterv1.Cluster) int {
@@ -87,6 +117,80 @@ func (r *ZarfPackageProxyReconciler) matchClusters(ctx context.Context, proxy *a
 		}
 		return strings.Compare(a.Name, b.Name)
 	})
+	return matched, nil
+}
+
+// selectionNamespaces is where a proxy's selector reaches: its own namespace plus whatever
+// --cluster-namespaces permits; nil means every namespace, one unscoped list.
+func (r *ZarfPackageProxyReconciler) selectionNamespaces(proxyNamespace string) []string {
+	namespaces := []string{proxyNamespace}
+	for _, ns := range r.ClusterNamespaces {
+		if ns == "*" {
+			return nil
+		}
+		if ns != proxyNamespace {
+			namespaces = append(namespaces, ns)
+		}
+	}
+	return namespaces
+}
+
+// matchExternalClusters lists the external credential Secrets the selector matches and
+// synthesizes an in-memory Cluster per secret, so the rest of the pipeline keeps its
+// []clusterv1.Cluster currency. The synthesized Cluster carries the secret's labels and
+// annotations, its UID (for the release's owner reference), a true control-plane-initialized
+// flag (there is no CAPI status to wait for), and the marker annotation naming the secret.
+func (r *ZarfPackageProxyReconciler) matchExternalClusters(ctx context.Context, selector labels.Selector, namespaces []string) ([]clusterv1.Cluster, error) {
+	var matched []clusterv1.Cluster
+	list := func(opts ...client.ListOption) error {
+		secrets := &corev1.SecretList{}
+		if err := r.List(ctx, secrets, append(opts, client.MatchingLabelsSelector{Selector: selector})...); err != nil {
+			return err
+		}
+		for i := range secrets.Items {
+			secret := &secrets.Items[i]
+			if secret.Type != externalCredentialType {
+				continue
+			}
+			clusterName, ok := strings.CutSuffix(secret.Name, externalCredentialSuffix)
+			if !ok || clusterName == "" {
+				ctrl.LoggerFrom(ctx).Info("ignoring an external credential secret not named <cluster>-admin-cred",
+					"secret", secret.Namespace+"/"+secret.Name)
+				continue
+			}
+			annotations := map[string]string{annotationExternalCredential: secret.Name}
+			for k, v := range secret.Annotations {
+				annotations[k] = v
+			}
+			matched = append(matched, clusterv1.Cluster{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:              clusterName,
+					Namespace:         secret.Namespace,
+					UID:               secret.UID,
+					Labels:            secret.Labels,
+					Annotations:       annotations,
+					DeletionTimestamp: secret.DeletionTimestamp,
+				},
+				Status: clusterv1.ClusterStatus{
+					Initialization: clusterv1.ClusterInitializationStatus{
+						ControlPlaneInitialized: ptr.To(true),
+					},
+				},
+			})
+		}
+		return nil
+	}
+	if namespaces == nil {
+		if err := list(); err != nil {
+			return nil, err
+		}
+		return matched, nil
+	}
+	for _, ns := range namespaces {
+		if err := list(client.InNamespace(ns)); err != nil {
+			return nil, err
+		}
+	}
 	return matched, nil
 }
 

@@ -96,7 +96,21 @@ func (r *ZarfPackageProxyReconciler) stampReleases(ctx context.Context, proxy *a
 		if cluster.Namespace != proxy.Namespace {
 			release.Spec.PackageProxyRef.Namespace = proxy.Namespace
 		}
-		if err := controllerutil.SetControllerReference(&cluster, release, r.Scheme()); err != nil {
+		// An external target's release records its credential secret and is owned by it, so
+		// deleting the secret garbage-collects the release just as Cluster deletion does.
+		// shortcut: a target flipping between CAPI- and secret-backed under one name keeps
+		// its stale credentialSecretRef - the dedupe in matchClusters prevents coexistence;
+		// handle migration if a fleet ever flips a live target.
+		var owner client.Object = &cluster
+		if secretName := cluster.Annotations[annotationExternalCredential]; secretName != "" {
+			release.Spec.CredentialSecretRef = &corev1.LocalObjectReference{Name: secretName}
+			owner = &corev1.Secret{ObjectMeta: metav1.ObjectMeta{
+				Name:      secretName,
+				Namespace: cluster.Namespace,
+				UID:       cluster.UID, // the synthesized Cluster carries the secret's UID
+			}}
+		}
+		if err := controllerutil.SetControllerReference(owner, release, r.Scheme()); err != nil {
 			return err
 		}
 		if err := r.Create(ctx, release); err != nil {

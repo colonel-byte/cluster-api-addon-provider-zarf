@@ -175,7 +175,7 @@ func (r *ZarfPackageProxyReconciler) checkSeedRecord(ctx context.Context, proxy 
 	if proxy.Status.PackageName == "" {
 		return nil
 	}
-	workload, err := r.workloadClient(ctx, release.Namespace, release.Spec.ClusterRef.Name)
+	workload, err := r.workloadClient(ctx, release)
 	if err != nil {
 		return err
 	}

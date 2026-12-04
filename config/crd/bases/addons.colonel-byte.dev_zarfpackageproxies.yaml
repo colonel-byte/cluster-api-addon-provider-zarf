@@ -2855,6 +2855,17 @@ spec:
                     - message: zarf.path must be absolute - the pod resolves no $PATH
                       rule: '!has(self.path) || self.path.startsWith(''/'')'
                 type: object
+              externalClusters:
+                description: |-
+                  externalClusters additionally matches clusters provisioned outside CAPI. The same
+                  clusterSelector runs against the labels of Secrets of type
+                  creds.addons.colonel-byte.dev/zarf, named <cluster-name>-admin-cred and holding an
+                  admin kubeconfig under the "value" key (the same shape as CAPI's <name>-kubeconfig),
+                  in the same namespaces Clusters are matched in. An external target has no CAPI
+                  status, so the control-plane-initialized gate and waitForWorkers do not apply to it,
+                  and {{ .Cluster }} templating sees only the name, labels, and annotations the Secret
+                  carries.
+                type: boolean
               init:
                 description: init controls Zarf auto-initialization of uninitialized
                   target clusters.

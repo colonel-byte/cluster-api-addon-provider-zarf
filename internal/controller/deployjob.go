@@ -241,8 +241,9 @@ func buildJob(proxy *addonsv1alpha1.ZarfPackageProxy, release *addonsv1alpha1.Za
 			Name: "kubeconfig",
 			VolumeSource: corev1.VolumeSource{
 				Secret: &corev1.SecretVolumeSource{
-					// The admin kubeconfig secret CAPI maintains per cluster.
-					SecretName: release.Spec.ClusterRef.Name + "-kubeconfig",
+					// The admin kubeconfig secret CAPI maintains per cluster, or the
+					// external target's own credential secret.
+					SecretName: kubeconfigSecretName(release),
 				},
 			},
 		},
