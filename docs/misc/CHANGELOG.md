@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.8.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.7.3...v0.8.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **proxy:** deploy to external clusters via admin-cred secrets ([#487](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/487))
+
+### Features
+
+* **proxy:** deploy to external clusters via admin-cred secrets ([#487](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/487)) ([5d6ff2e](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/5d6ff2e999be5756f964dd2ea91a0abe4f02f5a0))
+
+
+### Miscellaneous
+
+* **deps:** update golang.org/x/tools digest to 785ee22 ([#488](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/488)) ([90151df](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/90151df813596dd4fdc40fe4addb788690bb0fd5))
+* **deps:** update module github.com/sassoftware/go-rpmutils to v0.5.0 ([#489](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/489)) ([f6843b5](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/f6843b5657b3f5638cba4ef436eab0af8b31aa43))
+
 ## [0.7.3](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.7.2...v0.7.3) (2026-12-04)
 
 
