@@ -3,8 +3,8 @@
   extends: [
     "config:recommended",
     // Pin GitHub Actions to a commit SHA with the tag in a trailing comment. That is the
-    // only immutable form and what OpenSSF Scorecard's Pinned-Dependencies counts; see
-    // .github/AGENTS.md. Without this, Renovate rewrites a pinned `uses:` back to a tag.
+    // only immutable form and what OpenSSF Scorecard's Pinned-Dependencies counts. Without
+    // this, Renovate rewrites a pinned `uses:` back to a tag.
     "helpers:pinGitHubActionDigests",
   ],
 
@@ -17,13 +17,11 @@
   // every Renovate PR title is `chore(deps): ...`, regardless of what history looks like.
   semanticCommits: "enabled",
 
-  // config:recommended ships an ignorePaths that includes `**/test/**`, which silently hides
-  // test/e2e/go.mod - the one module here that is neither vendored nor covered by the root
-  // tidy, and so the one most able to drift unnoticed. Restated without that entry, and
-  // without `**/__tests__/**` and `**/tests/**` for the same reason should either name ever
-  // appear. `**/vendor/**` stays: a vendored module's own go.mod is upstream's, not ours to
-  // bump, and rewriting one would make the next `go mod vendor` look like a change nobody
-  // made. The rest are carried over from the preset unchanged.
+  // config:recommended ships an ignorePaths that includes `**/test/**` and `**/tests/**`,
+  // which would silently hide any module or manifest that ever lands under a test tree, so
+  // it is restated without them. `**/vendor/**` stays: a vendored module's own go.mod is
+  // upstream's, not ours to bump, and rewriting one would make the next `go mod vendor`
+  // look like a change nobody made. The rest are carried over from the preset unchanged.
   ignorePaths: [
     "**/node_modules/**",
     "**/bower_components/**",
@@ -51,14 +49,9 @@
   // then merge a whole family of modules on one green run.
   automerge: false,
 
-  // One pull request per module, uncapped: `0` means unlimited for all three. The queue
-  // these used to enforce (first 5 open / 2 new per hour, mirroring Dependabot's
-  // `open-pull-requests-limit` default, then a branch cap of 5) drained too slowly, so
-  // every update Renovate resolves now gets its branch and pull request in the same run.
-  // The grouping rules below are what keep the count sane.
   prConcurrentLimit: 0,
-  prHourlyLimit: 0,
-  branchConcurrentLimit: 0,
+  prHourlyLimit: 2,
+  branchConcurrentLimit: 5,
 
   // Commit through the GitHub API rather than over git. Renovate recommends this when the
   // token is a GitHub App installation token, which is what .github/workflows/renovate.yaml
@@ -82,9 +75,7 @@
         "*",
       ],
     },
-    // The annotated pins (magefiles constants, workflow tool versions) - everything the
-    // custom regex managers below surface, minus zarf, which the zarf rule further down
-    // pulls into its own group.
+    // The annotated pins - everything the custom regex managers below surface.
     {
       matchDatasources: [
         "regex",
@@ -138,8 +129,8 @@
       groupSlug: "all-pre-commit",
     },
     // The only npm in the tree is the pinned commitlint CLI that the PR Title Check workflow
-    // installs with `npm ci`. Grouped so its two packages, which share a version, move
-    // together rather than as two pull requests that each fail until the other lands.
+    // installs with `npm ci`. Grouped so its packages, which share a version, move together
+    // rather than as pull requests that each fail until the other lands.
     {
       matchManagers: ["npm"],
       addLabels: [
@@ -148,20 +139,15 @@
       groupName: "commitlint",
       groupSlug: "commitlint",
     },
-    // Indirect majors are not upgrade decisions, and Renovate's are mostly not real. It
-    // resolves a major by probing `module/vN`; where that path does not exist it falls back
-    // to the repository's git tags, which produces `golang.org/x/time v0.16.0 -> v3.0.1`,
-    // `google.golang.org/protobuf v1.36.12 -> v5.9.11`, and four outright downgrades. A
-    // 2026-11-23 dry run against v44.258.1 typed 42 updates `major`; 41 were indirect.
-    //
+    // Indirect majors are not upgrade decisions, and Renovate's are mostly not real: it
+    // resolves a major by probing `module/vN`, and where that path does not exist it falls
+    // back to the repository's git tags, which invents majors and outright downgrades.
     // Nothing in this module imports an indirect requirement, so its major is not ours to
-    // pick - it arrives when a direct dependency asks for it. Disabling them also retires a
-    // second failure: Renovate computes
-    // `mustSkipGoModTidy = !postUpdateOptions.includes("gomodUpdateImportPaths") && updateType === "major"`,
-    // and that flag gates every tidy variant, so a major branch runs `go get` and `go mod
-    // vendor` but never `go mod tidy` - which check-go-mod.yaml then fails on the tidy diff.
-    // With `gomodUpdateImportPaths` deliberately absent (#66), every major PR failed that
-    // check by construction. A direct major still reaches us, and still needs tidy by hand.
+    // pick - it arrives when a direct dependency asks for it. Disabling them also avoids
+    // Renovate skipping `go mod tidy` on major branches (it only tidies majors when
+    // `gomodUpdateImportPaths` is set, which is deliberately absent below), which
+    // check-go-mod.yaml would then fail on the tidy diff. A direct major still reaches us,
+    // and still needs tidy by hand.
     {
       matchManagers: ["gomod"],
       matchDepTypes: ["indirect"],
@@ -178,9 +164,9 @@
       groupName: null,
     },
     // Named families, re-grouped out of the per-module default above. Each is a vendor
-    // whose modules version together (the zarf/cosign fan-out is almost all of them), so
-    // one PR per family is one vendored diff and one CI run instead of a dozen. These must
-    // stay below the ungrouping rule or it dissolves them.
+    // whose modules version together, so one PR per family is one vendored diff and one CI
+    // run instead of a dozen. These must stay below the ungrouping rule or it dissolves
+    // them.
     {
       matchManagers: ["gomod"],
       matchPackageNames: [
@@ -280,22 +266,14 @@
       groupName: "containers",
       groupSlug: "containers",
     },
-    // zarf is the load-bearing direct dependency - a bump of it changes deploy behavior -
-    // so it gets a PR of its own rather than riding in a group. The Go module and the
-    // annotated release pin (zarf.yaml, the publish workflow) describe the same version
-    // and the deploy stack vendors the packager surface, so both names move together here.
-    // The agent image is the zarf CLI the deploy-Job Dockerfile copies in; the vendored SDK
-    // and that CLI share state and package formats, so its tag rides this PR too instead of
-    // the per-image docker branches the first rule hands out. Below the ungrouping rule so
-    // the gomod half keeps its group.
+    // cargoship is consumed as a library and its version is chosen deliberately: a bump has
+    // to be checked against what pkg/converge calls, and the provider's own release notes
+    // should say which cargoship it carries. An automated bump would make that invisible.
     {
       matchPackageNames: [
-        "github.com/zarf-dev/zarf",
-        "zarf-dev/zarf",
-        "ghcr.io/zarf-dev/zarf/agent",
+        "github.com/colonel-byte/cargoship",
       ],
-      groupName: "zarf",
-      groupSlug: "zarf",
+      enabled: false,
     },
     // The `go` directive and the toolchain line are a decision about the language version,
     // not a dependency update, so they are not Renovate's to move.
@@ -303,60 +281,57 @@
       matchDepTypes: ["golang"],
       enabled: false,
     },
-    // test/e2e requires this repository's own module and replaces it with `../..`, so the
-    // version on that require line is a placeholder the replace overrides - the code built is
-    // always the working tree's. Renovate cannot see the replace as making the version moot,
-    // so it would keep proposing pseudo-version bumps that change nothing and whose only
-    // effect is to re-tidy a file CI already pins.
+    // Transitive submodule that follows whatever package brings it in; Renovate fails to
+    // resolve its pseudo-version digest directly.
     {
       matchManagers: ["gomod"],
       matchPackageNames: [
-        "github.com/colonel-byte/cluster-api-addon-provider-zarf",
+        "github.com/envoyproxy/go-control-plane/envoy",
       ],
       enabled: false,
     },
   ],
 
   // A vendored tree has to be regenerated in the same commit, or the branch does not build.
-  // Drop this in a repository that does not vendor. `gomodUpdateImportPaths` is deliberately
-  // absent: the import-path rewriter loads the package graph, which a vendored tree forces
-  // into -mod=vendor against a vendor/ that has not been regenerated yet, so every grouped
-  // PR carrying a major bump fails its artifact step and lands as a bare go.mod edit (#66).
-  // The majors that reach the grouped PRs are all indirect - nothing here imports them, so
-  // there is no path to rewrite. A direct major bump gets its import paths rewritten by hand.
+  // `gomodUpdateImportPaths` is deliberately absent: the import-path rewriter loads the
+  // package graph, which a vendored tree forces into -mod=vendor against a vendor/ that has
+  // not been regenerated yet, so every grouped PR carrying a major bump would fail its
+  // artifact step and land as a bare go.mod edit. The majors that reach the grouped PRs are
+  // all indirect - nothing here imports them, so there is no path to rewrite. A direct
+  // major bump gets its import paths rewritten by hand.
   postUpdateOptions: [
     "gomodTidy",
   ],
 
-  // Renovate re-runs `go mod vendor` for every gomod update, and that deletes the two generated
-  // osv-scanner.toml files under vendor/ - so without this every dependency bump would arrive
-  // with check-go-mod red and need a hand-written commit to put them back. See
-  // docs/agent/choice-osv-vendor-overrides.md.
+  // Renovate re-runs `go mod vendor` for every gomod update, and that deletes the generated
+  // osv-scanner.toml files under vendor/ - so without this every dependency bump would
+  // arrive with the vendor check red and need a hand-written commit to put them back;
+  // .github/workflows/fix-vendor-osv.yaml closes the same gap as a backstop.
   //
-  // This is the self-hosted-only half of the config, and it is inert without its other half:
-  // `allowedCommands` is a global option Renovate refuses to read from a repository config, so
-  // it is set as RENOVATE_ALLOWED_COMMANDS in .github/workflows/renovate.yaml. A command that
-  // does not match it is skipped with a warning in the log and nothing else - the failure mode
-  // is a red pull request, not an error here.
+  // This is the self-hosted-only half of the config, and it is inert without its other
+  // half: `allowedCommands` is a global option Renovate refuses to read from a repository
+  // config, so it must be set as RENOVATE_ALLOWED_COMMANDS in the workflow that runs
+  // Renovate. A command that does not match it is skipped with a warning in the log and
+  // nothing else - the failure mode is a red pull request, not an error here.
   //
-  // `executionMode: "branch"` runs it once after all of a branch's updates rather than once per
-  // upgrade; the files do not vary by module, so per-upgrade runs would be identical work.
-  // `fileFilters` is what lets Renovate commit the result: files a post-upgrade task writes are
-  // discarded unless they match, and these are exactly the paths the target writes.
-  // The second command re-tidies test/e2e. That module replaces this repository's own module
-  // with `../..`, so a root go.mod bump can change what the e2e module's graph resolves to -
-  // but Renovate's gomodTidy only runs in modules whose go.mod it edited, and it cannot see
-  // the replace linkage, so the e2e lockfile drifts and check-go-mod's `Test go mod (test/e2e)`
-  // step fails on the tidy diff (#413, #414 were the first to hit it).
+  // `executionMode: "branch"` runs it once after all of a branch's updates rather than once
+  // per upgrade; the files do not vary by module, so per-upgrade runs would be identical
+  // work. `fileFilters` is what lets Renovate commit the result: files a post-upgrade task
+  // writes are discarded unless they match, and these are exactly the paths the target
+  // writes.
+  // The mage target behind `make vendor-osv`, called directly: make spawns bash with
+  // `-euo pipefail`, and in Renovate's container that bash sources an /etc/bash.bashrc
+  // that reads PS1 unguarded, which `-u` turns into an exit 1 before the recipe runs.
+  // Guarded with `command -v go` because `postUpgradeTasks` runs on every branch
+  // regardless of manager, while Renovate only installs `go` into its container on
+  // demand when `gomod` updates a branch; a non-gomod branch (such as a docker digest
+  // bump) processed before any `gomod` branch otherwise fails with `spawn go ENOENT`.
   postUpgradeTasks: {
     commands: [
-      "go run ./magefiles/core dev:writeOSVOverrides",
-      "go -C test/e2e mod tidy",
+      "sh -c 'command -v go >/dev/null 2>&1 || exit 0; exec go tool mage generate:osvOverrides'",
     ],
     fileFilters: [
       "**/osv-scanner.toml",
-      "test/e2e/go.mod",
-      "test/e2e/go.sum",
     ],
     executionMode: "branch",
   },
@@ -378,11 +353,9 @@
       datasourceTemplate: "{{#if datasource}}{{{datasource}}}{{else}}github-releases{{/if}}",
       versioningTemplate: "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}",
     },
-    // TEMPLATE: this is how a pin that lives in a Go constant, a Dockerfile, or a JSON pins
-    // file gets an owner rather than a bump procedure - see the "Pinned versions, digests,
-    // and checksums" section of the root AGENTS.md. Annotate the line above the pin with
-    // `// renovate: datasource=… depName=…` and Renovate moves it. Delete this block if
-    // every pin in the repository is already in a file a real manager understands.
+    // How a pin that lives in a Go constant, a Dockerfile, or a shell script gets an owner
+    // rather than a bump procedure: annotate the line above the pin with
+    // `// renovate: datasource=… depName=…` and Renovate moves it.
     {
       customType: "regex",
       description: [
