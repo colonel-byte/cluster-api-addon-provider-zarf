@@ -31,6 +31,9 @@ releaseSeries:
   # The current series is deliberately listed again here: the duplicate is inert today, and is
   # what keeps this series mapped the moment release-please bumps the marked entry above it.
   - major: 0
+    minor: 8
+    contract: v1beta2
+  - major: 0
     minor: 7
     contract: v1beta2
   - major: 0
