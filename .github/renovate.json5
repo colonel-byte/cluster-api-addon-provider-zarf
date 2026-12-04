@@ -51,15 +51,14 @@
   // then merge a whole family of modules on one green run.
   automerge: false,
 
-  // One pull request per module, uncapped: `0` means unlimited for both the open-PR count
-  // and the new-PRs-per-hour rate. The queue these used to enforce (5 open, 2 new per hour,
-  // mirroring Dependabot's `open-pull-requests-limit` default) drained too slowly, so the
-  // throttle now lives in `branchConcurrentLimit` alone - Renovate cannot open a pull
-  // request without its branch, so that is the effective cap on open PRs. Anything past it
-  // parks on the dependency dashboard rather than being dropped.
+  // One pull request per module, uncapped: `0` means unlimited for all three. The queue
+  // these used to enforce (first 5 open / 2 new per hour, mirroring Dependabot's
+  // `open-pull-requests-limit` default, then a branch cap of 5) drained too slowly, so
+  // every update Renovate resolves now gets its branch and pull request in the same run.
+  // The grouping rules below are what keep the count sane.
   prConcurrentLimit: 0,
   prHourlyLimit: 0,
-  branchConcurrentLimit: 5,
+  branchConcurrentLimit: 0,
 
   // Commit through the GitHub API rather than over git. Renovate recommends this when the
   // token is a GitHub App installation token, which is what .github/workflows/renovate.yaml
