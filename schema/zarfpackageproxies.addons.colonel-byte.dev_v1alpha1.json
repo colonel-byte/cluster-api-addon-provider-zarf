@@ -2256,7 +2256,7 @@
                   "type": "object"
                 },
                 "version": {
-                  "description": "version is the package version (OCI tag) to deploy.",
+                  "description": "version is the package version to deploy: an OCI tag, or an immutable digest given as\n\"sha256:...\". A digest is already pinned, so tag-drift checking does not apply to it.",
                   "type": "string"
                 }
               },
@@ -2489,7 +2489,7 @@
               "type": "object"
             },
             "version": {
-              "description": "version is the package version (OCI tag) to deploy.",
+              "description": "version is the package version to deploy: an OCI tag, or an immutable digest given as\n\"sha256:...\". A digest is already pinned, so tag-drift checking does not apply to it.",
               "type": "string"
             }
           },
@@ -2614,7 +2614,7 @@
                 "type": "object"
               },
               "version": {
-                "description": "version is the package version (OCI tag) to deploy.",
+                "description": "version is the package version to deploy: an OCI tag, or an immutable digest given as\n\"sha256:...\". A digest is already pinned, so tag-drift checking does not apply to it.",
                 "type": "string"
               }
             },
