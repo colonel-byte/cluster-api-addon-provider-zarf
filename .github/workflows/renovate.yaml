@@ -9,13 +9,17 @@ on:
     # is a no-op outside the few minutes this workflow happens to run.
     #
     # Hourly rather than every four hours, which only pays off with the package cache
-    # restored below: an uncached run re-resolves every module in the vendored tree and
-    # takes upwards of twenty minutes, and the `renovate` concurrency group below makes a
-    # run that outlasts its interval queue the next one rather than overlap it. The
-    # per-hour pull request ceiling is `prHourlyLimit` in the config, not this cron -
-    # firing more often shortens the wait for an update to be noticed, it does not open
-    # more of them.
-    - cron: "0 * * * *"
+    # restored below: an uncached run re-resolves all 540 modules and takes upwards of
+    # twenty minutes, and the `renovate` concurrency group below makes a run that outlasts
+    # its interval queue the next one rather than overlap it. The per-hour pull request
+    # ceiling is `prHourlyLimit` in the config, not this cron - firing more often shortens
+    # the wait for an update to be noticed, it does not open more of them.
+    #
+    # Minute 15 rather than minute 0: GitHub delivers scheduled events best-effort and
+    # drops them under load, and the top of the hour is the most congested slot - on
+    # `0 * * * *` this fired about three times a day, 19-48 minutes late. An off-peak
+    # minute recovers most firings; it does not make delivery guaranteed.
+    - cron: "15 * * * *"
   workflow_dispatch:
     inputs:
       logLevel:
@@ -74,8 +78,8 @@ jobs:
           private-key: ${{ secrets.RELEASE_PLEASE_GITHUB_APP_SECRET }}
 
       # Renovate re-resolves every dependency from scratch on a cold cache, which on a
-      # vendored tree is the bulk of the run. The cache holds resolved versions and
-      # changelogs, not credentials. `github.run_id` in the key makes every run write a
+      # 540-module vendored tree is the bulk of the run. The cache holds resolved versions
+      # and changelogs, not credentials. `github.run_id` in the key makes every run write a
       # fresh entry and `restore-keys` take the newest previous one, which is the documented
       # way to keep a cache that is updated rather than written once - a fixed key would be
       # immutable after its first write and go stale immediately.
@@ -97,13 +101,13 @@ jobs:
           sudo chmod -R a+rwX /tmp/renovate
 
       - name: Run Renovate
-        uses: renovatebot/github-action@6ade2f452bcca36cb9f578a9ca21cb1f16894fa5 # v48.0.1
+        uses: renovatebot/github-action@1376d90bcd3a4d4e7393ae762eea56ac684aee38 # v48.0.0
         with:
           # Sets RENOVATE_TOKEN. An installation token is minted per run and expires in an
           # hour, which is why this is a step rather than a long-lived secret.
           token: ${{ steps.app-token.outputs.token }}
           # renovate: datasource=docker depName=ghcr.io/renovatebot/renovate versioning=docker
-          renovate-version: 45.14.1
+          renovate-version: 45.4.0
         env:
           # This repository only. Autodiscovery would walk every repository the app is
           # installed on, which is not what a per-repository workflow should do.
@@ -122,9 +126,11 @@ jobs:
           # /tmp/renovate, and the cache lives under it.
           RENOVATE_BASE_DIR: /tmp/renovate
           LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
-          # The other half of `postUpgradeTasks` in .github/renovate.json5, which re-writes the
-          # generated osv-scanner.toml files that Renovate's own `go mod vendor` deletes.
-          # `allowedCommands` is global-only config - Renovate will not read it from a
-          # repository file, by design, since a repository could otherwise run anything on this
-          # runner. An anchored regex per command, so widening it is a deliberate edit here.
-          RENOVATE_ALLOWED_COMMANDS: '["^sh -c ''command -v go >/dev/null 2>&1 \\|\\| exit 0; exec go tool mage generate:osvOverrides''$"]'
+          # The other half of `postUpgradeTasks` in .github/renovate.json5: re-writing the
+          # generated osv-scanner.toml files that Renovate's own `go mod vendor` deletes, and
+          # re-tidying test/e2e, whose `replace ../..` makes its lockfile drift when the root
+          # go.mod moves. `allowedCommands` is global-only config - Renovate will not read it
+          # from a repository file, by design, since a repository could otherwise run anything
+          # on this runner. An anchored regex per command, so widening it is a deliberate edit
+          # here.
+          RENOVATE_ALLOWED_COMMANDS: '["^sh -c ''command -v go >/dev/null 2>&1 \\|\\| exit 0; exec go run \\./magefiles/core dev:writeOSVOverrides''$", "^sh -c ''command -v go >/dev/null 2>&1 \\|\\| exit 0; exec go -C test/e2e mod tidy''$"]'
