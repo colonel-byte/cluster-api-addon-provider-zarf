@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-65f99c82.js";
+            window.path_to_searchindex_js = "searchindex-19af9f80.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-17c2669c.js"></script>
@@ -1502,7 +1502,7 @@ status:
 </li>
 </ol>
 <h4 id="package-identity-a-tag-resolves-once-to-a-digest"><a class="header" href="#package-identity-a-tag-resolves-once-to-a-digest">Package identity: a tag resolves once to a digest</a></h4>
-<p><code>spec.package.version</code> is an OCI tag, and tags are mutable; the deployed fleet must not be. So the tag is an <em>input to resolution</em>, not the package’s identity:</p>
+<p><code>spec.package.version</code> is an OCI tag, and tags are mutable; the deployed fleet must not be. So the tag is an <em>input to resolution</em>, not the package’s identity. (A <code>version</code> given as a digest - <code>sha256:...</code> - is already the identity: it resolves and verifies the same way, but the drift re-check below is skipped, since a digest cannot drift, and the follow-tag opt-in is a no-op on it.)</p>
 <ul>
 <li>On first resolution - proxy creation, or any edit to <code>spec.package.repository</code>/<code>version</code> - the controller resolves the tag to its digest and records it in <code>status.resolvedDigest</code>. Every subsequent pull, Cosign verification, and deploy uses <strong>the digest, not the tag</strong> (Zarf resolves digest references natively), and each release records the digest it actually deployed. A re-pushed tag therefore cannot change what the fleet runs, even in principle.</li>
 <li>The controller still re-checks the tag on reconcile. When the registry’s tag no longer matches the pinned digest, the proxy gets a warning condition with <code>reason: TagContentChanged</code>, naming both digests. Pinned deploys continue untouched; the new content is <strong>not</strong> adopted. The update path is the one that already exists: bump <code>spec.package.version</code>, which re-resolves and re-pins.</li>
