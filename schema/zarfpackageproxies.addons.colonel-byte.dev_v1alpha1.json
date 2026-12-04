@@ -2120,6 +2120,10 @@
           },
           "type": "object"
         },
+        "externalClusters": {
+          "description": "externalClusters additionally matches clusters provisioned outside CAPI. The same\nclusterSelector runs against the labels of Secrets of type\ncreds.addons.colonel-byte.dev/zarf, named \u003ccluster-name\u003e-admin-cred and holding an\nadmin kubeconfig under the \"value\" key (the same shape as CAPI's \u003cname\u003e-kubeconfig),\nin the same namespaces Clusters are matched in. An external target has no CAPI\nstatus, so the control-plane-initialized gate and waitForWorkers do not apply to it,\nand {{ .Cluster }} templating sees only the name, labels, and annotations the Secret\ncarries.",
+          "type": "boolean"
+        },
         "init": {
           "description": "init controls Zarf auto-initialization of uninitialized target clusters.",
           "properties": {

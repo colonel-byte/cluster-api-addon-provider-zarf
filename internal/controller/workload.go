@@ -27,6 +27,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	addonsv1alpha1 "github.com/colonel-byte/cluster-api-addon-provider-zarf/api/v1alpha1"
 )
 
 // The controller's two workload-cluster reads, both single-secret probes of observed state
@@ -38,21 +40,32 @@ import (
 // <cluster-name>-kubeconfig secret.
 const kubeconfigSecretKey = "value"
 
-// workloadClient builds a client for clusterName's workload cluster from the kubeconfig secret
-// CAPI maintains beside it. A fresh client per call, no cache: probes are rare single reads, and
-// a cached connection to a cluster mid-teardown is worse than a dial.
-func (r *ZarfPackageProxyReconciler) workloadClient(ctx context.Context, namespace, clusterName string) (client.Client, error) {
+// kubeconfigSecretName is the secret a release's cluster is reached through: the
+// credentialSecretRef for an external target, CAPI's <name>-kubeconfig otherwise. Both hold
+// the kubeconfig under the same "value" key.
+func kubeconfigSecretName(release *addonsv1alpha1.ZarfPackageRelease) string {
+	if release.Spec.CredentialSecretRef != nil {
+		return release.Spec.CredentialSecretRef.Name
+	}
+	return release.Spec.ClusterRef.Name + "-kubeconfig"
+}
+
+// workloadClient builds a client for the release's workload cluster from its kubeconfig secret.
+// A fresh client per call, no cache: probes are rare single reads, and a cached connection to a
+// cluster mid-teardown is worse than a dial.
+func (r *ZarfPackageProxyReconciler) workloadClient(ctx context.Context, release *addonsv1alpha1.ZarfPackageRelease) (client.Client, error) {
+	name := kubeconfigSecretName(release)
 	secret := &corev1.Secret{}
-	if err := r.Get(ctx, types.NamespacedName{Namespace: namespace, Name: clusterName + "-kubeconfig"}, secret); err != nil {
-		return nil, fmt.Errorf("reading the %s-kubeconfig secret: %w", clusterName, err)
+	if err := r.Get(ctx, types.NamespacedName{Namespace: release.Namespace, Name: name}, secret); err != nil {
+		return nil, fmt.Errorf("reading the %s secret: %w", name, err)
 	}
 	raw, ok := secret.Data[kubeconfigSecretKey]
 	if !ok {
-		return nil, fmt.Errorf("the %s-kubeconfig secret has no %q key", clusterName, kubeconfigSecretKey)
+		return nil, fmt.Errorf("the %s secret has no %q key", name, kubeconfigSecretKey)
 	}
 	cfg, err := clientcmd.RESTConfigFromKubeConfig(raw)
 	if err != nil {
-		return nil, fmt.Errorf("parsing the %s kubeconfig: %w", clusterName, err)
+		return nil, fmt.Errorf("parsing the %s kubeconfig: %w", name, err)
 	}
 	// An unreachable cluster degrades per §7B; it must not hang a reconcile worker for the
 	// client-go default of no timeout at all.

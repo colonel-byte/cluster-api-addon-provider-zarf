@@ -172,6 +172,13 @@ type ZarfPackageReleaseSpec struct {
 	// +required
 	ClusterRef corev1.LocalObjectReference `json:"clusterRef"`
 
+	// credentialSecretRef names the admin-kubeconfig Secret, in this namespace, this
+	// release's cluster is reached through - set when the target is an external (non-CAPI)
+	// cluster matched via its <cluster-name>-admin-cred Secret. Empty means a CAPI Cluster,
+	// reached through the <name>-kubeconfig secret CAPI maintains.
+	// +optional
+	CredentialSecretRef *corev1.LocalObjectReference `json:"credentialSecretRef,omitempty"`
+
 	// packageProxyRef names the ZarfPackageProxy this release realizes. In this namespace
 	// unless cross-namespace selection (--cluster-namespaces) created this release from a
 	// proxy in another one.

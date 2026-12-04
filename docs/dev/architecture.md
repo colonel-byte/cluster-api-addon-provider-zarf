@@ -156,6 +156,14 @@ Two operational caveats, documented rather than startup-validated (a permitted-b
 - `clusterctl move` moves what a Cluster owns; a proxy or secret in another namespace is not that, and arrives missing on the new management cluster.
 - A manager whose cache is scoped to one namespace reads every cross-namespace referent as `NotFound`, whatever the flags permit.
 
+### D. External (Non-CAPI) Clusters via Credential Secrets
+
+A proxy with `spec.externalClusters: true` additionally targets clusters provisioned outside the CAPI lifecycle. The operator enrolls such a cluster by loading its admin kubeconfig into the management cluster as a Secret of type `creds.addons.colonel-byte.dev/zarf`, named `<cluster-name>-admin-cred`, with the kubeconfig under the `value` key - the same shape as CAPI's `<name>-kubeconfig` secret. The proxy's `clusterSelector` then runs against the **secret's labels**, in the same namespaces §2C permits for Clusters; the secret type, not the name, is what enrolls it, so an unrelated secret can never become a deploy target by naming accident. With the opt-in set and an empty selector, every enrolled secret in scope is a target - enrollment is the operator's explicit act.
+
+Internally each matched secret is synthesized into an in-memory `Cluster` (name, labels, annotations, and UID from the secret) so the whole pipeline keeps its one currency; the synthesized Cluster never reaches the API server. The stamped `ZarfPackageRelease` records the secret in `spec.credentialSecretRef` and is controller-owned by the **Secret**, so deleting the secret garbage-collects the release just as Cluster deletion does, and a missing or deleting secret is §7C teardown - the removal finalizer lets go without an uninstall. Deploy Jobs and the controller's probes read the credential secret wherever a CAPI target reads `<name>-kubeconfig`.
+
+An external target has no CAPI status, so the control-plane-initialized stamp gate and `waitForWorkers` do not apply, and `{{ .Cluster }}` templating sees only the name, labels, and annotations the secret carries. The `concurrent-deploys` annotation is honored on the secret, since the synthesized Cluster inherits its annotations. Why the type gates rather than the name, and why the name is not CAPI's `<cluster>-kubeconfig`, is recorded in [`docs/agent/choice-external-credential-secret.md`](../agent/choice-external-credential-secret.md).
+
 ---
 
 ## 3. The "Seed" Package Pattern (ApplyOnce)

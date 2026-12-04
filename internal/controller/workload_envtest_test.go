@@ -27,6 +27,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	addonsv1alpha1 "github.com/colonel-byte/cluster-api-addon-provider-zarf/api/v1alpha1"
 	"github.com/colonel-byte/cluster-api-addon-provider-zarf/internal/envtest"
 )
 
@@ -37,9 +38,17 @@ func TestWorkloadProbes(t *testing.T) {
 	ns := envtest.Namespace(t, c)
 	ctx := t.Context()
 	r := &ZarfPackageProxyReconciler{Client: c}
+	releaseFor := func(clusterName string) *addonsv1alpha1.ZarfPackageRelease {
+		return &addonsv1alpha1.ZarfPackageRelease{
+			ObjectMeta: metav1.ObjectMeta{Namespace: ns},
+			Spec: addonsv1alpha1.ZarfPackageReleaseSpec{
+				ClusterRef: corev1.LocalObjectReference{Name: clusterName},
+			},
+		}
+	}
 
 	t.Run("refuses a cluster with no kubeconfig secret", func(t *testing.T) {
-		if _, err := r.workloadClient(ctx, ns, "absent"); err == nil {
+		if _, err := r.workloadClient(ctx, releaseFor("absent")); err == nil {
 			t.Fatal("want an error for a missing kubeconfig secret")
 		}
 	})
@@ -53,7 +62,7 @@ func TestWorkloadProbes(t *testing.T) {
 	}
 
 	t.Run("refuses a secret without the CAPI value key", func(t *testing.T) {
-		if _, err := r.workloadClient(ctx, ns, "workload-1"); err == nil {
+		if _, err := r.workloadClient(ctx, releaseFor("workload-1")); err == nil {
 			t.Fatal("want an error for a secret missing the value key")
 		}
 	})
@@ -63,7 +72,7 @@ func TestWorkloadProbes(t *testing.T) {
 	if err := c.Patch(ctx, kubeconfigSecret, client.MergeFrom(before)); err != nil {
 		t.Fatalf("patching the kubeconfig secret: %v", err)
 	}
-	workload, err := r.workloadClient(ctx, ns, "workload-1")
+	workload, err := r.workloadClient(ctx, releaseFor("workload-1"))
 	if err != nil {
 		t.Fatalf("building the workload client: %v", err)
 	}

@@ -236,6 +236,11 @@ var sourceDataChanged = predicate.Funcs{
 		switch oldObj := e.ObjectOld.(type) {
 		case *corev1.Secret:
 			newObj, ok := e.ObjectNew.(*corev1.Secret)
+			// External credential secrets also match by label, so a label change there
+			// must pass - only for that type, so kubeconfig rotations stay filtered.
+			if ok && newObj.Type == externalCredentialType && !maps.Equal(oldObj.Labels, newObj.Labels) {
+				return true
+			}
 			return !ok || !maps.EqualFunc(oldObj.Data, newObj.Data, bytes.Equal)
 		case *corev1.ConfigMap:
 			newObj, ok := e.ObjectNew.(*corev1.ConfigMap)
@@ -247,7 +252,23 @@ var sourceDataChanged = predicate.Funcs{
 }
 
 func (r *ZarfPackageProxyReconciler) secretToProxies(ctx context.Context, obj client.Object) []reconcile.Request {
-	return r.sourceObjectToProxies(ctx, obj, addonsv1alpha1.ValuesReferenceKindSecret)
+	requests := r.sourceObjectToProxies(ctx, obj, addonsv1alpha1.ValuesReferenceKindSecret)
+	// An external credential secret is also a match source: route it like a Cluster event,
+	// to every proxy that opted into external clusters and can select into its namespace.
+	if secret, ok := obj.(*corev1.Secret); ok && secret.Type == externalCredentialType {
+		seen := map[types.NamespacedName]bool{}
+		for _, req := range requests {
+			seen[req.NamespacedName] = true
+		}
+		for _, req := range r.clusterToProxies(ctx, obj) {
+			proxy := &addonsv1alpha1.ZarfPackageProxy{}
+			if seen[req.NamespacedName] || r.Get(ctx, req.NamespacedName, proxy) != nil || !proxy.Spec.ExternalClusters {
+				continue
+			}
+			requests = append(requests, req)
+		}
+	}
+	return requests
 }
 
 func (r *ZarfPackageProxyReconciler) configMapToProxies(ctx context.Context, obj client.Object) []reconcile.Request {

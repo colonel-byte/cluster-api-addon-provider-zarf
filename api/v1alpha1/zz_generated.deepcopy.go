@@ -20,7 +20,7 @@ package v1alpha1
 
 import (
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	v1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -543,7 +543,7 @@ func (in *ZarfPackageRelease) DeepCopyInto(out *ZarfPackageRelease) {
 	*out = *in
 	out.TypeMeta = in.TypeMeta
 	in.ObjectMeta.DeepCopyInto(&out.ObjectMeta)
-	out.Spec = in.Spec
+	in.Spec.DeepCopyInto(&out.Spec)
 	in.Status.DeepCopyInto(&out.Status)
 }
 
@@ -601,6 +601,11 @@ func (in *ZarfPackageReleaseList) DeepCopyObject() runtime.Object {
 func (in *ZarfPackageReleaseSpec) DeepCopyInto(out *ZarfPackageReleaseSpec) {
 	*out = *in
 	out.ClusterRef = in.ClusterRef
+	if in.CredentialSecretRef != nil {
+		in, out := &in.CredentialSecretRef, &out.CredentialSecretRef
+		*out = new(corev1.LocalObjectReference)
+		**out = **in
+	}
 	out.PackageProxyRef = in.PackageProxyRef
 }
 

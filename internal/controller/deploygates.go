@@ -133,7 +133,9 @@ func (r *ZarfPackageProxyReconciler) convergeDeploy(ctx context.Context, proxy *
 		return nil, nil
 	}
 
-	if proxy.Spec.WaitForWorkers && (release.Status.Phase == "" || release.Status.Phase == addonsv1alpha1.PhasePending) && !workersReady(cluster) {
+	// An external (secret-backed) target has no CAPI workers condition to wait for.
+	if proxy.Spec.WaitForWorkers && release.Spec.CredentialSecretRef == nil &&
+		(release.Status.Phase == "" || release.Status.Phase == addonsv1alpha1.PhasePending) && !workersReady(cluster) {
 		release.Status.Phase = addonsv1alpha1.PhasePending
 		setReady(metav1.ConditionFalse, addonsv1alpha1.ReasonWaitingForWorkers,
 			"waiting for cluster workers to become available")
@@ -163,7 +165,7 @@ func (r *ZarfPackageProxyReconciler) convergeDeploy(ctx context.Context, proxy *
 	}
 
 	// From here every gate may need the workload cluster; build the client once.
-	workload, err := r.workloadClient(ctx, release.Namespace, cluster.Name)
+	workload, err := r.workloadClient(ctx, release)
 	if err != nil {
 		return nil, err
 	}
@@ -331,7 +333,7 @@ func (r *ZarfPackageProxyReconciler) convergeStages(ctx context.Context, proxy *
 			return workload, nil
 		}
 		var err error
-		workload, err = r.workloadClient(ctx, release.Namespace, cluster.Name)
+		workload, err = r.workloadClient(ctx, release)
 		return workload, err
 	}
 
