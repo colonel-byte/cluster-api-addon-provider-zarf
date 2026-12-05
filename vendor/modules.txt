@@ -2421,7 +2421,7 @@ github.com/prometheus/common/model
 github.com/prometheus/procfs
 github.com/prometheus/procfs/internal/fs
 github.com/prometheus/procfs/internal/parsers
-# github.com/protocolbuffers/txtpbfmt v0.0.0-20261116065023-f6f26894e769
+# github.com/protocolbuffers/txtpbfmt v0.0.0-20261204212908-c14cacc311d3
 ## explicit; go 1.19
 github.com/protocolbuffers/txtpbfmt/ast
 github.com/protocolbuffers/txtpbfmt/config
