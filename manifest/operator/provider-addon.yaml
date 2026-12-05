@@ -21,7 +21,7 @@ metadata:
   name: zarf
   namespace: caapz-system
 spec:
-  version: v0.8.0 # x-release-please-version
+  version: v0.8.1 # x-release-please-version
   fetchConfig:
     selector:
       matchLabels:
