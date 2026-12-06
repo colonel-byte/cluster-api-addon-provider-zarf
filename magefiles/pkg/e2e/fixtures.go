@@ -92,7 +92,7 @@ const (
 	// come from, so a bump to one without the other is the interesting failure.
 	//
 	// renovate: datasource=docker depName=ghcr.io/colonel-byte/zarf/init-slim extractVersion=^(?<version>v\d+\.\d+\.\d+)$
-	initPackageVersion = "v1.0.1"
+	initPackageVersion = "v1.1.0"
 
 	// initPackageName is the package's own declared name, which is also the repository segment
 	// it is mirrored under - PublishFromOCI requires the last path segment to match on both
