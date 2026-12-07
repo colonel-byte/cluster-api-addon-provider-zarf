@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.8.2](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.8.1...v0.8.2) (2026-12-07)
+
+
+### Miscellaneous
+
+* **deps:** update all-actions ([#517](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/517)) ([ebc9dbb](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/ebc9dbb25c57d04ec54e4bf6d67fc41c304cea8c))
+* **deps:** update ghcr.io/renovatebot/renovate docker tag to v45.17.1 ([#518](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/518)) ([5bd2b56](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/5bd2b56091cf14b3f0a21632a9f540777820fb76))
+* **deps:** update ghcr.io/renovatebot/renovate docker tag to v45.19.1 ([#524](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/524)) ([2d90699](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/2d90699b7442eeb0bd626e87ed27664b944cda08))
+* **deps:** update ghcr.io/renovatebot/renovate docker tag to v45.19.2 ([#525](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/525)) ([ccee6b0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/ccee6b0f5d455d525d8b5a1643c4accbc9b08e91))
+* **deps:** update github.com/google/pprof digest to 5fc685c ([#519](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/519)) ([dc51207](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/dc51207b3ef697be0a508559a880085442d12ab3))
+* **deps:** update golang.org/x/tools digest to ff760d9 ([#520](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/520)) ([9bc8386](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/9bc838628af457f09d761f46474286bcd2fb3681))
+* **deps:** update module github.com/alibabacloud-go/alibabacloud-gateway-pop to v0.1.8 ([#521](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/521)) ([add6b00](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/add6b00bb8a8cb0ab2252ba753f6b7482b358991))
+* **deps:** update module github.com/jedisct1/go-minisign to v0.3.1 ([#523](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/523)) ([8ebcad7](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/8ebcad72dac0234f0efae53b8e6ee70ccd8b955b))
+* **deps:** update module helm.sh/helm/v4 to v4.3.3 ([#516](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/516)) ([ddc22ba](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/ddc22bacfa80b42e6cd7f93414a7e6e69e2b370c))
+* **deps:** update openapi ([#515](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/515)) ([07d4cc1](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/07d4cc122d6a725e42644a08f791ecde18f2c302))
+
 ## [0.8.1](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.8.0...v0.8.1) (2026-12-06)
 
 
