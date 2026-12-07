@@ -239,7 +239,7 @@ require (
 	github.com/go-openapi/jsonpointer v1.0.3 // indirect
 	github.com/go-openapi/jsonreference v1.0.3 // indirect
 	github.com/go-openapi/loads v0.25.5 // indirect
-	github.com/go-openapi/runtime v0.33.5 // indirect
+	github.com/go-openapi/runtime v0.33.6 // indirect
 	github.com/go-openapi/runtime/server-middleware v0.33.5 // indirect
 	github.com/go-openapi/spec v1.0.2 // indirect
 	github.com/go-openapi/strfmt v0.27.5 // indirect
@@ -255,7 +255,7 @@ require (
 	github.com/go-openapi/swag/stringutils v0.29.3 // indirect
 	github.com/go-openapi/swag/typeutils v0.29.3 // indirect
 	github.com/go-openapi/swag/yamlutils v0.29.3 // indirect
-	github.com/go-openapi/validate v1.0.3 // indirect
+	github.com/go-openapi/validate v1.0.4 // indirect
 	github.com/go-piv/piv-go/v2 v2.6.0 // indirect
 	github.com/go-restruct/restruct v1.2.0-alpha // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
