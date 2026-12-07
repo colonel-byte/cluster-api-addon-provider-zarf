@@ -79,7 +79,7 @@ require (
 	github.com/adrg/xdg v0.5.3 // indirect
 	github.com/agext/levenshtein v1.2.3 // indirect
 	github.com/agnivade/levenshtein v1.2.2 // indirect
-	github.com/alibabacloud-go/alibabacloud-gateway-pop v0.1.7 // indirect
+	github.com/alibabacloud-go/alibabacloud-gateway-pop v0.1.8 // indirect
 	github.com/alibabacloud-go/alibabacloud-gateway-spi v0.0.5 // indirect
 	github.com/alibabacloud-go/cr-20160607/v2 v2.0.0 // indirect
 	github.com/alibabacloud-go/cr-20181201/v3 v3.2.4 // indirect
