@@ -442,7 +442,7 @@ github.com/agext/levenshtein
 # github.com/agnivade/levenshtein v1.2.2
 ## explicit; go 1.21
 github.com/agnivade/levenshtein
-# github.com/alibabacloud-go/alibabacloud-gateway-pop v0.1.7
+# github.com/alibabacloud-go/alibabacloud-gateway-pop v0.1.8
 ## explicit; go 1.14
 github.com/alibabacloud-go/alibabacloud-gateway-pop/client
 # github.com/alibabacloud-go/alibabacloud-gateway-spi v0.0.5
