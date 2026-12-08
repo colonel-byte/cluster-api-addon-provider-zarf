@@ -1207,12 +1207,13 @@ github.com/digitorus/timestamp
 # github.com/dimchansky/utfbom v1.2.0
 ## explicit; go 1.19
 github.com/dimchansky/utfbom
-# github.com/diskfs/go-diskfs v1.9.4
+# github.com/diskfs/go-diskfs v1.9.5
 ## explicit; go 1.25.0
 github.com/diskfs/go-diskfs/backend
 github.com/diskfs/go-diskfs/backend/file
 github.com/diskfs/go-diskfs/filesystem
 github.com/diskfs/go-diskfs/filesystem/squashfs
+github.com/diskfs/go-diskfs/util/timestamp
 # github.com/distribution/reference v0.6.0
 ## explicit; go 1.20
 github.com/distribution/reference
