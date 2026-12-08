@@ -97,6 +97,19 @@ spec:
           spec:
             description: spec is the desired state of ZarfPackageProxy.
             properties:
+              architecture:
+                description: |-
+                  architecture selects the platform of every package this proxy resolves and deploys - the
+                  main package, the init package, and every staged package. Empty means amd64. The target
+                  clusters' architecture, not the management cluster's: the deploy Job pulls this platform
+                  of the package's multi-arch index and ships its images to the matched clusters. Changing
+                  it re-pins every digest and redeploys everywhere. A mixed-architecture fleet takes two
+                  proxies: label the Clusters by architecture and give each proxy a clusterSelector
+                  matching one of them.
+                enum:
+                - amd64
+                - arm64
+                type: string
               clusterSelector:
                 description: |-
                   clusterSelector selects the CAPI Clusters this package deploys to, by label. Only
@@ -3184,7 +3197,8 @@ spec:
                       architectureCheck:
                         description: |-
                           architectureCheck allows application images to deploy to nodes with a different
-                          architecture (--skip-architecture-check). Requires node emulation support.
+                          architecture (--skip-architecture-check). Requires node emulation support. When the
+                          package has a platform matching the target cluster, set spec.architecture instead.
                         type: boolean
                       valuesSchemaValidation:
                         description: |-
@@ -3707,7 +3721,8 @@ spec:
                             architectureCheck:
                               description: |-
                                 architectureCheck allows application images to deploy to nodes with a different
-                                architecture (--skip-architecture-check). Requires node emulation support.
+                                architecture (--skip-architecture-check). Requires node emulation support. When the
+                                package has a platform matching the target cluster, set spec.architecture instead.
                               type: boolean
                             valuesSchemaValidation:
                               description: |-
@@ -4133,6 +4148,15 @@ spec:
                   apart.
                 format: int32
                 type: integer
+              resolvedArchitecture:
+                description: |-
+                  resolvedArchitecture is the architecture every pinned digest was resolved for. Empty
+                  means amd64 - the pins of a proxy from before spec.architecture existed. A mismatch
+                  with the spec re-pins everything.
+                enum:
+                - amd64
+                - arm64
+                type: string
               resolvedDigest:
                 description: |-
                   resolvedDigest is the package manifest digest the declared tag resolved to, pinned on

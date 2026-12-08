@@ -59,9 +59,10 @@ type Options struct {
 	// operator who cannot name their CA; never the way to reach a known registry.
 	InsecureSkipTLSVerify bool
 
-	// Architecture selects the package's platform in a multi-arch index. Empty means amd64.
-	// shortcut: no per-proxy or detected architecture yet - the §4D detection source is a
-	// named backlog item; widen this when it lands.
+	// Architecture selects the package's platform in a multi-arch index, from the proxy's
+	// spec.architecture. Empty means amd64.
+	// shortcut: explicit declaration only - §4D's per-cluster detection from CAPI Machines is
+	// a named backlog item; it would move resolution from proxy to release scope.
 	Architecture string
 }
 

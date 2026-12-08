@@ -37,6 +37,19 @@ const (
 	StrategyApplyOnce DeploymentStrategy = "ApplyOnce"
 )
 
+// PackageArchitecture selects which platform of a package's multi-arch OCI index resolves and
+// deploys. The digest is per-platform, so this choice is pinned alongside it.
+// +kubebuilder:validation:Enum=amd64;arm64
+type PackageArchitecture string
+
+const (
+	// ArchAMD64 selects the amd64 platform - the default when spec.architecture is empty.
+	ArchAMD64 PackageArchitecture = "amd64"
+
+	// ArchARM64 selects the arm64 platform.
+	ArchARM64 PackageArchitecture = "arm64"
+)
+
 // DeletionPolicy says what happens to a deployed package when its release is deleted - the
 // declaration going away while the cluster lives on (docs/dev/architecture.md §8A).
 // +kubebuilder:validation:Enum=Delete;Retain
@@ -525,7 +538,8 @@ type SkipOptions struct {
 	ValuesSchemaValidation bool `json:"valuesSchemaValidation,omitempty"`
 
 	// architectureCheck allows application images to deploy to nodes with a different
-	// architecture (--skip-architecture-check). Requires node emulation support.
+	// architecture (--skip-architecture-check). Requires node emulation support. When the
+	// package has a platform matching the target cluster, set spec.architecture instead.
 	// +optional
 	ArchitectureCheck bool `json:"architectureCheck,omitempty"`
 
@@ -783,6 +797,16 @@ type ZarfPackageProxySpec struct {
 	// +optional
 	ExternalClusters bool `json:"externalClusters,omitempty"`
 
+	// architecture selects the platform of every package this proxy resolves and deploys - the
+	// main package, the init package, and every staged package. Empty means amd64. The target
+	// clusters' architecture, not the management cluster's: the deploy Job pulls this platform
+	// of the package's multi-arch index and ships its images to the matched clusters. Changing
+	// it re-pins every digest and redeploys everywhere. A mixed-architecture fleet takes two
+	// proxies: label the Clusters by architecture and give each proxy a clusterSelector
+	// matching one of them.
+	// +optional
+	Architecture PackageArchitecture `json:"architecture,omitempty"`
+
 	// package is the package source and verification settings - the single-package form, and
 	// sugar for a one-stage list carrying spec.strategy. Exactly one of package and stages is
 	// declared.
@@ -946,6 +970,12 @@ type ZarfPackageProxyStatus struct {
 	// values or components must not silently re-pin a moved tag.
 	// +optional
 	ResolvedRef string `json:"resolvedRef,omitempty"`
+
+	// resolvedArchitecture is the architecture every pinned digest was resolved for. Empty
+	// means amd64 - the pins of a proxy from before spec.architecture existed. A mismatch
+	// with the spec re-pins everything.
+	// +optional
+	ResolvedArchitecture PackageArchitecture `json:"resolvedArchitecture,omitempty"`
 
 	// packageKind is the resolved artifact's kind - ZarfPackageConfig, or ZarfInitConfig,
 	// which is what §6 step 5's init-first eligibility gate reads.

@@ -136,6 +136,22 @@ func TestZarfConfig(t *testing.T) {
 	if !ok || set["DOMAIN"] != "example.com" {
 		t.Errorf("set not carried: %v", deploy["set"])
 	}
+	if _, present := cfg["architecture"]; present {
+		t.Errorf("architecture rendered without the field set: %v", cfg)
+	}
+
+	spec.Architecture = "arm64"
+	raw, err = spec.ZarfConfig("/var/lib/caapz/cache")
+	if err != nil {
+		t.Fatalf("ZarfConfig with architecture: %v", err)
+	}
+	cfg = map[string]any{}
+	if err := yaml.Unmarshal(raw, &cfg); err != nil {
+		t.Fatalf("rendered config is not YAML: %v", err)
+	}
+	if cfg["architecture"] != "arm64" {
+		t.Errorf("architecture = %v, want arm64", cfg["architecture"])
+	}
 }
 
 func TestZarfConfigRefusesUnmappables(t *testing.T) {

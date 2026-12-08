@@ -70,12 +70,17 @@ type Component struct {
 // never a tag - which is the §6 enforcement point: what was verified at resolution and what
 // the Job pulls are the same bytes by content addressing.
 type Spec struct {
-	Version    string            `json:"version"`
-	Package    string            `json:"package"`
-	PackageAPI string            `json:"packageAPI,omitempty"`
-	Components []Component       `json:"components,omitempty"`
-	Values     string            `json:"values,omitempty"`
-	Set        map[string]string `json:"set,omitempty"`
+	Version    string `json:"version"`
+	Package    string `json:"package"`
+	PackageAPI string `json:"packageAPI,omitempty"`
+
+	// Architecture is the package platform the proxy resolved and pinned - what the pod must
+	// pull, since the digest is per-platform. Empty means amd64: the default, and every spec
+	// written before the field existed.
+	Architecture string            `json:"architecture,omitempty"`
+	Components   []Component       `json:"components,omitempty"`
+	Values       string            `json:"values,omitempty"`
+	Set          map[string]string `json:"set,omitempty"`
 
 	// PlainHTTP carries the manager's --registry-plain-http flag to the pod, so the Job pulls
 	// over the same scheme the controller resolved and verified over. Test topologies only.
@@ -160,6 +165,11 @@ func (s Spec) ZarfConfig(cachePath string) ([]byte, error) {
 	cfg := map[string]any{
 		"zarf_cache": cachePath,
 		"tmp_dir":    cachePath + "/tmp",
+	}
+	if s.Architecture != "" {
+		// The global --architecture flag's viper key; without it the CLI falls back to the
+		// deploy pod's own arch, which is the management node's, not the target cluster's.
+		cfg["architecture"] = s.Architecture
 	}
 	if s.PlainHTTP {
 		cfg["plain_http"] = true

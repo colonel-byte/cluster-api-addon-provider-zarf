@@ -81,6 +81,21 @@ kubectl label cluster my-cluster zarf=enabled
 
 Only `Cluster` objects in the proxy's own namespace match, unless the controller was started with `--cluster-namespaces` naming others. That default is deliberate: a label on a cluster in another team's namespace cannot pull your package onto it.
 
+## Target a different architecture
+
+Zarf packages are multi-arch OCI artifacts, and `spec.architecture` (`amd64`, the default, or `arm64`) selects which platform this proxy resolves, verifies, and deploys - the *target* clusters' architecture, which need not be the management cluster's. A mixed-architecture fleet pairs the field with the selector: label each cluster with its architecture and run one proxy per architecture with disjoint selectors.
+
+```yaml
+spec:
+  architecture: arm64
+  clusterSelector:
+    matchLabels:
+      zarf: enabled
+      arch: arm64
+```
+
+Changing a proxy's `architecture` re-pins every package digest and redeploys everywhere it matches, so prefer moving clusters between proxies over flipping the field on a live fleet.
+
 ## Watch what happens
 
 The proxy reports the fleet; each release reports what happened on its own cluster.

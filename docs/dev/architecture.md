@@ -266,7 +266,7 @@ Zarf rejects deploy-time variables (`SetVariables`) for `v1beta1` packages, so `
 - `spec.set` values support the same Go templating as `spec.values`, and the field is deprecated on the same schedule as `v1alpha1` support itself (§4A).
 
 ### D. Architecture & Flavor Auto-Detection
-`v1beta1` formalizes component selectors with `flavor` and `architecture`. CAAPZ automatically extracts the target cluster's architecture from CAPI `Machine` specifications (`amd64`, `arm64`) and selects the appropriate component variants automatically unless explicitly overridden in `spec.components`.
+Explicit selection exists today: `spec.architecture` (`amd64`, the default, or `arm64`) picks the platform every package of a proxy resolves and deploys, and a mixed-architecture fleet runs one proxy per architecture with disjoint `clusterSelector`s. What this section describes - and what remains future work - is detection: `v1beta1` formalizes component selectors with `flavor` and `architecture`, and CAAPZ would extract the target cluster's architecture from CAPI `Machine` specifications (`amd64`, `arm64`) and select the appropriate variants automatically unless explicitly overridden. Detection moves digest pinning from proxy scope to release scope - the digest is per-platform - which is why it is deferred.
 
 ---
 

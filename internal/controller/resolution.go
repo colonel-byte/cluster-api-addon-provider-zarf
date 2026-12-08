@@ -48,6 +48,25 @@ func (r *ZarfPackageProxyReconciler) resolvePackage(ctx context.Context, proxy *
 		return 0, nil
 	}
 
+	// An architecture change invalidates every pin at once - the digests are per-platform, so
+	// a stale pin would deploy the wrong platform's bytes under the new declaration. Blanking
+	// here fails every resolvedAlready check below and in the init and staged paths, which run
+	// after this function, so everything re-pins this pass. Empty and amd64 compare equal:
+	// pins from before spec.architecture existed were amd64.
+	if effectiveArchitecture(proxy.Status.ResolvedArchitecture) != effectiveArchitecture(proxy.Spec.Architecture) {
+		if proxy.Status.ResolvedDigest != "" || proxy.Status.InitResolvedDigest != "" || len(proxy.Status.Packages) > 0 {
+			log.Info("architecture changed; re-pinning every digest",
+				"from", effectiveArchitecture(proxy.Status.ResolvedArchitecture),
+				"to", effectiveArchitecture(proxy.Spec.Architecture))
+		}
+		proxy.Status.ResolvedDigest = ""
+		proxy.Status.ResolvedRef = ""
+		proxy.Status.InitResolvedDigest = ""
+		proxy.Status.InitResolvedRef = ""
+		proxy.Status.Packages = nil
+	}
+	proxy.Status.ResolvedArchitecture = proxy.Spec.Architecture
+
 	if proxy.Spec.Package == nil {
 		return 0, r.resolveStagedPackages(ctx, proxy)
 	}
@@ -70,7 +89,7 @@ func (r *ZarfPackageProxyReconciler) resolvePackage(ctx context.Context, proxy *
 		return 0, nil
 	}
 
-	opts := resolver.Options{PlainHTTP: r.RegistryPlainHTTP}
+	opts := resolver.Options{PlainHTTP: r.RegistryPlainHTTP, Architecture: string(proxy.Spec.Architecture)}
 	publicKey, reason, message, err := r.cosignKey(ctx, proxy.Namespace, proxy.Spec.Package.SignatureKeySecretRef)
 	if err != nil {
 		return 0, err
@@ -230,7 +249,7 @@ func (r *ZarfPackageProxyReconciler) resolveInitPackage(ctx context.Context, pro
 		return nil
 	}
 
-	opts := resolver.Options{PlainHTTP: r.RegistryPlainHTTP}
+	opts := resolver.Options{PlainHTTP: r.RegistryPlainHTTP, Architecture: string(proxy.Spec.Architecture)}
 	publicKey, reason, message, err := r.cosignKey(ctx, proxy.Namespace, pkg.SignatureKeySecretRef)
 	if err != nil {
 		return err
@@ -323,7 +342,7 @@ func (r *ZarfPackageProxyReconciler) resolveStagedPackages(ctx context.Context, 
 			}
 		}
 
-		opts := resolver.Options{PlainHTTP: r.RegistryPlainHTTP}
+		opts := resolver.Options{PlainHTTP: r.RegistryPlainHTTP, Architecture: string(proxy.Spec.Architecture)}
 		publicKey, reason, message, err := r.cosignKey(ctx, proxy.Namespace, pkg.SignatureKeySecretRef)
 		if err != nil {
 			return err
@@ -427,6 +446,15 @@ func (r *ZarfPackageProxyReconciler) followTag(ctx context.Context, proxy *addon
 		}
 	}
 	return true, interval
+}
+
+// effectiveArchitecture normalizes an architecture for comparison: empty means amd64, on the
+// spec (the documented default) and on the status (pins from before the field existed).
+func effectiveArchitecture(arch addonsv1alpha1.PackageArchitecture) addonsv1alpha1.PackageArchitecture {
+	if arch == "" {
+		return addonsv1alpha1.ArchAMD64
+	}
+	return arch
 }
 
 // packageKind names the resolved artifact's kind for status.

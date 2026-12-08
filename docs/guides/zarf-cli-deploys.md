@@ -54,6 +54,7 @@ Everything the stock CLI needs beyond the package reference travels as a `zarf-c
 
 | Proxy field                           | zarf-config key                    |
 | ------------------------------------- | ---------------------------------- |
+| `spec.architecture` (when set)        | `architecture`                     |
 | `spec.set` (after cluster templating) | `package.deploy.set`               |
 | `spec.components`                     | `package.deploy.components`        |
 | the source's `insecureSkipTLSVerify`  | `insecure_skip_tls_verify`         |

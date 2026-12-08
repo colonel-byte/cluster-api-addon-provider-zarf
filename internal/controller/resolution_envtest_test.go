@@ -149,6 +149,90 @@ func TestResolution(t *testing.T) {
 	}
 }
 
+// TestResolutionArchitecture covers spec.architecture: the declared arch reaches the resolver's
+// platform selection, an arch flip re-pins the digest (digests are per-platform), and an
+// explicit amd64 is the same architecture as the empty default - no re-pin.
+func TestResolutionArchitecture(t *testing.T) {
+	c := envtest.Client(t)
+	ns := envtest.Namespace(t, c)
+
+	proxy := &addonsv1alpha1.ZarfPackageProxy{
+		ObjectMeta: metav1.ObjectMeta{Name: "multiarch", Namespace: ns},
+		Spec: addonsv1alpha1.ZarfPackageProxySpec{
+			ClusterSelector: metav1.LabelSelector{MatchLabels: map[string]string{"arch": "arm64"}},
+			Architecture:    addonsv1alpha1.ArchARM64,
+			Package: &addonsv1alpha1.ZarfPackageSource{
+				Repository: "registry.internal/zarf/multiarch",
+				Version:    "1.0.0",
+			},
+		},
+	}
+	if err := c.Create(t.Context(), proxy); err != nil {
+		t.Fatalf("creating the proxy: %v", err)
+	}
+
+	stub := &stubResolver{
+		result: resolver.Result{
+			Digest:     "sha256:aaaa",
+			Name:       "multiarch",
+			APIVersion: "v1beta1",
+		},
+		tagDigest: "sha256:aaaa",
+	}
+	r := &ZarfPackageProxyReconciler{Client: c, Resolver: stub}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: "multiarch"}}
+	reconcile := func(t *testing.T) {
+		t.Helper()
+		if _, err := r.Reconcile(t.Context(), req); err != nil {
+			t.Fatalf("Reconcile: %v", err)
+		}
+		if err := c.Get(t.Context(), req.NamespacedName, proxy); err != nil {
+			t.Fatalf("re-reading the proxy: %v", err)
+		}
+	}
+
+	reconcile(t)
+	if stub.lastOpts.Architecture != "arm64" {
+		t.Fatalf("resolver Architecture = %q, want arm64", stub.lastOpts.Architecture)
+	}
+	if proxy.Status.ResolvedDigest != "sha256:aaaa" {
+		t.Fatalf("resolvedDigest = %q, want sha256:aaaa", proxy.Status.ResolvedDigest)
+	}
+	if proxy.Status.ResolvedArchitecture != addonsv1alpha1.ArchARM64 {
+		t.Fatalf("resolvedArchitecture = %q, want arm64", proxy.Status.ResolvedArchitecture)
+	}
+
+	// Flipping the architecture re-pins: the amd64 platform is a different digest.
+	stub.result.Digest = "sha256:bbbb"
+	stub.tagDigest = "sha256:bbbb"
+	before := proxy.DeepCopy()
+	proxy.Spec.Architecture = addonsv1alpha1.ArchAMD64
+	if err := c.Patch(t.Context(), proxy, client.MergeFrom(before)); err != nil {
+		t.Fatalf("flipping the architecture: %v", err)
+	}
+	reconcile(t)
+	if stub.resolveCalls != 2 {
+		t.Fatalf("the architecture flip did not re-resolve: resolveCalls = %d", stub.resolveCalls)
+	}
+	if proxy.Status.ResolvedDigest != "sha256:bbbb" || proxy.Status.ResolvedArchitecture != addonsv1alpha1.ArchAMD64 {
+		t.Fatalf("re-pin wrote %q / %q", proxy.Status.ResolvedDigest, proxy.Status.ResolvedArchitecture)
+	}
+
+	// Explicit amd64 and the empty default are the same architecture - unsetting must not re-pin.
+	before = proxy.DeepCopy()
+	proxy.Spec.Architecture = ""
+	if err := c.Patch(t.Context(), proxy, client.MergeFrom(before)); err != nil {
+		t.Fatalf("unsetting the architecture: %v", err)
+	}
+	reconcile(t)
+	if stub.resolveCalls != 2 {
+		t.Fatalf("unsetting an explicit amd64 re-resolved: resolveCalls = %d", stub.resolveCalls)
+	}
+	if proxy.Status.ResolvedDigest != "sha256:bbbb" {
+		t.Fatalf("resolvedDigest = %q after unsetting, want sha256:bbbb", proxy.Status.ResolvedDigest)
+	}
+}
+
 // TestResolutionSignatureKey covers the key path: the secret's cosign.pub reaches the resolver,
 // verification surfaces as PackageSignatureVerified, a cross-namespace ref is refused with
 // CrossNamespaceNotEnabled, and an ApplyOnce proxy never re-touches the registry once pinned.
