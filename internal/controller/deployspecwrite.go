@@ -188,6 +188,7 @@ func (r *ZarfPackageProxyReconciler) renderSpecs(ctx context.Context, proxy *add
 		if err != nil {
 			return nil, reason, err
 		}
+		spec.Architecture = string(proxy.Spec.Architecture)
 		for _, component := range st.components {
 			spec.Components = append(spec.Components, deployspec.Component{
 				Name:   component.Name,
@@ -235,6 +236,7 @@ func (r *ZarfPackageProxyReconciler) renderSpecs(ctx context.Context, proxy *add
 		if err != nil {
 			return nil, addonsv1alpha1.ReasonRenderFailed, err
 		}
+		initSpec.Architecture = string(proxy.Spec.Architecture)
 		for _, component := range initOpts.Components {
 			initSpec.Components = append(initSpec.Components, deployspec.Component{
 				Name:   component.Name,

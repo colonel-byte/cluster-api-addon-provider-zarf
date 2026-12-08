@@ -15,6 +15,14 @@
     "spec": {
       "description": "spec is the desired state of ZarfPackageProxy.",
       "properties": {
+        "architecture": {
+          "description": "architecture selects the platform of every package this proxy resolves and deploys - the\nmain package, the init package, and every staged package. Empty means amd64. The target\nclusters' architecture, not the management cluster's: the deploy Job pulls this platform\nof the package's multi-arch index and ships its images to the matched clusters. Changing\nit re-pins every digest and redeploys everywhere. A mixed-architecture fleet takes two\nproxies: label the Clusters by architecture and give each proxy a clusterSelector\nmatching one of them.",
+          "enum": [
+            "amd64",
+            "arm64"
+          ],
+          "type": "string"
+        },
         "clusterSelector": {
           "description": "clusterSelector selects the CAPI Clusters this package deploys to, by label. Only\nClusters in the proxy's own namespace match unless the controller was started with\n--cluster-namespaces naming (or wildcarding) others.",
           "properties": {
@@ -2364,7 +2372,7 @@
               "description": "skip disables specific Zarf deploy-time validations.",
               "properties": {
                 "architectureCheck": {
-                  "description": "architectureCheck allows application images to deploy to nodes with a different\narchitecture (--skip-architecture-check). Requires node emulation support.",
+                  "description": "architectureCheck allows application images to deploy to nodes with a different\narchitecture (--skip-architecture-check). Requires node emulation support. When the\npackage has a platform matching the target cluster, set spec.architecture instead.",
                   "type": "boolean"
                 },
                 "valuesSchemaValidation": {
@@ -2754,7 +2762,7 @@
                     "description": "skip disables specific Zarf deploy-time validations.",
                     "properties": {
                       "architectureCheck": {
-                        "description": "architectureCheck allows application images to deploy to nodes with a different\narchitecture (--skip-architecture-check). Requires node emulation support.",
+                        "description": "architectureCheck allows application images to deploy to nodes with a different\narchitecture (--skip-architecture-check). Requires node emulation support. When the\npackage has a platform matching the target cluster, set spec.architecture instead.",
                         "type": "boolean"
                       },
                       "valuesSchemaValidation": {
@@ -3164,6 +3172,14 @@
           "description": "readyClusterCount is how many of those Clusters carry a release in Deployed or\nCompleted. Beside Ready rather than instead of it: one stuck cluster out of two hundred\nand a fleet that deployed nowhere are both Ready: False, and only the counts tell them\napart.",
           "format": "int32",
           "type": "integer"
+        },
+        "resolvedArchitecture": {
+          "description": "resolvedArchitecture is the architecture every pinned digest was resolved for. Empty\nmeans amd64 - the pins of a proxy from before spec.architecture existed. A mismatch\nwith the spec re-pins everything.",
+          "enum": [
+            "amd64",
+            "arm64"
+          ],
+          "type": "string"
         },
         "resolvedDigest": {
           "description": "resolvedDigest is the package manifest digest the declared tag resolved to, pinned on\nfirst resolution. Every pull, verification, and deploy uses this digest, never the tag,\nso a re-pushed tag cannot change what the fleet runs. See docs/dev/architecture.md §3.",

@@ -142,6 +142,43 @@ func TestOptions(t *testing.T) {
 	}
 }
 
+// TestOptionsArchitecture proves the pod pulls the platform the controller pinned, and that a
+// spec without the field - every spec written before it existed - stays amd64 rather than
+// falling back to the pod's own runtime.GOARCH.
+func TestOptionsArchitecture(t *testing.T) {
+	tests := []struct {
+		name string
+		arch string
+		want string
+	}{
+		{
+			name: "empty defaults to amd64",
+			arch: "",
+			want: "amd64",
+		},
+		{
+			name: "arm64 passes through",
+			arch: "arm64",
+			want: "arm64",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			spec := deployspec.Spec{
+				Package:      "registry.local/pkg@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+				Architecture: tt.arch,
+			}
+			loadOpts, _, err := Options(spec, "/cache")
+			if err != nil {
+				t.Fatalf("Options: %v", err)
+			}
+			if loadOpts.Architecture != tt.want {
+				t.Errorf("Architecture = %q, want %q", loadOpts.Architecture, tt.want)
+			}
+		})
+	}
+}
+
 // TestOptionsInitSettings maps the init-only fields onto DeployOptions, and proves the empty
 // case stays empty - upstream applies a registry mode only when it is non-empty, so a document
 // without init settings must produce zero-valued RegistryInfo.

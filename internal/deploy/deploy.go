@@ -100,10 +100,10 @@ func Options(spec deployspec.Spec, cachePath string) (packager.LoadOptions, pack
 		// The controller verified the signature at resolution; the digest makes the pulled
 		// bytes the verified bytes, so the pod re-verifies nothing and needs no key.
 		VerificationStrategy: layout.VerifyNever,
-		// shortcut: amd64 mirrors the resolver's default rather than the pod's own arch - the
-		// package platform must match the target cluster, not this pod; widen with §4D's
-		// architecture detection.
-		Architecture: "amd64",
+		// The platform the controller resolved and pinned - never the pod's own arch, which is
+		// a management-cluster property; the package must match the target cluster. Empty means
+		// amd64: the default, and every spec written before the field existed.
+		Architecture: architectureOrDefault(spec.Architecture),
 		RemoteOptions: types.RemoteOptions{
 			PlainHTTP:             spec.PlainHTTP,
 			InsecureSkipTLSVerify: spec.InsecureSkipTLSVerify,
@@ -159,6 +159,15 @@ func Options(spec deployspec.Spec, cachePath string) (packager.LoadOptions, pack
 		}
 	}
 	return loadOpts, deployOpts, nil
+}
+
+// architectureOrDefault maps a spec's empty architecture to amd64 rather than leaving it empty,
+// which the SDK would resolve to the pod's own runtime.GOARCH.
+func architectureOrDefault(arch string) string {
+	if arch == "" {
+		return "amd64"
+	}
+	return arch
 }
 
 // Run deploys per the spec and reports the outcome as a Result - also on failure, so the

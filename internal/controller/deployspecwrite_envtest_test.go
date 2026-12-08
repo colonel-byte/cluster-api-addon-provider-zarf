@@ -60,6 +60,7 @@ func TestDeploySpecSecret(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "app", Namespace: ns},
 		Spec: addonsv1alpha1.ZarfPackageProxySpec{
 			ClusterSelector: metav1.LabelSelector{MatchLabels: map[string]string{"tier": "edge"}},
+			Architecture:    addonsv1alpha1.ArchARM64,
 			Package: &addonsv1alpha1.ZarfPackageSource{
 				Repository: "registry.internal/zarf/app",
 				Version:    "1.0.0",
@@ -107,6 +108,9 @@ func TestDeploySpecSecret(t *testing.T) {
 	}
 	if !strings.Contains(doc, `clusterName\":\"edge-1`) && !strings.Contains(doc, `clusterName":"edge-1`) {
 		t.Fatalf("the cluster name did not render into values:\n%s", doc)
+	}
+	if !strings.Contains(doc, "architecture: arm64") {
+		t.Fatalf("the proxy's architecture did not reach the spec:\n%s", doc)
 	}
 
 	owner := metav1.GetControllerOf(secret)
