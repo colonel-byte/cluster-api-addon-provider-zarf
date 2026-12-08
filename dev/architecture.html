@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b2de05bf.js";
+            window.path_to_searchindex_js = "../searchindex-b3a47279.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -427,7 +427,7 @@ status:
 <li><code>spec.set</code> values support the same Go templating as <code>spec.values</code>, and the field is deprecated on the same schedule as <code>v1alpha1</code> support itself (§4A).</li>
 </ul>
 <h3 id="d-architecture--flavor-auto-detection"><a class="header" href="#d-architecture--flavor-auto-detection">D. Architecture &amp; Flavor Auto-Detection</a></h3>
-<p><code>v1beta1</code> formalizes component selectors with <code>flavor</code> and <code>architecture</code>. CAAPZ automatically extracts the target cluster’s architecture from CAPI <code>Machine</code> specifications (<code>amd64</code>, <code>arm64</code>) and selects the appropriate component variants automatically unless explicitly overridden in <code>spec.components</code>.</p>
+<p>Explicit selection exists today: <code>spec.architecture</code> (<code>amd64</code>, the default, or <code>arm64</code>) picks the platform every package of a proxy resolves and deploys, and a mixed-architecture fleet runs one proxy per architecture with disjoint <code>clusterSelector</code>s. What this section describes - and what remains future work - is detection: <code>v1beta1</code> formalizes component selectors with <code>flavor</code> and <code>architecture</code>, and CAAPZ would extract the target cluster’s architecture from CAPI <code>Machine</code> specifications (<code>amd64</code>, <code>arm64</code>) and select the appropriate variants automatically unless explicitly overridden. Detection moves digest pinning from proxy scope to release scope - the digest is per-platform - which is why it is deferred.</p>
 <hr>
 <h2 id="5-dependency-management--execution-ordering-dependson"><a class="header" href="#5-dependency-management--execution-ordering-dependson">5. Dependency Management &amp; Execution Ordering (<code>dependsOn</code>)</a></h2>
 <p>Foundational platform services require strict execution ordering. For example, workloads cannot schedule PersistentVolumeClaims before storage drivers exist, and Zarf packages cannot deploy before the cluster has a running registry or injector:</p>

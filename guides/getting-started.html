@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b2de05bf.js";
+            window.path_to_searchindex_js = "../searchindex-b3a47279.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -238,6 +238,16 @@ spec:
 <pre><code class="language-sh">kubectl label cluster my-cluster zarf=enabled
 </code></pre>
 <p>Only <code>Cluster</code> objects in the proxy’s own namespace match, unless the controller was started with <code>--cluster-namespaces</code> naming others. That default is deliberate: a label on a cluster in another team’s namespace cannot pull your package onto it.</p>
+<h2 id="target-a-different-architecture"><a class="header" href="#target-a-different-architecture">Target a different architecture</a></h2>
+<p>Zarf packages are multi-arch OCI artifacts, and <code>spec.architecture</code> (<code>amd64</code>, the default, or <code>arm64</code>) selects which platform this proxy resolves, verifies, and deploys - the <em>target</em> clusters’ architecture, which need not be the management cluster’s. A mixed-architecture fleet pairs the field with the selector: label each cluster with its architecture and run one proxy per architecture with disjoint selectors.</p>
+<pre><code class="language-yaml">spec:
+  architecture: arm64
+  clusterSelector:
+    matchLabels:
+      zarf: enabled
+      arch: arm64
+</code></pre>
+<p>Changing a proxy’s <code>architecture</code> re-pins every package digest and redeploys everywhere it matches, so prefer moving clusters between proxies over flipping the field on a live fleet.</p>
 <h2 id="watch-what-happens"><a class="header" href="#watch-what-happens">Watch what happens</a></h2>
 <p>The proxy reports the fleet; each release reports what happened on its own cluster.</p>
 <pre><code class="language-sh">kubectl get zarfpackageproxy,zarfpackagerelease
