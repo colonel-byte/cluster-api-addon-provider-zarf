@@ -25,7 +25,7 @@ kind: ZarfPackageConfig
 metadata:
   name: cluster-api-addon-provider-zarf
   description: The Zarf add-on provider for Cluster API
-  version: 0.8.2 # x-release-please-version
+  version: 0.8.3 # x-release-please-version
   annotations:
     org.opencontainers.image.source: https://github.com/colonel-byte/cluster-api-addon-provider-zarf
 components:
@@ -40,9 +40,9 @@ components:
         files:
           - out/addon-components.yaml
     images:
-      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller:0.8.2 # x-release-please-version
-      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.8.2 # x-release-please-version
-      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.8.2 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller:0.8.3 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.8.3 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.8.3 # x-release-please-version
 
   - name: rancher-turtle-artifacts
     description: The provider's components as one OCI artifact, which the Cluster API Operator and Rancher Turtles install from
@@ -50,10 +50,10 @@ components:
     # without the Turtles CRDs - hence opt-in. See docs/guides/rancher-turtles.md.
     optional: true
     images:
-      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller:0.8.2 # x-release-please-version
-      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.8.2 # x-release-please-version
-      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.8.2 # x-release-please-version
-      - name: ghcr.io/colonel-byte/turtle/addon-zarf:v0.8.2 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller:0.8.3 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.8.3 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.8.3 # x-release-please-version
+      - name: ghcr.io/colonel-byte/turtle/addon-zarf:v0.8.3 # x-release-please-version
     manifests:
       - name: addon
         serverSideApply: auto
@@ -69,9 +69,9 @@ components:
     # Deploy this or rancher-turtle-artifacts, never both. See docs/guides/sig-operator.md.
     optional: true
     images:
-      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller:0.8.2 # x-release-please-version
-      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.8.2 # x-release-please-version
-      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.8.2 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller:0.8.3 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob:0.8.3 # x-release-please-version
+      - name: ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.8.3 # x-release-please-version
     manifests:
       - name: addon
         serverSideApply: auto
