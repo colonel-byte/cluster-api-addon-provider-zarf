@@ -117,6 +117,7 @@ jobs:
       - name: Check the CRDs were established and carry the contract label
         run: |
           for crd in \
+            clusterzarfpackageproxies.addons.colonel-byte.dev \
             zarfpackageproxies.addons.colonel-byte.dev \
             zarfpackagereleases.addons.colonel-byte.dev; do
             kubectl wait --for=condition=Established "crd/${crd}" --timeout=120s
