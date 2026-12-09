@@ -97,8 +97,8 @@ func TestReleaseStamping(t *testing.T) {
 	if release.Spec.ClusterRef.Name != "edge-1" || release.Spec.PackageProxyRef.Name != "baseline" {
 		t.Fatalf("release spec = %+v, want refs to edge-1/baseline", release.Spec)
 	}
-	if release.Spec.PackageProxyRef.Namespace != "" {
-		t.Fatalf("packageProxyRef.namespace = %q, want empty for a same-namespace proxy", release.Spec.PackageProxyRef.Namespace)
+	if release.Spec.PackageProxyRef.Kind != "ZarfPackageProxy" {
+		t.Fatalf("packageProxyRef.kind = %q, want the defaulted ZarfPackageProxy", release.Spec.PackageProxyRef.Kind)
 	}
 	if release.Status.Phase != addonsv1alpha1.PhasePending {
 		t.Fatalf("release phase = %q, want %q", release.Status.Phase, addonsv1alpha1.PhasePending)

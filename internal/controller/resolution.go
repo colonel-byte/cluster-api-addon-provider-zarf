@@ -90,7 +90,7 @@ func (r *ZarfPackageProxyReconciler) resolvePackage(ctx context.Context, proxy *
 	}
 
 	opts := resolver.Options{PlainHTTP: r.RegistryPlainHTTP, Architecture: string(proxy.Spec.Architecture)}
-	publicKey, reason, message, err := r.cosignKey(ctx, proxy.Namespace, proxy.Spec.Package.SignatureKeySecretRef)
+	publicKey, reason, message, err := r.cosignKey(ctx, r.packageScope(proxy), proxy.Spec.Package.SignatureKeySecretRef)
 	if err != nil {
 		return 0, err
 	}
@@ -99,7 +99,7 @@ func (r *ZarfPackageProxyReconciler) resolvePackage(ctx context.Context, proxy *
 		return 0, nil
 	}
 	opts.CosignPublicKey = publicKey
-	reason, message, err = r.registryAccess(ctx, proxy.Namespace, proxy.Spec.Package, &opts)
+	reason, message, err = r.registryAccess(ctx, r.packageScope(proxy), proxy.Spec.Package, &opts)
 	if err != nil {
 		return 0, err
 	}
@@ -183,17 +183,16 @@ func (r *ZarfPackageProxyReconciler) resolvePackage(ctx context.Context, proxy *
 	return interval, nil
 }
 
-// cosignKey loads the Cosign public key keyRef names, resolving cross-namespace per the
-// --secret-namespaces flag. A nil keyRef returns an empty key. A refusal comes back as a
+// cosignKey loads the Cosign public key keyRef names, within scope. A nil keyRef returns an empty key. A refusal comes back as a
 // condition (reason, message) pair for the caller to surface; the error return is a transient
 // API failure worth a retry.
-func (r *ZarfPackageProxyReconciler) cosignKey(ctx context.Context, namespace string, keyRef *addonsv1alpha1.NamespacedReference) ([]byte, string, string, error) {
+func (r *ZarfPackageProxyReconciler) cosignKey(ctx context.Context, scope refScope, keyRef *addonsv1alpha1.NamespacedReference) ([]byte, string, string, error) {
 	if keyRef == nil {
 		return nil, "", "", nil
 	}
-	key, err := keyRef.Key(namespace, r.SecretNamespaces, "--secret-namespaces")
+	key, err := scope.key(*keyRef)
 	if err != nil {
-		return nil, addonsv1alpha1.ReasonCrossNamespaceNotEnabled, err.Error(), nil
+		return nil, addonsv1alpha1.ReasonCrossNamespaceNotAllowed, err.Error(), nil
 	}
 	secret := &corev1.Secret{}
 	if err := r.Get(ctx, key, secret); err != nil {
@@ -250,7 +249,7 @@ func (r *ZarfPackageProxyReconciler) resolveInitPackage(ctx context.Context, pro
 	}
 
 	opts := resolver.Options{PlainHTTP: r.RegistryPlainHTTP, Architecture: string(proxy.Spec.Architecture)}
-	publicKey, reason, message, err := r.cosignKey(ctx, proxy.Namespace, pkg.SignatureKeySecretRef)
+	publicKey, reason, message, err := r.cosignKey(ctx, r.packageScope(proxy), pkg.SignatureKeySecretRef)
 	if err != nil {
 		return err
 	}
@@ -259,7 +258,7 @@ func (r *ZarfPackageProxyReconciler) resolveInitPackage(ctx context.Context, pro
 		return nil
 	}
 	opts.CosignPublicKey = publicKey
-	reason, message, err = r.registryAccess(ctx, proxy.Namespace, pkg, &opts)
+	reason, message, err = r.registryAccess(ctx, r.packageScope(proxy), pkg, &opts)
 	if err != nil {
 		return err
 	}
@@ -343,7 +342,7 @@ func (r *ZarfPackageProxyReconciler) resolveStagedPackages(ctx context.Context, 
 		}
 
 		opts := resolver.Options{PlainHTTP: r.RegistryPlainHTTP, Architecture: string(proxy.Spec.Architecture)}
-		publicKey, reason, message, err := r.cosignKey(ctx, proxy.Namespace, pkg.SignatureKeySecretRef)
+		publicKey, reason, message, err := r.cosignKey(ctx, r.packageScope(proxy), pkg.SignatureKeySecretRef)
 		if err != nil {
 			return err
 		}
@@ -352,7 +351,7 @@ func (r *ZarfPackageProxyReconciler) resolveStagedPackages(ctx context.Context, 
 			continue
 		}
 		opts.CosignPublicKey = publicKey
-		reason, message, err = r.registryAccess(ctx, proxy.Namespace, &pkg, &opts)
+		reason, message, err = r.registryAccess(ctx, r.packageScope(proxy), &pkg, &opts)
 		if err != nil {
 			return err
 		}

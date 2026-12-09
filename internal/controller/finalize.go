@@ -112,11 +112,7 @@ func (r *ZarfPackageProxyReconciler) listProxyReleases(ctx context.Context, prox
 	var owned []*addonsv1alpha1.ZarfPackageRelease
 	for i := range releases.Items {
 		release := &releases.Items[i]
-		refNS := release.Spec.PackageProxyRef.Namespace
-		if refNS == "" {
-			refNS = release.Namespace
-		}
-		if release.Spec.PackageProxyRef.Name == proxy.Name && refNS == proxy.Namespace {
+		if realizes(release, client.ObjectKeyFromObject(proxy)) {
 			owned = append(owned, release)
 		}
 	}
@@ -151,7 +147,7 @@ func (r *ZarfPackageProxyReconciler) finalizeProxy(ctx context.Context, proxy *a
 		return retry, nil
 	}
 	if controllerutil.RemoveFinalizer(proxy, addonsv1alpha1.FinalizerReleaseCleanup) {
-		return 0, r.Update(ctx, proxy)
+		return 0, r.updateProxy(ctx, proxy)
 	}
 	return 0, nil
 }

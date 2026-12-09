@@ -58,7 +58,7 @@ func (r *ZarfPackageProxyReconciler) writeDeploySpecs(ctx context.Context, proxy
 	// staged packages sharing a release must share registry access; merge per-source configs
 	// when a fleet needs two differently-credentialed registries in one sequence.
 	access := resolver.Options{}
-	reason, message, err := r.registryAccess(ctx, proxy.Namespace, stages[0].source, &access)
+	reason, message, err := r.registryAccess(ctx, r.packageScope(proxy), stages[0].source, &access)
 	if err != nil {
 		return err
 	}
@@ -127,7 +127,7 @@ func (r *ZarfPackageProxyReconciler) writeDeploySpecs(ctx context.Context, proxy
 		// failure on a release no Job will touch again (a completed ApplyOnce, or a Reconcile
 		// whose re-render is identical); the deploy pipeline owns Ready from here.
 		if ready := meta.FindStatusCondition(release.Status.Conditions, addonsv1alpha1.ConditionReady); ready != nil &&
-			(ready.Reason == addonsv1alpha1.ReasonRenderFailed || ready.Reason == addonsv1alpha1.ReasonCrossNamespaceNotEnabled) {
+			(ready.Reason == addonsv1alpha1.ReasonRenderFailed || ready.Reason == addonsv1alpha1.ReasonCrossNamespaceNotAllowed) {
 			meta.RemoveStatusCondition(&release.Status.Conditions, addonsv1alpha1.ConditionReady)
 		}
 		// The release mirrors the proxy's verification verdict: the digest it deploys is the
@@ -183,7 +183,7 @@ func (r *ZarfPackageProxyReconciler) renderSpecs(ctx context.Context, proxy *add
 		if resolution == nil {
 			continue
 		}
-		spec, reason, err := r.buildStageSpec(ctx, proxy.Namespace, pinnedRef(resolution.ResolvedRef, resolution.ResolvedDigest),
+		spec, reason, err := r.buildStageSpec(ctx, clusterScope(proxy, cluster.Namespace), pinnedRef(resolution.ResolvedRef, resolution.ResolvedDigest),
 			st, r.RegistryPlainHTTP, st.source.InsecureSkipTLSVerify, content)
 		if err != nil {
 			return nil, reason, err
@@ -255,7 +255,7 @@ func (r *ZarfPackageProxyReconciler) renderSpecs(ctx context.Context, proxy *add
 
 // buildStageSpec assembles one stage's deploy-spec document, resolving valuesFrom and setFrom
 // references before applying inline values and set (inline entries take precedence).
-func (r *ZarfPackageProxyReconciler) buildStageSpec(ctx context.Context, ownerNamespace, packageRef string, st stage, plainHTTP, insecureSkipTLSVerify bool, content map[string]any) (deployspec.Spec, string, error) {
+func (r *ZarfPackageProxyReconciler) buildStageSpec(ctx context.Context, scope refScope, packageRef string, st stage, plainHTTP, insecureSkipTLSVerify bool, content map[string]any) (deployspec.Spec, string, error) {
 	spec := deployspec.Spec{
 		Package:               packageRef,
 		PackageAPI:            string(st.source.API),
@@ -282,7 +282,7 @@ func (r *ZarfPackageProxyReconciler) buildStageSpec(ctx context.Context, ownerNa
 		if key == "" {
 			key = "values.yaml"
 		}
-		data, reason, err := r.readSourceKey(ctx, ownerNamespace, src.Kind, src.Name, src.Namespace, key, content)
+		data, reason, err := r.readSourceKey(ctx, scope, src.Kind, src.Name, src.Namespace, key, content)
 		if err != nil {
 			return deployspec.Spec{}, reason, err
 		}
@@ -310,7 +310,7 @@ func (r *ZarfPackageProxyReconciler) buildStageSpec(ctx context.Context, ownerNa
 	if len(st.setFrom) > 0 || len(st.set) > 0 {
 		spec.Set = map[string]string{}
 		for _, src := range st.setFrom {
-			data, reason, err := r.readSourceKey(ctx, ownerNamespace, src.Kind, src.Name, src.Namespace, src.Key, content)
+			data, reason, err := r.readSourceKey(ctx, scope, src.Kind, src.Name, src.Namespace, src.Key, content)
 			if err != nil {
 				return deployspec.Spec{}, reason, err
 			}
@@ -329,16 +329,15 @@ func (r *ZarfPackageProxyReconciler) buildStageSpec(ctx context.Context, ownerNa
 }
 
 // readSourceKey reads a single key from a Secret or ConfigMap, templating the object name against
-// the target cluster and enforcing --secret-namespaces on cross-namespace references.
-func (r *ZarfPackageProxyReconciler) readSourceKey(ctx context.Context, ownerNamespace string, kind addonsv1alpha1.ValuesReferenceKind, name, namespace, key string, content map[string]any) ([]byte, string, error) {
+// the target cluster and resolving its namespace within scope.
+func (r *ZarfPackageProxyReconciler) readSourceKey(ctx context.Context, scope refScope, kind addonsv1alpha1.ValuesReferenceKind, name, namespace, key string, content map[string]any) ([]byte, string, error) {
 	renderedName, err := deployspec.Render(name, content)
 	if err != nil {
 		return nil, addonsv1alpha1.ReasonRenderFailed, err
 	}
-	ref := addonsv1alpha1.NamespacedReference{Name: renderedName, Namespace: namespace}
-	nn, err := ref.Key(ownerNamespace, r.SecretNamespaces, "--secret-namespaces")
+	nn, err := scope.key(addonsv1alpha1.NamespacedReference{Name: renderedName, Namespace: namespace})
 	if err != nil {
-		return nil, addonsv1alpha1.ReasonCrossNamespaceNotEnabled, err
+		return nil, addonsv1alpha1.ReasonCrossNamespaceNotAllowed, err
 	}
 
 	switch kind {

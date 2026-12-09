@@ -40,17 +40,21 @@
           "x-kubernetes-map-type": "atomic"
         },
         "packageProxyRef": {
-          "description": "packageProxyRef names the ZarfPackageProxy this release realizes. In this namespace\nunless cross-namespace selection (--cluster-namespaces) created this release from a\nproxy in another one.",
+          "description": "packageProxyRef names the proxy this release realizes: a ZarfPackageProxy in this\nnamespace, or a ClusterZarfPackageProxy.",
           "properties": {
-            "name": {
-              "description": "name of the referenced object.",
-              "maxLength": 253,
-              "minLength": 1,
+            "kind": {
+              "default": "ZarfPackageProxy",
+              "description": "kind of the proxy. Empty means ZarfPackageProxy, in the release's namespace.",
+              "enum": [
+                "ZarfPackageProxy",
+                "ClusterZarfPackageProxy"
+              ],
               "type": "string"
             },
-            "namespace": {
-              "description": "namespace of the referenced object. Empty means the namespace of the object holding this\nreference. A namespace other than that one is refused unless the controller was started\nwith a flag naming it (--secret-namespaces for secret references, --cluster-namespaces\nfor the proxy references cross-namespace selection creates), surfaced as a condition with\nreason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.",
-              "maxLength": 63,
+            "name": {
+              "description": "name of the proxy.",
+              "maxLength": 253,
+              "minLength": 1,
               "type": "string"
             }
           },

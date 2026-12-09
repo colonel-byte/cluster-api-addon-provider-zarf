@@ -319,7 +319,8 @@ func TestValuesFromAndSetFrom(t *testing.T) {
 		result:    resolver.Result{Digest: "sha256:feed", APIVersion: "v1alpha1"},
 		tagDigest: "sha256:feed",
 	}
-	// First, without --secret-namespaces: cross-namespace ConfigMap must refuse with CrossNamespaceNotEnabled.
+	// First, a namespaced proxy naming a ConfigMap in another namespace must refuse with
+	// CrossNamespaceNotAllowed.
 	r := &ZarfPackageProxyReconciler{Client: c, Resolver: stub}
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: "app"}}
 	for range 2 {
@@ -332,14 +333,28 @@ func TestValuesFromAndSetFrom(t *testing.T) {
 		t.Fatalf("getting release: %v", err)
 	}
 	ready := meta.FindStatusCondition(release.Status.Conditions, addonsv1alpha1.ConditionReady)
-	if ready == nil || ready.Status != metav1.ConditionFalse || ready.Reason != addonsv1alpha1.ReasonCrossNamespaceNotEnabled {
-		t.Fatalf("release Ready = %+v, want False/%s", ready, addonsv1alpha1.ReasonCrossNamespaceNotEnabled)
+	if ready == nil || ready.Status != metav1.ConditionFalse || ready.Reason != addonsv1alpha1.ReasonCrossNamespaceNotAllowed {
+		t.Fatalf("release Ready = %+v, want False/%s", ready, addonsv1alpha1.ReasonCrossNamespaceNotAllowed)
 	}
 
-	// Now allow sharedNS via SecretNamespaces and reconcile: merged values & set must land in the Secret.
-	r.SecretNamespaces = []string{sharedNS}
+	// Now point the reference at the proxy's own namespace and reconcile: merged values & set
+	// must land in the Secret.
+	if err := c.Create(t.Context(), &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-config-values", Namespace: ns},
+		Data:       map[string]string{"custom.yaml": "db:\n  host: cm-host\nenv: prod\n"},
+	}); err != nil {
+		t.Fatalf("creating the own-namespace values ConfigMap: %v", err)
+	}
+	if err := c.Get(t.Context(), req.NamespacedName, proxy); err != nil {
+		t.Fatalf("re-reading proxy: %v", err)
+	}
+	beforeLocal := proxy.DeepCopy()
+	proxy.Spec.ValuesFrom[1].Namespace = ""
+	if err := c.Patch(t.Context(), proxy, client.MergeFrom(beforeLocal)); err != nil {
+		t.Fatalf("re-pointing the values reference: %v", err)
+	}
 	if _, err := r.Reconcile(t.Context(), req); err != nil {
-		t.Fatalf("Reconcile with SecretNamespaces: %v", err)
+		t.Fatalf("Reconcile with the own-namespace reference: %v", err)
 	}
 	specSecret := &corev1.Secret{}
 	if err := c.Get(t.Context(), types.NamespacedName{Namespace: ns, Name: "app-edge-1-deploy-spec"}, specSecret); err != nil {
@@ -396,7 +411,7 @@ func TestValuesFromAndSetFrom(t *testing.T) {
 			meta.FindStatusCondition(release.Status.Conditions, addonsv1alpha1.ConditionDeploySpecReady))
 	}
 	ready = meta.FindStatusCondition(release.Status.Conditions, addonsv1alpha1.ConditionReady)
-	if ready != nil && (ready.Reason == addonsv1alpha1.ReasonRenderFailed || ready.Reason == addonsv1alpha1.ReasonCrossNamespaceNotEnabled) {
+	if ready != nil && (ready.Reason == addonsv1alpha1.ReasonRenderFailed || ready.Reason == addonsv1alpha1.ReasonCrossNamespaceNotAllowed) {
 		t.Fatalf("release Ready still carries the stale render refusal: %+v", ready)
 	}
 }

@@ -46,7 +46,7 @@ func TestJobEventWakesOtherReleasesOnTheCluster(t *testing.T) {
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
 			Spec: addonsv1alpha1.ZarfPackageReleaseSpec{
 				ClusterRef:      corev1.LocalObjectReference{Name: cluster},
-				PackageProxyRef: addonsv1alpha1.NamespacedReference{Name: proxy},
+				PackageProxyRef: addonsv1alpha1.ProxyReference{Name: proxy},
 			},
 		}
 		if err := c.Create(t.Context(), object); err != nil {
@@ -104,7 +104,7 @@ func TestJobEventWithoutAClusterLabelStillWakesItsOwnProxy(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "lonely-workload", Namespace: ns},
 		Spec: addonsv1alpha1.ZarfPackageReleaseSpec{
 			ClusterRef:      corev1.LocalObjectReference{Name: "workload"},
-			PackageProxyRef: addonsv1alpha1.NamespacedReference{Name: "lonely-proxy"},
+			PackageProxyRef: addonsv1alpha1.ProxyReference{Name: "lonely-proxy"},
 		},
 	}
 	if err := c.Create(t.Context(), object); err != nil {

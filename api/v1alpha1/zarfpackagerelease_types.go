@@ -57,7 +57,7 @@ const (
 	// matches this cluster - a configuration contradiction, deliberately an error rather than
 	// auto-satisfied so the label mistake is visible.
 	ReasonDependencyNotApplicable = "DependencyNotApplicable"
-	// ReasonDependencyNotFound means the dependency names no proxy in this namespace.
+	// ReasonDependencyNotFound means the dependency names no proxy among the proxy's peers.
 	ReasonDependencyNotFound = "DependencyNotFound"
 )
 
@@ -179,11 +179,28 @@ type ZarfPackageReleaseSpec struct {
 	// +optional
 	CredentialSecretRef *corev1.LocalObjectReference `json:"credentialSecretRef,omitempty"`
 
-	// packageProxyRef names the ZarfPackageProxy this release realizes. In this namespace
-	// unless cross-namespace selection (--cluster-namespaces) created this release from a
-	// proxy in another one.
+	// packageProxyRef names the proxy this release realizes: a ZarfPackageProxy in this
+	// namespace, or a ClusterZarfPackageProxy.
 	// +required
-	PackageProxyRef NamespacedReference `json:"packageProxyRef"`
+	PackageProxyRef ProxyReference `json:"packageProxyRef"`
+}
+
+// ProxyKindCluster is the kind a ProxyReference carries for a ClusterZarfPackageProxy.
+const ProxyKindCluster = "ClusterZarfPackageProxy"
+
+// ProxyReference names the proxy a release realizes.
+type ProxyReference struct {
+	// kind of the proxy. Empty means ZarfPackageProxy, in the release's namespace.
+	// +optional
+	// +kubebuilder:default=ZarfPackageProxy
+	// +kubebuilder:validation:Enum=ZarfPackageProxy;ClusterZarfPackageProxy
+	Kind string `json:"kind,omitempty"`
+
+	// name of the proxy.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	Name string `json:"name,omitempty"`
 }
 
 // ZarfPackageReleaseStatus is the observed state of one cluster's deployment.

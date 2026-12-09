@@ -47,11 +47,7 @@ func (r *ZarfPackageProxyReconciler) stampReleases(ctx context.Context, proxy *a
 	existing := map[string]*addonsv1alpha1.ZarfPackageRelease{}
 	for i := range releases.Items {
 		release := &releases.Items[i]
-		refNS := release.Spec.PackageProxyRef.Namespace
-		if refNS == "" {
-			refNS = release.Namespace
-		}
-		if release.Spec.PackageProxyRef.Name != proxy.Name || refNS != proxy.Namespace {
+		if !realizes(release, client.ObjectKeyFromObject(proxy)) {
 			continue
 		}
 		existing[release.Namespace+"/"+release.Spec.ClusterRef.Name] = release
@@ -88,13 +84,13 @@ func (r *ZarfPackageProxyReconciler) stampReleases(ctx context.Context, proxy *a
 			},
 			Spec: addonsv1alpha1.ZarfPackageReleaseSpec{
 				ClusterRef: corev1.LocalObjectReference{Name: cluster.Name},
-				PackageProxyRef: addonsv1alpha1.NamespacedReference{
+				PackageProxyRef: addonsv1alpha1.ProxyReference{
 					Name: proxy.Name,
 				},
 			},
 		}
-		if cluster.Namespace != proxy.Namespace {
-			release.Spec.PackageProxyRef.Namespace = proxy.Namespace
+		if clusterScoped(proxy) {
+			release.Spec.PackageProxyRef.Kind = addonsv1alpha1.ProxyKindCluster
 		}
 		// An external target's release records its credential secret and is owned by it, so
 		// deleting the secret garbage-collects the release just as Cluster deletion does.

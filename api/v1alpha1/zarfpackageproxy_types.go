@@ -79,10 +79,10 @@ const FinalizerRemoval = "addons.colonel-byte.dev/removal"
 // finalizer is what makes proxy deletion reach them at all.
 const FinalizerReleaseCleanup = "addons.colonel-byte.dev/release-cleanup"
 
-// ReasonCrossNamespaceNotEnabled is the condition reason set when a clusterSelector match or an
-// object reference crosses into a namespace the controller's --cluster-namespaces or
-// --secret-namespaces flags do not permit.
-const ReasonCrossNamespaceNotEnabled = "CrossNamespaceNotEnabled"
+// ReasonCrossNamespaceNotAllowed is the condition reason set when a ZarfPackageProxy names an
+// object outside its own namespace. Only a ClusterZarfPackageProxy may; see
+// docs/dev/architecture.md §2C.
+const ReasonCrossNamespaceNotAllowed = "CrossNamespaceNotAllowed"
 
 // ConditionDependenciesValid is the proxy condition for the reconcile-time cycle check over the
 // namespace's dependsOn graph (docs/dev/architecture.md §5C). False means the proxy is part of a
@@ -185,35 +185,36 @@ type NamespacedReference struct {
 	// +kubebuilder:validation:MaxLength=253
 	Name string `json:"name,omitempty"`
 
-	// namespace of the referenced object. Empty means the namespace of the object holding this
-	// reference. A namespace other than that one is refused unless the controller was started
-	// with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-	// for the proxy references cross-namespace selection creates), surfaced as a condition with
-	// reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+	// namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+	// namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+	// On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+	// namespace may be named. See docs/dev/architecture.md §2C.
 	// +optional
 	// +kubebuilder:validation:MaxLength=63
 	Namespace string `json:"namespace,omitempty"`
 }
 
-// Key is the object this reference names, as seen from an object in ownerNamespace.
+// Key is the object this reference names. An empty namespace resolves to defaultNamespace;
+// another one is honoured only when crossNamespace is set, which it is for references a
+// ClusterZarfPackageProxy holds and for nothing else.
 //
-// allowed is the gating flag's namespace list; "*" in it permits any namespace. flag names the
-// gating flag for the error text. A cross-namespace reference to a namespace not in the list is
-// an error rather than a fallback to ownerNamespace, because silently resolving a different
-// object than the one named is worse than refusing; callers surface it as a condition with
-// reason CrossNamespaceNotEnabled.
-func (r NamespacedReference) Key(ownerNamespace string, allowed []string, flag string) (types.NamespacedName, error) {
-	if r.Namespace == "" || r.Namespace == ownerNamespace {
-		return types.NamespacedName{Namespace: ownerNamespace, Name: r.Name}, nil
-	}
-	for _, ns := range allowed {
-		if ns == "*" || ns == r.Namespace {
-			return types.NamespacedName{Namespace: r.Namespace, Name: r.Name}, nil
-		}
+// A refused reference is an error rather than a fallback to defaultNamespace, because silently
+// resolving a different object than the one named is worse than refusing; callers surface it as
+// a condition with reason CrossNamespaceNotAllowed.
+func (r NamespacedReference) Key(defaultNamespace string, crossNamespace bool) (types.NamespacedName, error) {
+	switch {
+	case r.Namespace == "" && defaultNamespace == "":
+		return types.NamespacedName{}, fmt.Errorf(
+			"%s names no namespace, and the controller does not know its own to default to (POD_NAMESPACE is unset)",
+			r.Name)
+	case r.Namespace == "" || r.Namespace == defaultNamespace:
+		return types.NamespacedName{Namespace: defaultNamespace, Name: r.Name}, nil
+	case crossNamespace:
+		return types.NamespacedName{Namespace: r.Namespace, Name: r.Name}, nil
 	}
 	return types.NamespacedName{}, fmt.Errorf(
-		"%s/%s is in another namespace than %s, which this controller was not started with %s for",
-		r.Namespace, r.Name, ownerNamespace, flag)
+		"%s/%s is in another namespace than %s; only a ClusterZarfPackageProxy may reference across namespaces",
+		r.Namespace, r.Name, defaultNamespace)
 }
 
 // ZarfPackageAPI is a Zarf package schema version.
@@ -255,8 +256,8 @@ type ZarfPackageSource struct {
 
 	// signatureKeySecretRef names a Secret holding the Cosign public key ("cosign.pub" key)
 	// the package signature is verified against before extraction. When unset, signature
-	// verification is skipped. In the proxy's namespace unless its namespace field names one
-	// the controller's --secret-namespaces flag permits.
+	// verification is skipped. In the proxy's namespace; on a ClusterZarfPackageProxy, in the
+	// namespace its namespace field names, or the controller's own when it names none.
 	//
 	// Unlike the authentication fields below, this stands alongside fromZarfState rather than
 	// instead of it: Zarf's own state carries no signing key, so a package pulled from a Zarf
@@ -575,8 +576,9 @@ type ValuesSource struct {
 	// +kubebuilder:validation:MaxLength=253
 	Name string `json:"name"`
 
-	// namespace of the referenced object. Empty means the proxy's namespace; another namespace
-	// requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+	// namespace of the referenced object. Empty means the target cluster's namespace, which
+	// for a ZarfPackageProxy is its own - and the only one it may name. A
+	// ClusterZarfPackageProxy may name any.
 	// +optional
 	// +kubebuilder:validation:MaxLength=63
 	Namespace string `json:"namespace,omitempty"`
@@ -607,8 +609,9 @@ type SetSource struct {
 	// +kubebuilder:validation:MaxLength=253
 	Name string `json:"name"`
 
-	// namespace of the referenced object. Empty means the proxy's namespace; another namespace
-	// requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+	// namespace of the referenced object. Empty means the target cluster's namespace, which
+	// for a ZarfPackageProxy is its own - and the only one it may name. A
+	// ClusterZarfPackageProxy may name any.
 	// +optional
 	// +kubebuilder:validation:MaxLength=63
 	Namespace string `json:"namespace,omitempty"`
@@ -657,13 +660,15 @@ const (
 )
 
 // DependencyReference names one object this package waits for, by name or by label selector.
-// Always in the referring object's own namespace: unlike the secret references, a dependency
-// carries no namespace field, because a dependency graph spanning namespaces is one no single
-// author can read.
+// Always among the referring object's own peers - a ZarfPackageProxy's namespace, or the
+// ClusterZarfPackageProxies for one of those: unlike the secret references, a dependency
+// carries no namespace field, because a dependency graph spanning namespaces or kinds is one no
+// single author can read.
 // +kubebuilder:validation:XValidation:rule="has(self.name) != has(self.selector)",message="declare name or selector, exactly one"
 // +kubebuilder:validation:XValidation:rule="!has(self.matchPolicy) || has(self.selector)",message="matchPolicy applies only to selector entries"
 type DependencyReference struct {
-	// kind of the referenced object. Empty means ZarfPackageProxy.
+	// kind of the referenced object. Empty means ZarfPackageProxy, which on a
+	// ClusterZarfPackageProxy reads as another ClusterZarfPackageProxy.
 	// +optional
 	// +kubebuilder:default=ZarfPackageProxy
 	// +kubebuilder:validation:Enum=ZarfPackageProxy
@@ -780,9 +785,9 @@ type ZarfCLIOptions struct {
 // +kubebuilder:validation:XValidation:rule="!has(self.deployJob) || !has(self.deployJob.zarf) || !has(self.init)",message="deployJob.zarf does not support spec.init - the init flow needs this project's deploy subcommand"
 // +kubebuilder:validation:XValidation:rule="!has(self.deployJob) || !has(self.deployJob.zarf) || (has(self.deployJob.image) && size(self.deployJob.image) != 0)",message="deployJob.zarf requires deployJob.image - the controller's own image carries no zarf binary"
 type ZarfPackageProxySpec struct {
-	// clusterSelector selects the CAPI Clusters this package deploys to, by label. Only
-	// Clusters in the proxy's own namespace match unless the controller was started with
-	// --cluster-namespaces naming (or wildcarding) others.
+	// clusterSelector selects the CAPI Clusters this package deploys to, by label. A
+	// ZarfPackageProxy matches only Clusters in its own namespace; a ClusterZarfPackageProxy
+	// matches Clusters in every namespace.
 	// +required
 	ClusterSelector metav1.LabelSelector `json:"clusterSelector"`
 

@@ -20,8 +20,8 @@ import (
 
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	addonsv1alpha1 "github.com/colonel-byte/cluster-api-addon-provider-zarf/api/v1alpha1"
 )
@@ -42,7 +42,7 @@ import (
 func (r *ZarfPackageProxyReconciler) aggregateReady(ctx context.Context, proxy *addonsv1alpha1.ZarfPackageProxy, matched []clusterv1.Cluster) error {
 	releases := make([]*addonsv1alpha1.ZarfPackageRelease, 0, len(matched))
 	for i := range matched {
-		release, err := r.findRelease(ctx, types.NamespacedName{Namespace: proxy.Namespace, Name: proxy.Name}, &matched[i])
+		release, err := r.findRelease(ctx, client.ObjectKeyFromObject(proxy), &matched[i])
 		if err != nil {
 			return err
 		}

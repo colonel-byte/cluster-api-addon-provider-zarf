@@ -43,7 +43,7 @@ func TestReleaseToProxiesFanOut(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: "csi-edge-1", Namespace: ns},
 		Spec: addonsv1alpha1.ZarfPackageReleaseSpec{
 			ClusterRef:      corev1.LocalObjectReference{Name: "edge-1"},
-			PackageProxyRef: addonsv1alpha1.NamespacedReference{Name: "csi"},
+			PackageProxyRef: addonsv1alpha1.ProxyReference{Name: "csi"},
 		},
 	}
 

@@ -161,9 +161,9 @@ func TestReleaseFollowsSelector(t *testing.T) {
 	})
 }
 
-// TestForeignNamespaceOutOfScope pins §2C's default scope on a live cluster: without
-// --cluster-namespaces, a proxy in another namespace never reaches the Cluster in default - it
-// reconciles to zero matches and stamps nothing anywhere.
+// TestForeignNamespaceOutOfScope pins §2C's namespaced scope on a live cluster: a
+// ZarfPackageProxy in another namespace never reaches the Cluster in default - it reconciles to
+// zero matches and stamps nothing anywhere.
 func TestForeignNamespaceOutOfScope(t *testing.T) {
 	c := phase1Client(t)
 	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "caapz-e2e-foreign"}}

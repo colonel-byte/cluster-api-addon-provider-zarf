@@ -38,7 +38,7 @@ func testRelease() *addonsv1alpha1.ZarfPackageRelease {
 		},
 		Spec: addonsv1alpha1.ZarfPackageReleaseSpec{
 			ClusterRef:      corev1.LocalObjectReference{Name: "example-cluster"},
-			PackageProxyRef: addonsv1alpha1.NamespacedReference{Name: "security-baseline"},
+			PackageProxyRef: addonsv1alpha1.ProxyReference{Name: "security-baseline"},
 		},
 	}
 }
