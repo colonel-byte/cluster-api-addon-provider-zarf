@@ -56,7 +56,7 @@ const (
 	// controller speak the same contract.
 	//
 	// renovate: datasource=github-releases depName=kubernetes-sigs/cluster-api extractVersion=^v(?<version>\d+\.\d+\.\d+)$
-	clusterAPIVersion = "1.14.4"
+	clusterAPIVersion = "1.15.0"
 
 	// workloadK8sVersion is the Kubernetes version CAPD boots in workload clusters. CAPD
 	// resolves it to `kindest/node:v<version>`, so the only usable values are versions kind
