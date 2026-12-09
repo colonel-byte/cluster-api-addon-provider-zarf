@@ -26,6 +26,7 @@ import (
 	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	addonsv1alpha1 "github.com/colonel-byte/cluster-api-addon-provider-zarf/api/v1alpha1"
 	"github.com/colonel-byte/cluster-api-addon-provider-zarf/internal/envtest"
@@ -52,16 +53,16 @@ func TestClusterMatching(t *testing.T) {
 		name string
 		// selector applied to the proxy; nil means match-everything.
 		selector map[string]string
-		// clusterNamespaces is the --cluster-namespaces value, where "other" stands for the
-		// second namespace created for the case.
-		clusterNamespaces []string
+		// clusterScoped runs the case as a ClusterZarfPackageProxy.
+		clusterScoped bool
 		// clusters to create: namespace ("own"/"other"), name, labels.
 		clusters []struct {
 			ns     string
 			name   string
 			labels map[string]string
 		}
-		// want are the expected status entries, with "other/" standing for the second namespace.
+		// want are the expected status entries, with "own/" and "other/" standing for the two
+		// namespaces created for the case.
 		want []string
 	}{
 		{
@@ -107,7 +108,7 @@ func TestClusterMatching(t *testing.T) {
 			want: []string{"a", "b"},
 		},
 		{
-			name:     "cross-namespace unreachable without the flag",
+			name:     "another namespace is out of a namespaced proxy's reach",
 			selector: tier("edge"),
 			clusters: []struct {
 				ns     string
@@ -123,9 +124,9 @@ func TestClusterMatching(t *testing.T) {
 			want: []string{},
 		},
 		{
-			name:              "cross-namespace reachable when the flag names it",
-			selector:          tier("edge"),
-			clusterNamespaces: []string{"other"},
+			name:          "a cluster-scoped proxy reaches every namespace",
+			selector:      tier("edge"),
+			clusterScoped: true,
 			clusters: []struct {
 				ns     string
 				name   string
@@ -141,25 +142,13 @@ func TestClusterMatching(t *testing.T) {
 					name:   "edge-2",
 					labels: tier("edge"),
 				},
-			},
-			want: []string{"edge-1", "other/edge-2"},
-		},
-		{
-			name:              "wildcard reaches any namespace",
-			selector:          tier("edge"),
-			clusterNamespaces: []string{"*"},
-			clusters: []struct {
-				ns     string
-				name   string
-				labels map[string]string
-			}{
 				{
 					ns:     "other",
-					name:   "edge-1",
-					labels: tier("edge"),
+					name:   "core-1",
+					labels: tier("core"),
 				},
 			},
-			want: []string{"other/edge-1"},
+			want: []string{"own/edge-1", "other/edge-2"},
 		},
 	}
 	for _, tt := range tests {
@@ -173,8 +162,8 @@ func TestClusterMatching(t *testing.T) {
 				return own
 			}
 
-			// The wildcard case must only see its own namespaces; scope its selector with a
-			// label unique to this test run, which the namespace generateName already is.
+			// The cluster-scoped case must only see its own namespaces; scope its selector with
+			// a label unique to this test run, which the namespace generateName already is.
 			selector := metav1.LabelSelector{MatchLabels: tt.selector}
 			for _, cl := range tt.clusters {
 				labels := map[string]string{"test-run": own}
@@ -190,38 +179,36 @@ func TestClusterMatching(t *testing.T) {
 				}
 			}
 
-			proxy := &addonsv1alpha1.ZarfPackageProxy{
-				ObjectMeta: metav1.ObjectMeta{Name: "match-test", Namespace: own},
-				Spec: addonsv1alpha1.ZarfPackageProxySpec{
-					ClusterSelector: selector,
-					Package: &addonsv1alpha1.ZarfPackageSource{
-						Repository: "registry.internal/zarf/podinfo",
-						Version:    "1.0.0",
-					},
+			spec := addonsv1alpha1.ZarfPackageProxySpec{
+				ClusterSelector: selector,
+				Package: &addonsv1alpha1.ZarfPackageSource{
+					Repository: "registry.internal/zarf/podinfo",
+					Version:    "1.0.0",
 				},
 			}
-			if err := c.Create(t.Context(), proxy); err != nil {
-				t.Fatalf("unable to create the proxy: %v", err)
+			r := &ZarfPackageProxyReconciler{Client: c}
+			// An empty request namespace is what names a ClusterZarfPackageProxy.
+			req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: own, Name: "match-test"}}
+			var obj client.Object = &addonsv1alpha1.ZarfPackageProxy{
+				ObjectMeta: metav1.ObjectMeta{Name: req.Name, Namespace: own},
+				Spec:       spec,
 			}
-
-			var clusterNamespaces []string
-			for _, ns := range tt.clusterNamespaces {
-				if ns == "*" {
-					clusterNamespaces = append(clusterNamespaces, "*")
-				} else {
-					clusterNamespaces = append(clusterNamespaces, resolve(ns))
+			if tt.clusterScoped {
+				req = ctrl.Request{NamespacedName: types.NamespacedName{Name: "match-test-" + own}}
+				obj = &addonsv1alpha1.ClusterZarfPackageProxy{
+					ObjectMeta: metav1.ObjectMeta{Name: req.Name},
+					Spec:       spec,
 				}
 			}
-			r := &ZarfPackageProxyReconciler{
-				Client:            c,
-				ClusterNamespaces: clusterNamespaces,
+			if err := c.Create(t.Context(), obj); err != nil {
+				t.Fatalf("unable to create the proxy: %v", err)
 			}
-			req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: own, Name: proxy.Name}}
 			if _, err := r.Reconcile(t.Context(), req); err != nil {
 				t.Fatalf("Reconcile: %v", err)
 			}
 
-			if err := c.Get(t.Context(), req.NamespacedName, proxy); err != nil {
+			proxy := &addonsv1alpha1.ZarfPackageProxy{}
+			if err := r.getProxy(t.Context(), req.NamespacedName, proxy); err != nil {
 				t.Fatalf("unable to re-read the proxy: %v", err)
 			}
 			want := make([]string, 0, len(tt.want))
@@ -229,8 +216,13 @@ func TestClusterMatching(t *testing.T) {
 				if rest, ok := strings.CutPrefix(w, "other/"); ok {
 					w = other + "/" + rest
 				}
+				if rest, ok := strings.CutPrefix(w, "own/"); ok {
+					w = own + "/" + rest
+				}
 				want = append(want, w)
 			}
+			// Namespaces are generated, so which of the two sorts first is not fixed.
+			slices.Sort(want)
 			got := proxy.Status.MatchingClusters
 			if got == nil {
 				got = []string{}

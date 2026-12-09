@@ -20,58 +20,65 @@ import (
 
 func TestNamespacedReferenceKey(t *testing.T) {
 	tests := []struct {
-		name    string
-		ref     NamespacedReference
-		allowed []string
-		wantNS  string
-		wantErr bool
+		name             string
+		ref              NamespacedReference
+		defaultNamespace string
+		crossNamespace   bool
+		wantNS           string
+		wantErr          bool
 	}{
 		{
-			name:    "empty namespace resolves to owner",
-			ref:     NamespacedReference{Name: "key"},
-			allowed: nil,
-			wantNS:  "fleet-default",
-			wantErr: false,
+			name:             "empty namespace resolves to the default",
+			ref:              NamespacedReference{Name: "key"},
+			defaultNamespace: "fleet-default",
+			crossNamespace:   false,
+			wantNS:           "fleet-default",
+			wantErr:          false,
 		},
 		{
-			name:    "own namespace spelled out",
-			ref:     NamespacedReference{Name: "key", Namespace: "fleet-default"},
-			allowed: nil,
-			wantNS:  "fleet-default",
-			wantErr: false,
+			name:             "default namespace spelled out",
+			ref:              NamespacedReference{Name: "key", Namespace: "fleet-default"},
+			defaultNamespace: "fleet-default",
+			crossNamespace:   false,
+			wantNS:           "fleet-default",
+			wantErr:          false,
 		},
 		{
-			name:    "cross-namespace refused when not allowed",
-			ref:     NamespacedReference{Name: "key", Namespace: "other"},
-			allowed: nil,
-			wantNS:  "",
-			wantErr: true,
+			name:             "another namespace refused for a namespaced proxy",
+			ref:              NamespacedReference{Name: "key", Namespace: "other"},
+			defaultNamespace: "fleet-default",
+			crossNamespace:   false,
+			wantNS:           "",
+			wantErr:          true,
 		},
 		{
-			name:    "cross-namespace permitted by list",
-			ref:     NamespacedReference{Name: "key", Namespace: "other"},
-			allowed: []string{"other"},
-			wantNS:  "other",
-			wantErr: false,
+			name:             "another namespace honoured for a cluster-scoped proxy",
+			ref:              NamespacedReference{Name: "key", Namespace: "other"},
+			defaultNamespace: "caapz-system",
+			crossNamespace:   true,
+			wantNS:           "other",
+			wantErr:          false,
 		},
 		{
-			name:    "cross-namespace permitted by wildcard",
-			ref:     NamespacedReference{Name: "key", Namespace: "other"},
-			allowed: []string{"*"},
-			wantNS:  "other",
-			wantErr: false,
+			name:             "explicit namespace needs no default",
+			ref:              NamespacedReference{Name: "key", Namespace: "other"},
+			defaultNamespace: "",
+			crossNamespace:   true,
+			wantNS:           "other",
+			wantErr:          false,
 		},
 		{
-			name:    "listed namespace does not permit a different one",
-			ref:     NamespacedReference{Name: "key", Namespace: "other"},
-			allowed: []string{"third"},
-			wantNS:  "",
-			wantErr: true,
+			name:             "no namespace and no default is refused, not guessed",
+			ref:              NamespacedReference{Name: "key"},
+			defaultNamespace: "",
+			crossNamespace:   true,
+			wantNS:           "",
+			wantErr:          true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := tt.ref.Key("fleet-default", tt.allowed, "--secret-namespaces")
+			got, err := tt.ref.Key(tt.defaultNamespace, tt.crossNamespace)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("Key() error = %v, wantErr %v", err, tt.wantErr)
 			}

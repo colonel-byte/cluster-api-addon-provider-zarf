@@ -235,7 +235,7 @@ func TestResolutionArchitecture(t *testing.T) {
 
 // TestResolutionSignatureKey covers the key path: the secret's cosign.pub reaches the resolver,
 // verification surfaces as PackageSignatureVerified, a cross-namespace ref is refused with
-// CrossNamespaceNotEnabled, and an ApplyOnce proxy never re-touches the registry once pinned.
+// CrossNamespaceNotAllowed, and an ApplyOnce proxy never re-touches the registry once pinned.
 func TestResolutionSignatureKey(t *testing.T) {
 	c := envtest.Client(t)
 	ns := envtest.Namespace(t, c)
@@ -298,7 +298,7 @@ func TestResolutionSignatureKey(t *testing.T) {
 		t.Fatal("an ApplyOnce proxy re-touched the registry after pinning")
 	}
 
-	// A cross-namespace key without --secret-namespaces is refused, not resolved elsewhere.
+	// A namespaced proxy naming a key in another namespace is refused, not resolved elsewhere.
 	other := envtest.Namespace(t, c)
 	beforeRef := proxy.DeepCopy()
 	proxy.Spec.Package.SignatureKeySecretRef = &addonsv1alpha1.NamespacedReference{Name: "signing-key", Namespace: other}
@@ -314,7 +314,7 @@ func TestResolutionSignatureKey(t *testing.T) {
 	}
 	resolved := meta.FindStatusCondition(proxy.Status.Conditions, addonsv1alpha1.ConditionPackageResolved)
 	if resolved == nil || resolved.Status != metav1.ConditionFalse ||
-		resolved.Reason != addonsv1alpha1.ReasonCrossNamespaceNotEnabled {
-		t.Fatalf("PackageResolved = %+v, want False/%s", resolved, addonsv1alpha1.ReasonCrossNamespaceNotEnabled)
+		resolved.Reason != addonsv1alpha1.ReasonCrossNamespaceNotAllowed {
+		t.Fatalf("PackageResolved = %+v, want False/%s", resolved, addonsv1alpha1.ReasonCrossNamespaceNotAllowed)
 	}
 }

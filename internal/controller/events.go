@@ -79,6 +79,8 @@ func statusConditions(obj client.Object) []metav1.Condition {
 	switch typed := obj.(type) {
 	case *addonsv1alpha1.ZarfPackageProxy:
 		return typed.Status.Conditions
+	case *addonsv1alpha1.ClusterZarfPackageProxy:
+		return typed.Status.Conditions
 	case *addonsv1alpha1.ZarfPackageRelease:
 		return typed.Status.Conditions
 	default:

@@ -17,6 +17,7 @@ package controller
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -57,14 +58,10 @@ type ZarfPackageProxyReconciler struct {
 	// this controller's own image, which carries the deploy subcommand.
 	DeployImage string
 
-	// ClusterNamespaces are the namespaces other than a proxy's own it may select Clusters in;
-	// "*" allows any. Empty refuses every cross-namespace selection, surfaced as a condition
-	// with reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
-	ClusterNamespaces []string
-
-	// SecretNamespaces are the namespaces other than a proxy's own it may name a secret in;
-	// same semantics as ClusterNamespaces, mirroring cargoship's --secret-namespaces.
-	SecretNamespaces []string
+	// Namespace is the namespace this controller runs in: where a ClusterZarfPackageProxy's
+	// signing-key and registry references resolve when they name none (architecture.md §2C).
+	// Empty refuses such a reference rather than guessing.
+	Namespace string
 
 	// Resolver pins package tags to digests and verifies signatures (§6 step 4). An interface
 	// so envtest can substitute a stub - a real resolution needs a registry.
@@ -79,8 +76,8 @@ type ZarfPackageProxyReconciler struct {
 	Recorder record.EventRecorder
 }
 
-// +kubebuilder:rbac:groups=addons.colonel-byte.dev,resources=zarfpackageproxies,verbs=get;list;watch;update;patch
-// +kubebuilder:rbac:groups=addons.colonel-byte.dev,resources=zarfpackageproxies/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=addons.colonel-byte.dev,resources=zarfpackageproxies;clusterzarfpackageproxies,verbs=get;list;watch;update;patch
+// +kubebuilder:rbac:groups=addons.colonel-byte.dev,resources=zarfpackageproxies/status;clusterzarfpackageproxies/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=addons.colonel-byte.dev,resources=zarfpackagereleases,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=addons.colonel-byte.dev,resources=zarfpackagereleases/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=cluster.x-k8s.io,resources=clusters,verbs=get;list;watch
@@ -89,12 +86,13 @@ type ZarfPackageProxyReconciler struct {
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
-// Reconcile matches the proxy against clusters and converges its releases.
+// Reconcile matches the proxy against clusters and converges its releases. A request with no
+// namespace names a ClusterZarfPackageProxy (proxykind.go).
 func (r *ZarfPackageProxyReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := ctrl.LoggerFrom(ctx)
 
 	proxy := &addonsv1alpha1.ZarfPackageProxy{}
-	if err := r.Get(ctx, req.NamespacedName, proxy); err != nil {
+	if err := r.getProxy(ctx, req.NamespacedName, proxy); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
 		}
@@ -108,7 +106,7 @@ func (r *ZarfPackageProxyReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{RequeueAfter: retry}, err
 	}
 	if controllerutil.AddFinalizer(proxy, addonsv1alpha1.FinalizerReleaseCleanup) {
-		if err := r.Update(ctx, proxy); err != nil {
+		if err := r.updateProxy(ctx, proxy); err != nil {
 			return ctrl.Result{}, err
 		}
 	}
@@ -171,8 +169,8 @@ func (r *ZarfPackageProxyReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		}
 	}
 
-	// status.matchingClusters names match the selector's reach: bare in the proxy's own
-	// namespace, namespace-qualified where --cluster-namespaces let the selector cross.
+	// status.matchingClusters names match the selector's reach: bare for a namespaced proxy,
+	// whose clusters all share its namespace, namespace-qualified for a cluster-scoped one.
 	names := make([]string, 0, len(matched))
 	for _, cluster := range matched {
 		name := cluster.Name
@@ -193,40 +191,54 @@ func (r *ZarfPackageProxyReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	if err := r.aggregateReady(ctx, proxy, matched); err != nil {
 		return ctrl.Result{}, err
 	}
-	if err := r.patchStatus(ctx, proxy, before); err != nil {
+	if err := r.patchProxyStatus(ctx, proxy, before); err != nil {
 		return ctrl.Result{}, err
 	}
 	// Non-zero only under the follow-tag annotation: the timer that re-resolves the tag.
 	return ctrl.Result{RequeueAfter: requeueAfter}, nil
 }
 
-// SetupWithManager registers the reconciler with mgr.
+// SetupWithManager registers one controller per proxy kind with mgr, both running Reconcile.
+// Every watch maps to proxies of either kind; each controller keeps the requests for its own,
+// told apart by whether the request carries a namespace.
 func (r *ZarfPackageProxyReconciler) SetupWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewControllerManagedBy(mgr).
-		For(&addonsv1alpha1.ZarfPackageProxy{}).
-		// Not Owns: releases carry a Cluster controller-ownerRef, never a proxy one
-		// (architecture.md §8B), so an Owns watch would never fire. Release events route
-		// to the release's own proxy via spec.packageProxyRef, plus §5B's dependent
-		// fan-out: every proxy whose dependsOn names that proxy, so verdicts re-evaluate
-		// on phase changes rather than on resync.
-		Watches(&addonsv1alpha1.ZarfPackageRelease{}, handler.EnqueueRequestsFromMapFunc(r.releaseToProxies)).
-		// Label changes on a proxy move it in and out of other proxies' dependsOn selectors,
-		// with no release event to carry the news; this fan-out is what re-evaluates them.
-		// Creates and deletes pass too, label-less updates do not - the For watch already
-		// covers a proxy's own spec edits.
-		Watches(&addonsv1alpha1.ZarfPackageProxy{}, handler.EnqueueRequestsFromMapFunc(r.proxyToDependents),
-			builder.WithPredicates(predicate.LabelChangedPredicate{})).
-		Watches(&clusterv1.Cluster{}, handler.EnqueueRequestsFromMapFunc(r.clusterToProxies)).
-		// Deploy Jobs route to the proxy whose release owns them, so completion is absorbed
-		// on the event rather than on resync.
-		Watches(&batchv1.Job{}, handler.EnqueueRequestsFromMapFunc(r.jobToProxy)).
-		// Data-change only: metadata churn on the cluster's Secrets (kubeconfig rotations,
-		// the controller's own deploy-spec writes) would otherwise list proxies per event.
-		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.secretToProxies),
-			builder.WithPredicates(sourceDataChanged)).
-		Watches(&corev1.ConfigMap{}, handler.EnqueueRequestsFromMapFunc(r.configMapToProxies),
-			builder.WithPredicates(sourceDataChanged)).
-		Complete(r)
+	for _, kind := range []client.Object{&addonsv1alpha1.ZarfPackageProxy{}, &addonsv1alpha1.ClusterZarfPackageProxy{}} {
+		_, cluster := kind.(*addonsv1alpha1.ClusterZarfPackageProxy)
+		own := func(mapFn handler.MapFunc) handler.EventHandler {
+			return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, obj client.Object) []reconcile.Request {
+				return slices.DeleteFunc(mapFn(ctx, obj), func(req reconcile.Request) bool {
+					return (req.Namespace == "") != cluster
+				})
+			})
+		}
+		err := ctrl.NewControllerManagedBy(mgr).
+			For(kind).
+			// Not Owns: releases carry a Cluster controller-ownerRef, never a proxy one
+			// (architecture.md §8B), so an Owns watch would never fire. Release events route
+			// to the release's own proxy via spec.packageProxyRef, plus §5B's dependent
+			// fan-out: every proxy whose dependsOn names that proxy, so verdicts re-evaluate
+			// on phase changes rather than on resync.
+			Watches(&addonsv1alpha1.ZarfPackageRelease{}, own(r.releaseToProxies)).
+			// Label changes on a proxy move it in and out of its peers' dependsOn selectors,
+			// with no release event to carry the news; this fan-out is what re-evaluates
+			// them. Creates and deletes pass too, label-less updates do not - the For watch
+			// already covers a proxy's own spec edits.
+			Watches(kind, own(r.proxyToDependents), builder.WithPredicates(predicate.LabelChangedPredicate{})).
+			Watches(&clusterv1.Cluster{}, own(r.clusterToProxies)).
+			// Deploy Jobs route to the proxy whose release owns them, so completion is
+			// absorbed on the event rather than on resync.
+			Watches(&batchv1.Job{}, own(r.jobToProxy)).
+			// Data-change only: metadata churn on the cluster's Secrets (kubeconfig
+			// rotations, the controller's own deploy-spec writes) would otherwise list
+			// proxies per event.
+			Watches(&corev1.Secret{}, own(r.secretToProxies), builder.WithPredicates(sourceDataChanged)).
+			Watches(&corev1.ConfigMap{}, own(r.configMapToProxies), builder.WithPredicates(sourceDataChanged)).
+			Complete(r)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // sourceDataChanged passes Secret and ConfigMap update events only when the data actually
@@ -262,7 +274,7 @@ func (r *ZarfPackageProxyReconciler) secretToProxies(ctx context.Context, obj cl
 		}
 		for _, req := range r.clusterToProxies(ctx, obj) {
 			proxy := &addonsv1alpha1.ZarfPackageProxy{}
-			if seen[req.NamespacedName] || r.Get(ctx, req.NamespacedName, proxy) != nil || !proxy.Spec.ExternalClusters {
+			if seen[req.NamespacedName] || r.getProxy(ctx, req.NamespacedName, proxy) != nil || !proxy.Spec.ExternalClusters {
 				continue
 			}
 			requests = append(requests, req)
@@ -278,31 +290,30 @@ func (r *ZarfPackageProxyReconciler) configMapToProxies(ctx context.Context, obj
 // sourceObjectToProxies enqueues proxies whose valuesFrom or setFrom references the changed
 // Secret or ConfigMap (or uses a cluster-templated name in the object's namespace).
 func (r *ZarfPackageProxyReconciler) sourceObjectToProxies(ctx context.Context, obj client.Object, kind addonsv1alpha1.ValuesReferenceKind) []reconcile.Request {
-	proxies := &addonsv1alpha1.ZarfPackageProxyList{}
-	if err := r.List(ctx, proxies); err != nil {
+	proxies, err := r.proxiesReaching(ctx, obj.GetNamespace())
+	if err != nil {
 		return nil
 	}
 	var requests []reconcile.Request
-	for i := range proxies.Items {
-		proxy := &proxies.Items[i]
-		if proxyReferencesObject(proxy, kind, obj.GetNamespace(), obj.GetName(), r.SecretNamespaces) {
-			requests = append(requests, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: proxy.Namespace,
-					Name:      proxy.Name,
-				},
-			})
+	for i := range proxies {
+		if proxyReferencesObject(&proxies[i], kind, obj.GetNamespace(), obj.GetName()) {
+			requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&proxies[i])})
 		}
 	}
 	return requests
 }
 
-func proxyReferencesObject(proxy *addonsv1alpha1.ZarfPackageProxy, kind addonsv1alpha1.ValuesReferenceKind, objNamespace, objName string, allowedNamespaces []string) bool {
+// proxyReferencesObject reports whether a valuesFrom or setFrom entry of proxy could name the
+// given object. Routing only, so it errs toward yes: a cluster-scoped proxy's entry with no
+// namespace resolves per target cluster, and matches the name in any namespace.
+func proxyReferencesObject(proxy *addonsv1alpha1.ZarfPackageProxy, kind addonsv1alpha1.ValuesReferenceKind, objNamespace, objName string) bool {
 	matchesRef := func(refKind addonsv1alpha1.ValuesReferenceKind, refNamespace, refName string) bool {
 		if refKind != kind {
 			return false
 		}
-		key, err := (addonsv1alpha1.NamespacedReference{Name: refName, Namespace: refNamespace}).Key(proxy.Namespace, allowedNamespaces, "--secret-namespaces")
+		// A namespaced proxy's references default to its own namespace, never the object's.
+		scope := clusterScope(proxy, cmp.Or(proxy.Namespace, objNamespace))
+		key, err := scope.key(addonsv1alpha1.NamespacedReference{Name: refName, Namespace: refNamespace})
 		if err != nil || key.Namespace != objNamespace {
 			return false
 		}
@@ -369,46 +380,34 @@ func (r *ZarfPackageProxyReconciler) jobToProxy(ctx context.Context, obj client.
 	return requests
 }
 
-// releaseToProxy maps a release event to the proxy its packageProxyRef names, in the release's
-// namespace when the ref's namespace is empty. Routing only - the CrossNamespaceNotEnabled
-// gating happens in the reconciler, not here.
+// releaseToProxy maps a release event to the proxy its packageProxyRef names. Routing only.
 func releaseToProxy(_ context.Context, obj client.Object) []reconcile.Request {
 	release, ok := obj.(*addonsv1alpha1.ZarfPackageRelease)
 	if !ok {
 		return nil
 	}
-	namespace := release.Spec.PackageProxyRef.Namespace
-	if namespace == "" {
-		namespace = release.Namespace
-	}
-	return []reconcile.Request{{NamespacedName: types.NamespacedName{
-		Namespace: namespace,
-		Name:      release.Spec.PackageProxyRef.Name,
-	}}}
+	return []reconcile.Request{{NamespacedName: proxyKeyOf(release)}}
 }
 
-// proxyToDependents enqueues, for a proxy event, every other proxy in the namespace carrying a
-// selector-based dependsOn entry. The map func cannot see the labels an update removed, so it
-// over-enqueues rather than matching the selector against the event object; reconciles are
-// idempotent and selector-based dependents are few. Name-based dependents are not enqueued -
-// their verdicts change only with the named proxy's releases, which releaseToProxies carries.
+// proxyToDependents enqueues, for a proxy event, every peer of it carrying a selector-based
+// dependsOn entry. The map func cannot see the labels an update removed, so it over-enqueues
+// rather than matching the selector against the event object; reconciles are idempotent and
+// selector-based dependents are few. Name-based dependents are not enqueued - their verdicts
+// change only with the named proxy's releases, which releaseToProxies carries.
 func (r *ZarfPackageProxyReconciler) proxyToDependents(ctx context.Context, obj client.Object) []reconcile.Request {
-	proxies := &addonsv1alpha1.ZarfPackageProxyList{}
-	if err := r.List(ctx, proxies, client.InNamespace(obj.GetNamespace())); err != nil {
+	proxies, err := r.listProxies(ctx, obj.GetNamespace())
+	if err != nil {
 		return nil
 	}
 	var requests []reconcile.Request
-	for i := range proxies.Items {
-		proxy := &proxies.Items[i]
+	for i := range proxies {
+		proxy := &proxies[i]
 		if proxy.Name == obj.GetName() {
 			continue
 		}
 		for _, entry := range proxy.Spec.DependsOn {
 			if entry.ProxyKind() && entry.Selector != nil {
-				requests = append(requests, reconcile.Request{NamespacedName: types.NamespacedName{
-					Namespace: proxy.Namespace,
-					Name:      proxy.Name,
-				}})
+				requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(proxy)})
 				break
 			}
 		}
@@ -417,8 +416,8 @@ func (r *ZarfPackageProxyReconciler) proxyToDependents(ctx context.Context, obj 
 }
 
 // releaseToProxies is releaseToProxy plus §5B's dependent fan-out: proxies whose dependsOn names
-// the release's proxy re-evaluate their verdicts on its phase changes. dependsOn resolves in the
-// proxy's own namespace, so dependents live where the proxy does.
+// the release's proxy re-evaluate their verdicts on its phase changes. dependsOn resolves among
+// a proxy's peers, so dependents are found there.
 func (r *ZarfPackageProxyReconciler) releaseToProxies(ctx context.Context, obj client.Object) []reconcile.Request {
 	requests := releaseToProxy(ctx, obj)
 	if len(requests) == 0 {
@@ -426,21 +425,18 @@ func (r *ZarfPackageProxyReconciler) releaseToProxies(ctx context.Context, obj c
 	}
 	own := requests[0].NamespacedName
 
-	proxies := &addonsv1alpha1.ZarfPackageProxyList{}
-	if err := r.List(ctx, proxies, client.InNamespace(own.Namespace)); err != nil {
+	proxies, err := r.listProxies(ctx, own.Namespace)
+	if err != nil {
 		return requests
 	}
-	for i := range proxies.Items {
-		proxy := &proxies.Items[i]
-		dependencies, err := proxyDependencies(proxy, proxies.Items)
+	for i := range proxies {
+		proxy := &proxies[i]
+		dependencies, err := proxyDependencies(proxy, proxies)
 		if err != nil {
 			continue
 		}
 		if proxy.Name != own.Name && slices.Contains(dependencies, own.Name) {
-			requests = append(requests, reconcile.Request{NamespacedName: types.NamespacedName{
-				Namespace: proxy.Namespace,
-				Name:      proxy.Name,
-			}})
+			requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(proxy)})
 		}
 	}
 	return requests

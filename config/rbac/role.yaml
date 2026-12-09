@@ -34,6 +34,7 @@ rules:
 - apiGroups:
   - addons.colonel-byte.dev
   resources:
+  - clusterzarfpackageproxies
   - zarfpackageproxies
   verbs:
   - get
@@ -44,6 +45,7 @@ rules:
 - apiGroups:
   - addons.colonel-byte.dev
   resources:
+  - clusterzarfpackageproxies/status
   - zarfpackageproxies/status
   - zarfpackagereleases/status
   verbs:

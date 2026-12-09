@@ -20,7 +20,6 @@ import (
 	"context"
 	"flag"
 	"os"
-	"strings"
 
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -36,22 +35,6 @@ import (
 	"github.com/colonel-byte/cluster-api-addon-provider-zarf/internal/controller"
 	"github.com/colonel-byte/cluster-api-addon-provider-zarf/internal/resolver"
 )
-
-// namespaceListFlag registers a comma-separated namespace list flag and returns the parsed list.
-// Whitespace is trimmed and empty entries dropped; nil until flag.Parse runs.
-func namespaceListFlag(name, usage string) *[]string {
-	list := &[]string{}
-	flag.Func(name, usage, func(v string) error {
-		*list = nil
-		for _, ns := range strings.Split(v, ",") {
-			if ns = strings.TrimSpace(ns); ns != "" {
-				*list = append(*list, ns)
-			}
-		}
-		return nil
-	})
-	return list
-}
 
 func main() {
 	// Deploy and removal Jobs run this same image with a subcommand first argument (§6 step 6,
@@ -76,12 +59,6 @@ func main() {
 	var registryPlainHTTP bool
 	flag.BoolVar(&registryPlainHTTP, "registry-plain-http", false,
 		"speak HTTP to the package registry; for test topologies, never production")
-	// Mirrors cargoship's --secret-namespaces design: empty refuses every cross-namespace
-	// selection or reference, surfaced as a CrossNamespaceNotEnabled condition.
-	clusterNamespaces := namespaceListFlag("cluster-namespaces",
-		"comma-separated namespaces a proxy may select Clusters in besides its own, or * for any; empty allows none")
-	secretNamespaces := namespaceListFlag("secret-namespaces",
-		"comma-separated namespaces a proxy may reference a secret in besides its own, or * for any; empty allows none")
 	zapOpts := zap.Options{}
 	zapOpts.BindFlags(flag.CommandLine)
 	flag.Parse()
@@ -133,11 +110,11 @@ func main() {
 	}
 
 	reconciler := &controller.ZarfPackageProxyReconciler{
-		Client:            mgr.GetClient(),
-		CachePath:         cachePath,
-		DeployImage:       deployImage,
-		ClusterNamespaces: *clusterNamespaces,
-		SecretNamespaces:  *secretNamespaces,
+		Client:      mgr.GetClient(),
+		CachePath:   cachePath,
+		DeployImage: deployImage,
+		// Where a ClusterZarfPackageProxy's signing-key and registry references default to.
+		Namespace:         os.Getenv("POD_NAMESPACE"),
 		Resolver:          resolver.Resolver{},
 		RegistryPlainHTTP: registryPlainHTTP,
 		// The core/v1 events API rather than events.k8s.io/v1: record.EventRecorder is what

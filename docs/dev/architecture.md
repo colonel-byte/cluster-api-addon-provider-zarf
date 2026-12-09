@@ -140,21 +140,26 @@ status:
       status: "True"
 ```
 
-### C. Cross-Namespace Selection Is Flag-Gated, Same-Namespace by Default
+### C. Reach Follows the Kind: Namespaced by Default, Cluster-Scoped by RBAC
 
-By default a proxy's `clusterSelector` matches only Clusters **in the proxy's own namespace**, and every object reference resolves in the referrer's namespace. This diverges from CAAPH deliberately: the controller reads and deploys with a cluster-wide role, so a cross-namespace selection is a request the controller performs with *its* permission, not the proxy author's - allowing it by default would let anyone who can create a `ZarfPackageProxy` in a namespace they own deploy arbitrary packages onto clusters in namespaces they do not. (This mirrors cargoship's `--secret-namespaces` design; see its `docs/agent/choice-cross-namespace-secrets.md` for the full argument.)
+A `ZarfPackageProxy` reaches its own namespace and nothing else: its `clusterSelector` matches only Clusters there, and every reference it holds - signing key, registry access, `valuesFrom`, `setFrom`, `dependsOn` - resolves there. This diverges from CAAPH deliberately: the controller reads and deploys with a cluster-wide role, so a cross-namespace selection is a request the controller performs with *its* permission, not the proxy author's - allowing it would let anyone who can create a `ZarfPackageProxy` in a namespace they own deploy arbitrary packages onto clusters in namespaces they do not.
 
-Two manager flags open it up, each a comma-separated namespace list where `*` permits any, empty (the default) permits none:
+A reference that names another namespace is **an error surfaced as a condition with `reason: CrossNamespaceNotAllowed`** - never a quiet fallback to the local namespace, because resolving a different object than the one named is worse than refusing: it succeeds.
 
-- `--cluster-namespaces` - namespaces beyond its own that a proxy may select Clusters in. When a release is created in another cluster's namespace, its `packageProxyRef.namespace` points back at the proxy.
-- `--secret-namespaces` - namespaces a proxy may name its `signatureKeySecretRef` in besides its own, matching cargoship's flag of the same name.
+Fleet-wide reach is a second kind, `ClusterZarfPackageProxy` (short name `czpp`), carrying the same spec and status. It is cluster-scoped, so who may create one is ordinary RBAC on the kind - the per-author gate a namespaced object reaching outward cannot have. Its selector matches Clusters in every namespace, and what it produces lands with each Cluster:
 
-A selection or reference into a namespace the flags do not permit is **an error surfaced as a condition with `reason: CrossNamespaceNotEnabled`** - never a quiet fallback to the local namespace, because resolving a different object than the one named is worse than refusing: it succeeds. Opening up later is a flag value; closing down later breaks every fleet that relied on it, which is the asymmetry the default follows from.
+- **The release, its deploy Jobs and its deploy-spec Secret are created in the Cluster's namespace.** A `pluto` Cluster in `cluster-pluto` gets its release in `cluster-pluto`, with `packageProxyRef.kind: ClusterZarfPackageProxy` pointing back.
+- **`valuesFrom` and `setFrom` resolve in the Cluster's namespace** when they name none, so each cluster namespace can hold a same-named ConfigMap or Secret with its own values and one proxy configures every cluster differently. An entry may name a namespace explicitly, for values shared across the fleet.
+- **The signing key and registry access resolve in the namespace the controller runs in** when they name none (`signatureKeySecretRef`, `pullSecretRef`, `caBundleSecretRef`, `caBundleConfigMapRef`), read from the manager's `POD_NAMESPACE`; an explicit namespace is honoured. These are deliberately not resolved per Cluster: the package is resolved and verified once per proxy, and a key read from the Cluster's namespace would let that namespace's owner choose what verifies the package deployed onto their cluster.
+- **`dependsOn` resolves among `ClusterZarfPackageProxy` objects.** The two kinds never depend on each other, for the same reason a dependency carries no namespace (§5A).
 
-Two operational caveats, documented rather than startup-validated (a permitted-but-unused configuration should not refuse to start):
+Registry credentials reach the deploy pod inside the deploy-spec Secret (§6, Registry Reachability), so a Cluster's namespace needs no copy of them - and, by the same mechanism, anyone who can read Secrets in that namespace can read the credentials a `ClusterZarfPackageProxy` deployed there with.
 
-- `clusterctl move` moves what a Cluster owns; a proxy or secret in another namespace is not that, and arrives missing on the new management cluster.
-- A manager whose cache is scoped to one namespace reads every cross-namespace referent as `NotFound`, whatever the flags permit.
+Three operational caveats:
+
+- Releases are named `<proxy>-<cluster>` whichever kind stamped them, so a `ZarfPackageProxy` and a `ClusterZarfPackageProxy` sharing a name collide on a Cluster both select. The second is refused and logged rather than hijacking the first (§2B); name them apart.
+- `clusterctl move` moves what a Cluster owns. A Secret or ConfigMap a `ClusterZarfPackageProxy` reads from the controller's namespace, or any other namespace than the Cluster's, is not that, and arrives missing on the new management cluster.
+- A manager whose cache is scoped to a set of namespaces reads every referent outside them as `NotFound`.
 
 ### D. External (Non-CAPI) Clusters via Credential Secrets
 
@@ -255,7 +260,7 @@ In `v1beta1`, Zarf supports structured values maps (analogous to Helm `values.ya
 - Supports Go template substitution referencing CAPI `Cluster` metadata and annotations (e.g. `{{ .Cluster.metadata.name }}`).
 - Merged with the package's internal defaults at deployment time.
 
-**Sourcing values and variables from Secrets or ConfigMaps (`valuesFrom`, `setFrom`).** Both `ZarfPackageProxy.spec` and `PackageStage` support Flux-style `valuesFrom` (`kind: Secret | ConfigMap`, `name`, optional `namespace`, optional `key` defaulting to `values.yaml`) and `setFrom` (`variable`, `kind: Secret | ConfigMap`, `name`, optional `namespace`, `key`; gated on `api: v1alpha1` like `set`). Referenced object names support `{{ .Cluster... }}` templating, and cross-namespace references honor `--secret-namespaces` (`CrossNamespaceNotEnabled` when refused). Resolution happens in the controller at render time: later entries override earlier ones, inline `values`/`set` override `*From`, missing objects or keys surface `Ready=False` (`RenderFailed`), and `Secret`/`ConfigMap` watches trigger re-rendering and redeployment for `Reconcile` releases while leaving `ApplyOnce` releases untouched.
+**Sourcing values and variables from Secrets or ConfigMaps (`valuesFrom`, `setFrom`).** Both `ZarfPackageProxy.spec` and `PackageStage` support Flux-style `valuesFrom` (`kind: Secret | ConfigMap`, `name`, optional `namespace`, optional `key` defaulting to `values.yaml`) and `setFrom` (`variable`, `kind: Secret | ConfigMap`, `name`, optional `namespace`, `key`; gated on `api: v1alpha1` like `set`). Referenced object names support `{{ .Cluster... }}` templating, and a reference into another namespace is refused with `CrossNamespaceNotAllowed` unless a `ClusterZarfPackageProxy` holds it (§2C). Resolution happens in the controller at render time: later entries override earlier ones, inline `values`/`set` override `*From`, missing objects or keys surface `Ready=False` (`RenderFailed`), and `Secret`/`ConfigMap` watches trigger re-rendering and redeployment for `Reconcile` releases while leaving `ApplyOnce` releases untouched.
 
 ### C. Legacy Variables (`spec.set`) Are Gated on a Declared `v1alpha1` Package
 Zarf rejects deploy-time variables (`SetVariables`) for `v1beta1` packages, so `spec.set` is only valid against `v1alpha1` packages - and the CRD enforces that at admission:
@@ -279,7 +284,7 @@ Foundational platform services require strict execution ordering. For example, w
 ```
 
 ### A. Declarative Ordering via `spec.dependsOn`
-A `ZarfPackageProxy` can declare dependencies on other objects in its namespace:
+A `ZarfPackageProxy` can declare dependencies on other objects in its namespace, and a `ClusterZarfPackageProxy` on other `ClusterZarfPackageProxy` objects (§2C):
 ```yaml
 apiVersion: addons.colonel-byte.dev/v1alpha1
 kind: ZarfPackageProxy
@@ -369,7 +374,7 @@ Five fields on `spec.package` - and on `spec.init.package`, which is the same ty
 | `fromZarfState`         | Both of the above, read from the management cluster's own Zarf deployment instead of from an operator's Secret |
 | `insecureSkipTLSVerify` | Accepts the certificate unverified. Per-package, so one unfixable registry cannot lower the fleet's bar        |
 
-Every reference resolves through the same `--secret-namespaces` gate as `signatureKeySecretRef` (§2C), so a proxy author can only name material their own namespace holds unless the operator widened it.
+Every reference resolves by the same rule as `signatureKeySecretRef` (§2C): a `ZarfPackageProxy` author can only name material their own namespace holds, and a `ClusterZarfPackageProxy` reads the controller's namespace unless it names another.
 
 **The material reaches two consumers by two routes, and that is deliberate.** The controller resolves and verifies the package itself, and passes credentials and a root pool per call - so two proxies naming two registries with two credentials never see each other's. The deploy pod pulls by digest through an upstream API that carries neither, so there the credentials and the CA arrive as files mounted from the release's deploy-spec Secret, with the pod's environment pointing at them. The pod holds no management-cluster access and could not look a Secret up; one pod also serves exactly one package, so a file scoped to the pod is scoped to the pull. `docs/agent/choice-registry-credentials.md` records why, and what would have to change upstream for the pod to use the same hook the controller does.
 
@@ -381,7 +386,7 @@ No client certificate is presented, measured rather than assumed: Zarf's registr
 
 `signatureKeySecretRef` adopts the sister cargoship repository's semantics verbatim (its `signatureKeySecretRef` field and the reasoning in its doc comment):
 
-- The reference names a Secret whose `cosign.pub` key holds the Cosign public key. It resolves in the proxy's namespace unless `--secret-namespaces` permits another (§2C), which is what bounds "anyone who can edit the proxy picks the key": a proxy author can only name keys their own namespace holds.
+- The reference names a Secret whose `cosign.pub` key holds the Cosign public key. It resolves in the proxy's namespace and nowhere else (§2C), which is what bounds "anyone who can edit the proxy picks the key": a proxy author can only name keys their own namespace holds. A `ClusterZarfPackageProxy` reads it from the controller's namespace, or the one it names - never from a target Cluster's.
 - **Empty verifies nothing.** A signature with no key to check it against is not verification, so the controller logs that it could not verify and deploys anyway - for a signed package exactly as for an unsigned one. The `PackageSignatureVerified` condition is absent, not `True`.
 - **Naming a key makes verification a precondition.** An unsigned package, a signature the key does not verify, and a signature in a form that cannot be checked are all refused, and the refusal comes out of digest resolution in the controller (§6 step 4) - **before a deploy Job is ever stamped**, so unverified content never reaches a pod holding a cluster's kubeconfig. The Job then pulls the verified digest; content addressing makes what was verified and what is deployed the same bytes. Verification binds to the pinned digest (§3), so a re-pushed tag never inherits a prior verification.
 - **Rotation is a Secret edit.** Verification runs on the passes that deploy, against the key as it currently reads, so a rotated key takes effect on the next reconcile and a Secret deleted under a converged fleet is reported as a failed precondition rather than noticed the next time something changes.
@@ -440,7 +445,7 @@ CAAPZ ships as a clusterctl-manageable provider, the same way the sister cargosh
 
 - **`metadata.yaml`** at the repository root maps each release series to its Cluster API contract (`v1beta2`). Release-please owns the current series entry via `x-release-please-major`/`-minor` markers; past series are appended as releases are cut so `clusterctl upgrade` can map an installed version. Without this file, `clusterctl init` refuses to install the provider.
 - **Provider labels** - `clusterctl.cluster.x-k8s.io: ""` and `cluster.x-k8s.io/provider: addon-zarf` - go on every manifest in the release bundle, so clusterctl can find and manage what it installed. They land with the manager deployment manifests.
-- **`clusterctl move`**: `ZarfPackageProxy` and `ZarfPackageRelease` carry the `clusterctl.cluster.x-k8s.io/move` label so a pivot carries the declarations to the new management cluster. Releases are re-derivable (the controller re-stamps them from proxies and Clusters), but moving them preserves status history and avoids a re-deploy window; proxies are *not* re-derivable and must move. The ApplyOnce guarantee survives either way - it lives on the workload cluster (§3), not in anything being moved. The §2C caveat stands: a cross-namespace secret is outside what move carries.
+- **`clusterctl move`**: `ZarfPackageProxy`, `ClusterZarfPackageProxy` and `ZarfPackageRelease` carry the `clusterctl.cluster.x-k8s.io/move` label so a pivot carries the declarations to the new management cluster. Releases are re-derivable (the controller re-stamps them from proxies and Clusters), but moving them preserves status history and avoids a re-deploy window; proxies are *not* re-derivable and must move. The ApplyOnce guarantee survives either way - it lives on the workload cluster (§3), not in anything being moved. The §2C caveat stands: a secret outside the Cluster's namespace is outside what move carries. `e2e:move` pivots a namespaced proxy only; a `ClusterZarfPackageProxy` surviving a pivot is not yet exercised, so check for it on the target and re-apply it if it is missing.
 
 ---
 

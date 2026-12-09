@@ -37,7 +37,7 @@ spec:
 | ----------- | -------- | ------------- | -------------------------------------------------------------------------------------------------- |
 | `kind`      | Yes      | —             | `Secret` or `ConfigMap`                                                                            |
 | `name`      | Yes      | —             | Object name; supports `{{ .Cluster... }}` Go templates                                             |
-| `namespace` | No       | Proxy's own   | Object namespace; cross-namespace references require `--secret-namespaces`                         |
+| `namespace` | No       | Cluster's own | Object namespace; see [Namespaces](#namespaces) for what each kind may name                        |
 | `key`       | No       | `values.yaml` | Key in `Secret.data` or `ConfigMap.data` / `ConfigMap.binaryData` holding the YAML values document |
 
 ## `setFrom`: `v1alpha1` deploy-time variables
@@ -76,18 +76,20 @@ spec:
 | `variable`  | Yes      | Zarf variable name to set                                                                      |
 | `kind`      | Yes      | `Secret` or `ConfigMap`                                                                        |
 | `name`      | Yes      | Object name; supports `{{ .Cluster... }}` Go templates                                         |
-| `namespace` | No       | Object namespace; cross-namespace references require `--secret-namespaces`                     |
+| `namespace` | No       | Object namespace; see [Namespaces](#namespaces) for what each kind may name                    |
 | `key`       | Yes      | Key in `Secret.data` or `ConfigMap.data` / `ConfigMap.binaryData` holding the variable's value |
 
 ## Precedence and templating
 
 - **Later entries win; inline wins last.** Earlier `valuesFrom` or `setFrom` entries are overridden by later ones in the list, and inline `values` or `set` always override values sourced from `valuesFrom` or `setFrom`.
 - **Deep merge for `valuesFrom`.** Nested YAML maps are merged recursively; scalars and lists are replaced by the higher-precedence document.
-- **Object names are templated; contents are not.** `name` supports `{{ .Cluster... }}` expressions (for example `app-tls-{{ .Cluster.metadata.name }}`) so each matched cluster can read its own `Secret` or `ConfigMap` in the proxy's namespace. Data read from `Secret` and `ConfigMap` keys is **not** passed through Go templating, so literal `{{` sequences in certificates or credentials are preserved verbatim.
+- **Object names are templated; contents are not.** `name` supports `{{ .Cluster... }}` expressions (for example `app-tls-{{ .Cluster.metadata.name }}`) so each matched cluster can read its own `Secret` or `ConfigMap`. Data read from `Secret` and `ConfigMap` keys is **not** passed through Go templating, so literal `{{` sequences in certificates or credentials are preserved verbatim.
 
-## Cross-namespace references (`--secret-namespaces`)
+## Namespaces
 
-By default, every `valuesFrom` and `setFrom` entry resolves in the `ZarfPackageProxy`'s own namespace. Referencing another namespace requires starting the controller with `--secret-namespaces` naming that namespace (or `*` for any). Disallowed cross-namespace references fail rendering with `Ready: False` and `reason: CrossNamespaceNotEnabled`.
+On a `ZarfPackageProxy`, every `valuesFrom` and `setFrom` entry resolves in the proxy's own namespace. An entry naming another namespace fails rendering with `Ready: False` and `reason: CrossNamespaceNotAllowed`.
+
+On a `ClusterZarfPackageProxy`, an entry that names no namespace resolves in the namespace of the cluster being deployed to, so each cluster namespace can hold a same-named `Secret` or `ConfigMap` with its own values. An entry may also name a namespace explicitly, for values every cluster shares.
 
 ## Staged proxies
 

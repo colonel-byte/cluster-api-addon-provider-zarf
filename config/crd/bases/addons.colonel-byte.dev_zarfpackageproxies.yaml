@@ -112,9 +112,9 @@ spec:
                 type: string
               clusterSelector:
                 description: |-
-                  clusterSelector selects the CAPI Clusters this package deploys to, by label. Only
-                  Clusters in the proxy's own namespace match unless the controller was started with
-                  --cluster-namespaces naming (or wildcarding) others.
+                  clusterSelector selects the CAPI Clusters this package deploys to, by label. A
+                  ZarfPackageProxy matches only Clusters in its own namespace; a ClusterZarfPackageProxy
+                  matches Clusters in every namespace.
                 properties:
                   matchExpressions:
                     description: matchExpressions is a list of label selector requirements.
@@ -196,13 +196,16 @@ spec:
                 items:
                   description: |-
                     DependencyReference names one object this package waits for, by name or by label selector.
-                    Always in the referring object's own namespace: unlike the secret references, a dependency
-                    carries no namespace field, because a dependency graph spanning namespaces is one no single
-                    author can read.
+                    Always among the referring object's own peers - a ZarfPackageProxy's namespace, or the
+                    ClusterZarfPackageProxies for one of those: unlike the secret references, a dependency
+                    carries no namespace field, because a dependency graph spanning namespaces or kinds is one no
+                    single author can read.
                   properties:
                     kind:
                       default: ZarfPackageProxy
-                      description: kind of the referenced object. Empty means ZarfPackageProxy.
+                      description: |-
+                        kind of the referenced object. Empty means ZarfPackageProxy, which on a
+                        ClusterZarfPackageProxy reads as another ClusterZarfPackageProxy.
                       enum:
                       - ZarfPackageProxy
                       type: string
@@ -2948,11 +2951,10 @@ spec:
                             type: string
                           namespace:
                             description: |-
-                              namespace of the referenced object. Empty means the namespace of the object holding this
-                              reference. A namespace other than that one is refused unless the controller was started
-                              with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                              for the proxy references cross-namespace selection creates), surfaced as a condition with
-                              reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                              namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                              namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                              On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                              namespace may be named. See docs/dev/architecture.md §2C.
                             maxLength: 63
                             type: string
                         required:
@@ -2975,11 +2977,10 @@ spec:
                             type: string
                           namespace:
                             description: |-
-                              namespace of the referenced object. Empty means the namespace of the object holding this
-                              reference. A namespace other than that one is refused unless the controller was started
-                              with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                              for the proxy references cross-namespace selection creates), surfaced as a condition with
-                              reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                              namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                              namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                              On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                              namespace may be named. See docs/dev/architecture.md §2C.
                             maxLength: 63
                             type: string
                         required:
@@ -3039,11 +3040,10 @@ spec:
                             type: string
                           namespace:
                             description: |-
-                              namespace of the referenced object. Empty means the namespace of the object holding this
-                              reference. A namespace other than that one is refused unless the controller was started
-                              with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                              for the proxy references cross-namespace selection creates), surfaced as a condition with
-                              reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                              namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                              namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                              On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                              namespace may be named. See docs/dev/architecture.md §2C.
                             maxLength: 63
                             type: string
                         required:
@@ -3057,8 +3057,8 @@ spec:
                         description: |-
                           signatureKeySecretRef names a Secret holding the Cosign public key ("cosign.pub" key)
                           the package signature is verified against before extraction. When unset, signature
-                          verification is skipped. In the proxy's namespace unless its namespace field names one
-                          the controller's --secret-namespaces flag permits.
+                          verification is skipped. In the proxy's namespace; on a ClusterZarfPackageProxy, in the
+                          namespace its namespace field names, or the controller's own when it names none.
 
                           Unlike the authentication fields below, this stands alongside fromZarfState rather than
                           instead of it: Zarf's own state carries no signing key, so a package pulled from a Zarf
@@ -3071,11 +3071,10 @@ spec:
                             type: string
                           namespace:
                             description: |-
-                              namespace of the referenced object. Empty means the namespace of the object holding this
-                              reference. A namespace other than that one is refused unless the controller was started
-                              with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                              for the proxy references cross-namespace selection creates), surfaced as a condition with
-                              reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                              namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                              namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                              On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                              namespace may be named. See docs/dev/architecture.md §2C.
                             maxLength: 63
                             type: string
                         required:
@@ -3252,11 +3251,10 @@ spec:
                         type: string
                       namespace:
                         description: |-
-                          namespace of the referenced object. Empty means the namespace of the object holding this
-                          reference. A namespace other than that one is refused unless the controller was started
-                          with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                          for the proxy references cross-namespace selection creates), surfaced as a condition with
-                          reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                          namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                          namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                          On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                          namespace may be named. See docs/dev/architecture.md §2C.
                         maxLength: 63
                         type: string
                     required:
@@ -3279,11 +3277,10 @@ spec:
                         type: string
                       namespace:
                         description: |-
-                          namespace of the referenced object. Empty means the namespace of the object holding this
-                          reference. A namespace other than that one is refused unless the controller was started
-                          with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                          for the proxy references cross-namespace selection creates), surfaced as a condition with
-                          reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                          namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                          namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                          On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                          namespace may be named. See docs/dev/architecture.md §2C.
                         maxLength: 63
                         type: string
                     required:
@@ -3343,11 +3340,10 @@ spec:
                         type: string
                       namespace:
                         description: |-
-                          namespace of the referenced object. Empty means the namespace of the object holding this
-                          reference. A namespace other than that one is refused unless the controller was started
-                          with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                          for the proxy references cross-namespace selection creates), surfaced as a condition with
-                          reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                          namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                          namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                          On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                          namespace may be named. See docs/dev/architecture.md §2C.
                         maxLength: 63
                         type: string
                     required:
@@ -3361,8 +3357,8 @@ spec:
                     description: |-
                       signatureKeySecretRef names a Secret holding the Cosign public key ("cosign.pub" key)
                       the package signature is verified against before extraction. When unset, signature
-                      verification is skipped. In the proxy's namespace unless its namespace field names one
-                      the controller's --secret-namespaces flag permits.
+                      verification is skipped. In the proxy's namespace; on a ClusterZarfPackageProxy, in the
+                      namespace its namespace field names, or the controller's own when it names none.
 
                       Unlike the authentication fields below, this stands alongside fromZarfState rather than
                       instead of it: Zarf's own state carries no signing key, so a package pulled from a Zarf
@@ -3375,11 +3371,10 @@ spec:
                         type: string
                       namespace:
                         description: |-
-                          namespace of the referenced object. Empty means the namespace of the object holding this
-                          reference. A namespace other than that one is refused unless the controller was started
-                          with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                          for the proxy references cross-namespace selection creates), surfaced as a condition with
-                          reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                          namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                          namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                          On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                          namespace may be named. See docs/dev/architecture.md §2C.
                         maxLength: 63
                         type: string
                     required:
@@ -3435,11 +3430,10 @@ spec:
                           type: string
                         namespace:
                           description: |-
-                            namespace of the referenced object. Empty means the namespace of the object holding this
-                            reference. A namespace other than that one is refused unless the controller was started
-                            with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                            for the proxy references cross-namespace selection creates), surfaced as a condition with
-                            reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                            namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                            namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                            On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                            namespace may be named. See docs/dev/architecture.md §2C.
                           maxLength: 63
                           type: string
                       required:
@@ -3462,11 +3456,10 @@ spec:
                           type: string
                         namespace:
                           description: |-
-                            namespace of the referenced object. Empty means the namespace of the object holding this
-                            reference. A namespace other than that one is refused unless the controller was started
-                            with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                            for the proxy references cross-namespace selection creates), surfaced as a condition with
-                            reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                            namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                            namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                            On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                            namespace may be named. See docs/dev/architecture.md §2C.
                           maxLength: 63
                           type: string
                       required:
@@ -3526,11 +3519,10 @@ spec:
                           type: string
                         namespace:
                           description: |-
-                            namespace of the referenced object. Empty means the namespace of the object holding this
-                            reference. A namespace other than that one is refused unless the controller was started
-                            with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                            for the proxy references cross-namespace selection creates), surfaced as a condition with
-                            reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                            namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                            namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                            On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                            namespace may be named. See docs/dev/architecture.md §2C.
                           maxLength: 63
                           type: string
                       required:
@@ -3544,8 +3536,8 @@ spec:
                       description: |-
                         signatureKeySecretRef names a Secret holding the Cosign public key ("cosign.pub" key)
                         the package signature is verified against before extraction. When unset, signature
-                        verification is skipped. In the proxy's namespace unless its namespace field names one
-                        the controller's --secret-namespaces flag permits.
+                        verification is skipped. In the proxy's namespace; on a ClusterZarfPackageProxy, in the
+                        namespace its namespace field names, or the controller's own when it names none.
 
                         Unlike the authentication fields below, this stands alongside fromZarfState rather than
                         instead of it: Zarf's own state carries no signing key, so a package pulled from a Zarf
@@ -3558,11 +3550,10 @@ spec:
                           type: string
                         namespace:
                           description: |-
-                            namespace of the referenced object. Empty means the namespace of the object holding this
-                            reference. A namespace other than that one is refused unless the controller was started
-                            with a flag naming it (--secret-namespaces for secret references, --cluster-namespaces
-                            for the proxy references cross-namespace selection creates), surfaced as a condition with
-                            reason CrossNamespaceNotEnabled. See docs/dev/architecture.md §2C.
+                            namespace of the referenced object. On a ZarfPackageProxy, empty means the proxy's own
+                            namespace and any other is refused with a condition of reason CrossNamespaceNotAllowed.
+                            On a ClusterZarfPackageProxy, empty means the namespace the controller runs in and any
+                            namespace may be named. See docs/dev/architecture.md §2C.
                           maxLength: 63
                           type: string
                       required:
@@ -3630,8 +3621,9 @@ spec:
                       type: string
                     namespace:
                       description: |-
-                        namespace of the referenced object. Empty means the proxy's namespace; another namespace
-                        requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+                        namespace of the referenced object. Empty means the target cluster's namespace, which
+                        for a ZarfPackageProxy is its own - and the only one it may name. A
+                        ClusterZarfPackageProxy may name any.
                       maxLength: 63
                       type: string
                     variable:
@@ -3791,8 +3783,9 @@ spec:
                             type: string
                           namespace:
                             description: |-
-                              namespace of the referenced object. Empty means the proxy's namespace; another namespace
-                              requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+                              namespace of the referenced object. Empty means the target cluster's namespace, which
+                              for a ZarfPackageProxy is its own - and the only one it may name. A
+                              ClusterZarfPackageProxy may name any.
                             maxLength: 63
                             type: string
                           variable:
@@ -3852,8 +3845,9 @@ spec:
                             type: string
                           namespace:
                             description: |-
-                              namespace of the referenced object. Empty means the proxy's namespace; another namespace
-                              requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+                              namespace of the referenced object. Empty means the target cluster's namespace, which
+                              for a ZarfPackageProxy is its own - and the only one it may name. A
+                              ClusterZarfPackageProxy may name any.
                             maxLength: 63
                             type: string
                         required:
@@ -3915,8 +3909,9 @@ spec:
                       type: string
                     namespace:
                       description: |-
-                        namespace of the referenced object. Empty means the proxy's namespace; another namespace
-                        requires --secret-namespaces permission or fails with CrossNamespaceNotEnabled.
+                        namespace of the referenced object. Empty means the target cluster's namespace, which
+                        for a ZarfPackageProxy is its own - and the only one it may name. A
+                        ClusterZarfPackageProxy may name any.
                       maxLength: 63
                       type: string
                   required:

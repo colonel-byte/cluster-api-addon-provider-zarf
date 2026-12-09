@@ -79,7 +79,36 @@ Label a cluster to opt it in:
 kubectl label cluster my-cluster zarf=enabled
 ```
 
-Only `Cluster` objects in the proxy's own namespace match, unless the controller was started with `--cluster-namespaces` naming others. That default is deliberate: a label on a cluster in another team's namespace cannot pull your package onto it.
+Only `Cluster` objects in the proxy's own namespace match. That is deliberate: a label on a cluster in another team's namespace cannot pull your package onto it. To deploy across namespaces, declare a `ClusterZarfPackageProxy` instead - see [Deploy across every namespace](#deploy-across-every-namespace).
+
+## Deploy across every namespace
+
+A `ZarfPackageProxy` never leaves its namespace. For a package the whole fleet gets, declare the cluster-scoped kind - same spec, no `metadata.namespace`:
+
+```yaml
+apiVersion: addons.colonel-byte.dev/v1alpha1
+kind: ClusterZarfPackageProxy
+metadata:
+  name: security-baseline
+spec:
+  clusterSelector:
+    matchLabels:
+      zarf: enabled
+  package:
+    repository: registry.internal.example.com/packages/security-baseline
+    version: "1.4.2"
+    signatureKeySecretRef:
+      name: cosign-pubkey
+  valuesFrom:
+    - kind: ConfigMap
+      name: security-baseline-values
+```
+
+It matches `Cluster` objects in every namespace, and everything per-cluster lands beside the cluster: for a `pluto` cluster in `cluster-pluto`, the `ZarfPackageRelease` and its deploy Jobs are created in `cluster-pluto`, and `security-baseline-values` is read from `cluster-pluto` - so each cluster namespace supplies its own values under one name.
+
+The signing key and registry references are the package's, not a cluster's, and are read from the namespace the controller runs in unless they name another. The cluster's namespace needs no copy of the registry credentials: the controller hands them to the deploy pod inside the release's deploy-spec `Secret`. That `Secret` lives in the cluster's namespace, so grant `Secret` read access there with that in mind.
+
+Because the kind is cluster-scoped, creating one takes cluster-level RBAC - which is the control on who may deploy fleet-wide.
 
 ## Target a different architecture
 
@@ -223,7 +252,7 @@ spec:
 Three things are worth knowing before you use them:
 
 - **The CA is added to the system roots, not substituted for them.** A mirror sitting in front of a public registry keeps working.
-- **Every reference resolves in the proxy's own namespace** unless the operator started the controller with `--secret-namespaces` naming another. A refused cross-namespace reference says so, with reason `CrossNamespaceNotEnabled`.
+- **Every reference resolves in the proxy's own namespace.** One naming another namespace is refused, with reason `CrossNamespaceNotAllowed`. A `ClusterZarfPackageProxy` reads them from the controller's namespace instead, or from the namespace the reference names.
 - **`fromZarfState` supplies the credentials *and* the CA**, so naming it alongside `pullSecretRef` or either CA reference is refused by the API server rather than silently half-applied.
 
 The same fields exist on `spec.init.package`, and an init package in a different registry from the one it installs is a normal arrangement - so set them there too rather than assuming the main package's apply.

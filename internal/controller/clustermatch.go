@@ -15,6 +15,7 @@
 package controller
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -22,7 +23,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -46,44 +46,29 @@ const externalCredentialSuffix = "-admin-cred"
 // is never written to the API server.
 const annotationExternalCredential = "addons.colonel-byte.dev/internal.credential-secret"
 
-// matchClusters lists the Clusters the proxy's selector currently matches, in name order.
+// matchClusters lists the Clusters the proxy's selector currently matches, in namespace then
+// name order.
 //
-// The selection scope is the proxy's own namespace plus whatever --cluster-namespaces permits
-// (docs/dev/architecture.md §2C): the flag widens where the selector reaches, so a namespace the
-// flag does not name simply is not searched - there is no per-proxy way to ask for more, which is
-// why no CrossNamespaceNotEnabled condition arises here. An empty selector matches every Cluster
-// in scope, the usual Kubernetes convention.
+// The selection scope follows the kind (docs/dev/architecture.md §2C): a ZarfPackageProxy
+// reaches its own namespace and nothing else, a ClusterZarfPackageProxy reaches every namespace.
+// An empty selector matches every Cluster in scope, the usual Kubernetes convention.
 func (r *ZarfPackageProxyReconciler) matchClusters(ctx context.Context, proxy *addonsv1alpha1.ZarfPackageProxy) ([]clusterv1.Cluster, error) {
 	selector, err := metav1.LabelSelectorAsSelector(&proxy.Spec.ClusterSelector)
 	if err != nil {
 		return nil, err
 	}
 
-	namespaces := r.selectionNamespaces(proxy.Namespace)
+	// InNamespace("") is every namespace, which is exactly a cluster-scoped proxy's reach.
+	scope := client.InNamespace(proxy.Namespace)
 
-	var matched []clusterv1.Cluster
-	list := func(opts ...client.ListOption) error {
-		clusters := &clusterv1.ClusterList{}
-		if err := r.List(ctx, clusters, append(opts, client.MatchingLabelsSelector{Selector: selector})...); err != nil {
-			return err
-		}
-		matched = append(matched, clusters.Items...)
-		return nil
+	clusters := &clusterv1.ClusterList{}
+	if err := r.List(ctx, clusters, scope, client.MatchingLabelsSelector{Selector: selector}); err != nil {
+		return nil, err
 	}
-	if namespaces == nil {
-		if err := list(); err != nil {
-			return nil, err
-		}
-	} else {
-		for _, ns := range namespaces {
-			if err := list(client.InNamespace(ns)); err != nil {
-				return nil, err
-			}
-		}
-	}
+	matched := clusters.Items
 
 	if proxy.Spec.ExternalClusters {
-		external, err := r.matchExternalClusters(ctx, selector, namespaces)
+		external, err := r.matchExternalClusters(ctx, selector, scope)
 		if err != nil {
 			return nil, err
 		}
@@ -103,36 +88,10 @@ func (r *ZarfPackageProxyReconciler) matchClusters(ctx context.Context, proxy *a
 		}
 	}
 
-	// The proxy's own namespace sorts first - its entries read bare in status.matchingClusters,
-	// so they lead - then the rest by namespace.
 	slices.SortFunc(matched, func(a, b clusterv1.Cluster) int {
-		if a.Namespace != b.Namespace {
-			switch proxy.Namespace {
-			case a.Namespace:
-				return -1
-			case b.Namespace:
-				return 1
-			}
-			return strings.Compare(a.Namespace, b.Namespace)
-		}
-		return strings.Compare(a.Name, b.Name)
+		return cmp.Or(strings.Compare(a.Namespace, b.Namespace), strings.Compare(a.Name, b.Name))
 	})
 	return matched, nil
-}
-
-// selectionNamespaces is where a proxy's selector reaches: its own namespace plus whatever
-// --cluster-namespaces permits; nil means every namespace, one unscoped list.
-func (r *ZarfPackageProxyReconciler) selectionNamespaces(proxyNamespace string) []string {
-	namespaces := []string{proxyNamespace}
-	for _, ns := range r.ClusterNamespaces {
-		if ns == "*" {
-			return nil
-		}
-		if ns != proxyNamespace {
-			namespaces = append(namespaces, ns)
-		}
-	}
-	return namespaces
 }
 
 // matchExternalClusters lists the external credential Secrets the selector matches and
@@ -140,12 +99,12 @@ func (r *ZarfPackageProxyReconciler) selectionNamespaces(proxyNamespace string) 
 // []clusterv1.Cluster currency. The synthesized Cluster carries the secret's labels and
 // annotations, its UID (for the release's owner reference), a true control-plane-initialized
 // flag (there is no CAPI status to wait for), and the marker annotation naming the secret.
-func (r *ZarfPackageProxyReconciler) matchExternalClusters(ctx context.Context, selector labels.Selector, namespaces []string) ([]clusterv1.Cluster, error) {
+func (r *ZarfPackageProxyReconciler) matchExternalClusters(ctx context.Context, selector labels.Selector, scope client.InNamespace) ([]clusterv1.Cluster, error) {
 	var matched []clusterv1.Cluster
-	list := func(opts ...client.ListOption) error {
+	{
 		secrets := &corev1.SecretList{}
-		if err := r.List(ctx, secrets, append(opts, client.MatchingLabelsSelector{Selector: selector})...); err != nil {
-			return err
+		if err := r.List(ctx, secrets, scope, client.MatchingLabelsSelector{Selector: selector}); err != nil {
+			return nil, err
 		}
 		for i := range secrets.Items {
 			secret := &secrets.Items[i]
@@ -178,49 +137,21 @@ func (r *ZarfPackageProxyReconciler) matchExternalClusters(ctx context.Context, 
 				},
 			})
 		}
-		return nil
-	}
-	if namespaces == nil {
-		if err := list(); err != nil {
-			return nil, err
-		}
-		return matched, nil
-	}
-	for _, ns := range namespaces {
-		if err := list(client.InNamespace(ns)); err != nil {
-			return nil, err
-		}
 	}
 	return matched, nil
 }
 
-// clusterToProxies maps a Cluster event to every proxy whose selector could reach it: proxies in
-// the Cluster's namespace always, and proxies elsewhere only when --cluster-namespaces lets them
-// select into it. Routing only - the actual match re-runs in Reconcile.
+// clusterToProxies maps a Cluster event to every proxy whose selector could reach it: the
+// ZarfPackageProxies in the Cluster's namespace and every ClusterZarfPackageProxy. Routing only -
+// the actual match re-runs in Reconcile.
 func (r *ZarfPackageProxyReconciler) clusterToProxies(ctx context.Context, obj client.Object) []reconcile.Request {
-	crossNamespace := false
-	for _, ns := range r.ClusterNamespaces {
-		if ns == "*" || ns == obj.GetNamespace() {
-			crossNamespace = true
-			break
-		}
-	}
-
-	proxies := &addonsv1alpha1.ZarfPackageProxyList{}
-	opts := []client.ListOption{}
-	if !crossNamespace {
-		opts = append(opts, client.InNamespace(obj.GetNamespace()))
-	}
-	if err := r.List(ctx, proxies, opts...); err != nil {
+	proxies, err := r.proxiesReaching(ctx, obj.GetNamespace())
+	if err != nil {
 		return nil
 	}
-
-	requests := make([]reconcile.Request, 0, len(proxies.Items))
-	for _, proxy := range proxies.Items {
-		requests = append(requests, reconcile.Request{NamespacedName: types.NamespacedName{
-			Namespace: proxy.Namespace,
-			Name:      proxy.Name,
-		}})
+	requests := make([]reconcile.Request, 0, len(proxies))
+	for i := range proxies {
+		requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&proxies[i])})
 	}
 	return requests
 }

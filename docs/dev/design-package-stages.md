@@ -217,7 +217,7 @@ Where it does apply, both sides hold rather than just the newcomer: there is no 
 - **On the same cluster.** Selectors that never overlap are not in conflict.
 - **Between distinct managers that can still deploy.** One proxy naming one package across several stages is the entire point and must never trip this.
 
-Keying on the resolved name means **this cannot be an admission check** - no CEL rule can see a name that only exists after a registry read - so it is a reconciler-time hold, level-triggered like every other verdict here. The scan is also not single-namespace: with `--cluster-namespaces`, proxies elsewhere may select the same cluster.
+Keying on the resolved name means **this cannot be an admission check** - no CEL rule can see a name that only exists after a registry read - so it is a reconciler-time hold, level-triggered like every other verdict here. The scan is also not single-namespace: a `ClusterZarfPackageProxy` may select the same cluster as a namespaced proxy.
 
 ## Status and columns
 

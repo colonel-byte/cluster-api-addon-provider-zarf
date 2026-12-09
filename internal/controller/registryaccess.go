@@ -43,10 +43,10 @@ var caBundleKeys = []string{"ca.crt", "ca.pem", "tls.crt"}
 // +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch
 
 // registryAccess fills in opts' registry reachability - the credentials and CA a package source
-// names - resolving cross-namespace per --secret-namespaces. A refusal comes back as a
+// names - within scope. A refusal comes back as a
 // (reason, message) pair for the caller to surface as the same condition a resolution failure
 // uses; the error return is a transient API failure worth a retry.
-func (r *ZarfPackageProxyReconciler) registryAccess(ctx context.Context, namespace string, pkg *addonsv1alpha1.ZarfPackageSource, opts *resolver.Options) (string, string, error) {
+func (r *ZarfPackageProxyReconciler) registryAccess(ctx context.Context, scope refScope, pkg *addonsv1alpha1.ZarfPackageSource, opts *resolver.Options) (string, string, error) {
 	opts.InsecureSkipTLSVerify = pkg.InsecureSkipTLSVerify
 
 	if pkg.FromZarfState {
@@ -56,9 +56,9 @@ func (r *ZarfPackageProxyReconciler) registryAccess(ctx context.Context, namespa
 	}
 
 	if ref := pkg.PullSecretRef; ref != nil {
-		key, err := ref.Key(namespace, r.SecretNamespaces, "--secret-namespaces")
+		key, err := scope.key(*ref)
 		if err != nil {
-			return addonsv1alpha1.ReasonCrossNamespaceNotEnabled, err.Error(), nil
+			return addonsv1alpha1.ReasonCrossNamespaceNotAllowed, err.Error(), nil
 		}
 		secret := &corev1.Secret{}
 		if reason, message, err := r.getRegistryObject(ctx, key, secret, "pullSecretRef"); reason != "" || err != nil {
@@ -73,9 +73,9 @@ func (r *ZarfPackageProxyReconciler) registryAccess(ctx context.Context, namespa
 	}
 
 	if ref := pkg.CABundleSecretRef; ref != nil {
-		key, err := ref.Key(namespace, r.SecretNamespaces, "--secret-namespaces")
+		key, err := scope.key(*ref)
 		if err != nil {
-			return addonsv1alpha1.ReasonCrossNamespaceNotEnabled, err.Error(), nil
+			return addonsv1alpha1.ReasonCrossNamespaceNotAllowed, err.Error(), nil
 		}
 		secret := &corev1.Secret{}
 		if reason, message, err := r.getRegistryObject(ctx, key, secret, "caBundleSecretRef"); reason != "" || err != nil {
@@ -89,9 +89,9 @@ func (r *ZarfPackageProxyReconciler) registryAccess(ctx context.Context, namespa
 	}
 
 	if ref := pkg.CABundleConfigMapRef; ref != nil {
-		key, err := ref.Key(namespace, r.SecretNamespaces, "--secret-namespaces")
+		key, err := scope.key(*ref)
 		if err != nil {
-			return addonsv1alpha1.ReasonCrossNamespaceNotEnabled, err.Error(), nil
+			return addonsv1alpha1.ReasonCrossNamespaceNotAllowed, err.Error(), nil
 		}
 		configMap := &corev1.ConfigMap{}
 		if reason, message, err := r.getRegistryObject(ctx, key, configMap, "caBundleConfigMapRef"); reason != "" || err != nil {

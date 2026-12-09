@@ -15,10 +15,11 @@ CAAPZ runs as a controller in the management cluster. A platform team declares a
 
 ## Custom resources
 
-| Kind                 | Written by     | What it is                                                                      |
-| -------------------- | -------------- | ------------------------------------------------------------------------------- |
-| `ZarfPackageProxy`   | Platform team  | The desired package state across every cluster matching its selector            |
-| `ZarfPackageRelease` | The controller | One cluster's deployment of one proxy - its phase, deployed version, conditions |
+| Kind                      | Written by     | What it is                                                                            |
+| ------------------------- | -------------- | ------------------------------------------------------------------------------------- |
+| `ZarfPackageProxy`        | Platform team  | The desired package state across every cluster in its namespace matching its selector |
+| `ClusterZarfPackageProxy` | Platform team  | The same, cluster-scoped: it matches clusters in every namespace                      |
+| `ZarfPackageRelease`      | The controller | One cluster's deployment of one proxy - its phase, deployed version, conditions       |
 
 ```yaml
 apiVersion: addons.colonel-byte.dev/v1alpha1
@@ -35,6 +36,24 @@ spec:
     signatureKeySecretRef:
       name: cosign-pubkey
   strategy: Reconcile
+```
+
+A `ZarfPackageProxy` reaches only the clusters, secrets and config maps in its own namespace. `ClusterZarfPackageProxy` takes the same spec with no namespace and matches clusters everywhere; each cluster's release, deploy Jobs and `valuesFrom`/`setFrom` references live in that cluster's namespace, while the signing key and registry references default to the namespace the controller runs in. Creating one takes cluster-level RBAC, which is what gates fleet-wide reach.
+
+```yaml
+apiVersion: addons.colonel-byte.dev/v1alpha1
+kind: ClusterZarfPackageProxy
+metadata:
+  name: security-baseline
+spec:
+  clusterSelector:
+    matchLabels:
+      environment: production
+  package:
+    repository: registry.internal.example.com/packages/security-baseline
+    version: "1.4.2"
+    signatureKeySecretRef:
+      name: cosign-pubkey
 ```
 
 `strategy: Reconcile` keeps matching clusters converged on the declared version; `strategy: ApplyOnce` deploys exactly once per cluster and never re-executes, for bootstrap and seed payloads.
