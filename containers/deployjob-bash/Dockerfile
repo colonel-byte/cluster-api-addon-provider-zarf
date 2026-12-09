@@ -13,7 +13,7 @@
 # limitations under the License.
 
 # syntax=docker/dockerfile:1
-FROM cgr.dev/chainguard/bash:latest@sha256:be53205cca354bf4f954e963f96d1183ec63c4a8c845381ce2ffcf26badae05f
+FROM cgr.dev/chainguard/bash:latest@sha256:4201ac483e89a6e7a1c75d49447253caea0ca6fc9b3c161c0db47c69bbb5b075
 
 ARG TARGETPLATFORM
 
