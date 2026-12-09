@@ -2794,7 +2794,7 @@ github.com/syndtr/goleveldb/leveldb/opt
 github.com/syndtr/goleveldb/leveldb/storage
 github.com/syndtr/goleveldb/leveldb/table
 github.com/syndtr/goleveldb/leveldb/util
-# github.com/tailscale/hujson v0.0.0-20261128205455-cb690bbf4833
+# github.com/tailscale/hujson v0.0.0-20261208193648-91791f591629
 ## explicit; go 1.26
 github.com/tailscale/hujson
 # github.com/tetratelabs/wabin v0.0.0-20230304001439-f6f874872834
