@@ -1067,6 +1067,55 @@ type ZarfPackageProxyList struct {
 	Items           []ZarfPackageProxy `json:"items"`
 }
 
+// +kubebuilder:object:root=true
+// +kubebuilder:subresource:status
+// +kubebuilder:resource:path=clusterzarfpackageproxies,scope=Cluster,categories=cluster-api,shortName=czpp
+// +kubebuilder:storageversion
+// The default width answers "is this proxy fine, how broadly, and why not" - Ready, the two
+// counts that tell one stuck cluster from a dead fleet, and the reason behind Ready. Strategy
+// and the PackageResolved pair move to -o wide: they are rarely what an operator is scanning
+// for, and the roll-up already surfaces a resolution failure as its own reason.
+// +kubebuilder:printcolumn:name="Ready",type="string",JSONPath=".status.conditions[?(@.type==\"Ready\")].status",description="Every matching cluster is deployed"
+// +kubebuilder:printcolumn:name="Deployed",type="integer",JSONPath=".status.readyClusterCount",description="Matching clusters with the package deployed"
+// +kubebuilder:printcolumn:name="Clusters",type="integer",JSONPath=".status.clusterCount",description="Clusters the selector matches"
+// +kubebuilder:printcolumn:name="Status",type="string",JSONPath=".status.conditions[?(@.type==\"Ready\")].reason",description="Why Ready holds its status"
+// +kubebuilder:printcolumn:name="Superseded",type="integer",priority=1,JSONPath=".status.supersededClusterCount",description="Clusters seeded with a version the spec no longer declares"
+// +kubebuilder:printcolumn:name="Version",type="string",JSONPath=".status.version",description="Declared version - the single package's, or a staged proxy's last stage's"
+// +kubebuilder:printcolumn:name="Stages",type="integer",priority=1,JSONPath=".status.stageCount",description="Stages the spec declares; zero on the single-package form"
+// +kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp",description="Time since creation"
+// +kubebuilder:printcolumn:name="Strategy",type="string",priority=1,JSONPath=".spec.strategy",description="Reconcile or ApplyOnce"
+// +kubebuilder:printcolumn:name="Resolved",type="string",priority=1,JSONPath=".status.conditions[?(@.type==\"PackageResolved\")].status",description="Package digest resolved and verified"
+// +kubebuilder:printcolumn:name="Resolution",type="string",priority=1,JSONPath=".status.conditions[?(@.type==\"PackageResolved\")].reason",description="Why PackageResolved holds its status"
+
+// ClusterZarfPackageProxy is a ZarfPackageProxy with no namespace of its own: its selector
+// reaches Clusters in every namespace, and each release, deploy Job and values reference lands
+// in the namespace of the Cluster it is for. The references that are the package's rather than
+// a cluster's - the signing key and registry access - default to the namespace the controller
+// runs in. Being cluster-scoped, RBAC on this kind is what gates that reach
+// (docs/dev/architecture.md §2C).
+type ClusterZarfPackageProxy struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+
+	// spec is the desired state of ClusterZarfPackageProxy.
+	// +optional
+	Spec ZarfPackageProxySpec `json:"spec,omitempty,omitzero"`
+
+	// status is the observed state of ClusterZarfPackageProxy.
+	// +optional
+	Status ZarfPackageProxyStatus `json:"status,omitempty,omitzero"`
+}
+
+// +kubebuilder:object:root=true
+
+// ClusterZarfPackageProxyList is a list of ClusterZarfPackageProxy.
+type ClusterZarfPackageProxyList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata,omitempty"`
+	Items           []ClusterZarfPackageProxy `json:"items"`
+}
+
 func init() {
-	objectTypes = append(objectTypes, &ZarfPackageProxy{}, &ZarfPackageProxyList{})
+	objectTypes = append(objectTypes, &ZarfPackageProxy{}, &ZarfPackageProxyList{},
+		&ClusterZarfPackageProxy{}, &ClusterZarfPackageProxyList{})
 }
