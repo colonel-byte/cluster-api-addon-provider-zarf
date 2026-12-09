@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-5d913ddb.js";
+            window.path_to_searchindex_js = "searchindex-111a4309.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b0c28ac7.js"></script>
@@ -200,7 +200,8 @@
 <tr><th>Kind</th><th>Written by</th><th>What it is</th></tr>
 </thead>
 <tbody>
-<tr><td><code>ZarfPackageProxy</code></td><td>Platform team</td><td>The desired package state across every cluster matching its selector</td></tr>
+<tr><td><code>ZarfPackageProxy</code></td><td>Platform team</td><td>The desired package state across every cluster in its namespace matching its selector</td></tr>
+<tr><td><code>ClusterZarfPackageProxy</code></td><td>Platform team</td><td>The same, cluster-scoped: it matches clusters in every namespace</td></tr>
 <tr><td><code>ZarfPackageRelease</code></td><td>The controller</td><td>One cluster’s deployment of one proxy - its phase, deployed version, conditions</td></tr>
 </tbody>
 </table>
@@ -219,6 +220,21 @@ spec:
     signatureKeySecretRef:
       name: cosign-pubkey
   strategy: Reconcile
+</code></pre>
+<p>A <code>ZarfPackageProxy</code> reaches only the clusters, secrets and config maps in its own namespace. <code>ClusterZarfPackageProxy</code> takes the same spec with no namespace and matches clusters everywhere; each cluster’s release, deploy Jobs and <code>valuesFrom</code>/<code>setFrom</code> references live in that cluster’s namespace, while the signing key and registry references default to the namespace the controller runs in. Creating one takes cluster-level RBAC, which is what gates fleet-wide reach.</p>
+<pre><code class="language-yaml">apiVersion: addons.colonel-byte.dev/v1alpha1
+kind: ClusterZarfPackageProxy
+metadata:
+  name: security-baseline
+spec:
+  clusterSelector:
+    matchLabels:
+      environment: production
+  package:
+    repository: registry.internal.example.com/packages/security-baseline
+    version: "1.4.2"
+    signatureKeySecretRef:
+      name: cosign-pubkey
 </code></pre>
 <p><code>strategy: Reconcile</code> keeps matching clusters converged on the declared version; <code>strategy: ApplyOnce</code> deploys exactly once per cluster and never re-executes, for bootstrap and seed payloads.</p>
 <p><code>deletionPolicy: Delete</code> (the default) uninstalls the package from each cluster when its release is deleted - a proxy deletion or a selector un-match; <code>deletionPolicy: Retain</code> orphans it there, left running and operator-owned. ApplyOnce proxies always behave as <code>Retain</code> - a seed cannot be un-run. Note the default’s reach: deleting a <code>Delete</code> proxy uninstalls its package fleet-wide.</p>

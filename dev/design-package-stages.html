@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-5d913ddb.js";
+            window.path_to_searchindex_js = "../searchindex-111a4309.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -378,7 +378,7 @@ spec:
 <li><strong>On the same cluster.</strong> Selectors that never overlap are not in conflict.</li>
 <li><strong>Between distinct managers that can still deploy.</strong> One proxy naming one package across several stages is the entire point and must never trip this.</li>
 </ul>
-<p>Keying on the resolved name means <strong>this cannot be an admission check</strong> - no CEL rule can see a name that only exists after a registry read - so it is a reconciler-time hold, level-triggered like every other verdict here. The scan is also not single-namespace: with <code>--cluster-namespaces</code>, proxies elsewhere may select the same cluster.</p>
+<p>Keying on the resolved name means <strong>this cannot be an admission check</strong> - no CEL rule can see a name that only exists after a registry read - so it is a reconciler-time hold, level-triggered like every other verdict here. The scan is also not single-namespace: a <code>ClusterZarfPackageProxy</code> may select the same cluster as a namespaced proxy.</p>
 <h2 id="status-and-columns"><a class="header" href="#status-and-columns">Status and columns</a></h2>
 <p>The fleet roll-up stages reuse is <code>internal/controller/aggregate.go</code>, which has already landed (commit <code>f059c6bd</code>), so stages reuse it rather than build it: a <code>Ready</code> condition plus <code>clusterCount</code>, <code>readyClusterCount</code> and <code>supersededClusterCount</code>, with the reason taken from <strong>the first cluster that is not done, in selector order</strong> rather than the worst by severity, because every hold is equally a reason the fleet has not converged and a stable choice beats one that churns. Condition Events come from the single status-write choke point, so any new condition emits on transition with no extra wiring.</p>
 <p>What stages still owe:</p>

@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-5d913ddb.js";
+            window.path_to_searchindex_js = "../searchindex-111a4309.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -237,7 +237,29 @@ spec:
 <p>Label a cluster to opt it in:</p>
 <pre><code class="language-sh">kubectl label cluster my-cluster zarf=enabled
 </code></pre>
-<p>Only <code>Cluster</code> objects in the proxy’s own namespace match, unless the controller was started with <code>--cluster-namespaces</code> naming others. That default is deliberate: a label on a cluster in another team’s namespace cannot pull your package onto it.</p>
+<p>Only <code>Cluster</code> objects in the proxy’s own namespace match. That is deliberate: a label on a cluster in another team’s namespace cannot pull your package onto it. To deploy across namespaces, declare a <code>ClusterZarfPackageProxy</code> instead - see <a href="#deploy-across-every-namespace">Deploy across every namespace</a>.</p>
+<h2 id="deploy-across-every-namespace"><a class="header" href="#deploy-across-every-namespace">Deploy across every namespace</a></h2>
+<p>A <code>ZarfPackageProxy</code> never leaves its namespace. For a package the whole fleet gets, declare the cluster-scoped kind - same spec, no <code>metadata.namespace</code>:</p>
+<pre><code class="language-yaml">apiVersion: addons.colonel-byte.dev/v1alpha1
+kind: ClusterZarfPackageProxy
+metadata:
+  name: security-baseline
+spec:
+  clusterSelector:
+    matchLabels:
+      zarf: enabled
+  package:
+    repository: registry.internal.example.com/packages/security-baseline
+    version: "1.4.2"
+    signatureKeySecretRef:
+      name: cosign-pubkey
+  valuesFrom:
+    - kind: ConfigMap
+      name: security-baseline-values
+</code></pre>
+<p>It matches <code>Cluster</code> objects in every namespace, and everything per-cluster lands beside the cluster: for a <code>pluto</code> cluster in <code>cluster-pluto</code>, the <code>ZarfPackageRelease</code> and its deploy Jobs are created in <code>cluster-pluto</code>, and <code>security-baseline-values</code> is read from <code>cluster-pluto</code> - so each cluster namespace supplies its own values under one name.</p>
+<p>The signing key and registry references are the package’s, not a cluster’s, and are read from the namespace the controller runs in unless they name another. The cluster’s namespace needs no copy of the registry credentials: the controller hands them to the deploy pod inside the release’s deploy-spec <code>Secret</code>. That <code>Secret</code> lives in the cluster’s namespace, so grant <code>Secret</code> read access there with that in mind.</p>
+<p>Because the kind is cluster-scoped, creating one takes cluster-level RBAC - which is the control on who may deploy fleet-wide.</p>
 <h2 id="target-a-different-architecture"><a class="header" href="#target-a-different-architecture">Target a different architecture</a></h2>
 <p>Zarf packages are multi-arch OCI artifacts, and <code>spec.architecture</code> (<code>amd64</code>, the default, or <code>arm64</code>) selects which platform this proxy resolves, verifies, and deploys - the <em>target</em> clusters’ architecture, which need not be the management cluster’s. A mixed-architecture fleet pairs the field with the selector: label each cluster with its architecture and run one proxy per architecture with disjoint selectors.</p>
 <pre><code class="language-yaml">spec:
@@ -369,7 +391,7 @@ kubectl create configmap registry-ca --from-file=ca.crt=internal-ca.crt
 <p>Three things are worth knowing before you use them:</p>
 <ul>
 <li><strong>The CA is added to the system roots, not substituted for them.</strong> A mirror sitting in front of a public registry keeps working.</li>
-<li><strong>Every reference resolves in the proxy’s own namespace</strong> unless the operator started the controller with <code>--secret-namespaces</code> naming another. A refused cross-namespace reference says so, with reason <code>CrossNamespaceNotEnabled</code>.</li>
+<li><strong>Every reference resolves in the proxy’s own namespace.</strong> One naming another namespace is refused, with reason <code>CrossNamespaceNotAllowed</code>. A <code>ClusterZarfPackageProxy</code> reads them from the controller’s namespace instead, or from the namespace the reference names.</li>
 <li><strong><code>fromZarfState</code> supplies the credentials <em>and</em> the CA</strong>, so naming it alongside <code>pullSecretRef</code> or either CA reference is refused by the API server rather than silently half-applied.</li>
 </ul>
 <p>The same fields exist on <code>spec.init.package</code>, and an init package in a different registry from the one it installs is a normal arrangement - so set them there too rather than assuming the main package’s apply.</p>
