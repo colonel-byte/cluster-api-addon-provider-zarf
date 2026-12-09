@@ -2036,8 +2036,8 @@ github.com/lib/pq/scram
 # github.com/liggitt/tabwriter v0.0.0-20181228230101-89fcab3d43de
 ## explicit
 github.com/liggitt/tabwriter
-# github.com/lithammer/fuzzysearch v1.1.8
-## explicit; go 1.15
+# github.com/lithammer/fuzzysearch v1.1.9
+## explicit; go 1.26.0
 github.com/lithammer/fuzzysearch/fuzzy
 # github.com/lucasb-eyer/go-colorful v1.4.1
 ## explicit; go 1.12
