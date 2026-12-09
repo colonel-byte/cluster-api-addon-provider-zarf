@@ -2477,7 +2477,7 @@ github.com/santhosh-tekuri/jsonschema/v6/kind
 github.com/sassoftware/go-rpmutils
 github.com/sassoftware/go-rpmutils/cpio
 github.com/sassoftware/go-rpmutils/fileutil
-# github.com/sassoftware/relic/v8 v8.3.0
+# github.com/sassoftware/relic/v8 v8.3.1
 ## explicit; go 1.26.0
 github.com/sassoftware/relic/v8/lib/pkcs7
 github.com/sassoftware/relic/v8/lib/x509tools
@@ -3222,10 +3222,10 @@ golang.org/x/sys/plan9
 golang.org/x/sys/unix
 golang.org/x/sys/windows
 golang.org/x/sys/windows/registry
-# golang.org/x/term v0.48.0
+# golang.org/x/term v0.49.0
 ## explicit; go 1.26.0
 golang.org/x/term
-# golang.org/x/text v0.44.0
+# golang.org/x/text v0.45.0
 ## explicit; go 1.26.0
 golang.org/x/text/cases
 golang.org/x/text/currency
