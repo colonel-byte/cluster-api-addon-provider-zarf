@@ -53,7 +53,8 @@ const (
 	// component service names zarf's init orchestration switches on. Upstream's own published
 	// init packages are v1alpha1, which deploy through the SDK without starting anything.
 	initPackageRepository = registryHost + "/packages/init-slim"
-	initPackageVersion    = "v1.0.1"
+	// Must match initPackageVersion in magefiles/pkg/e2e/fixtures.go, which is what mirrors it.
+	initPackageVersion    = "v1.1.0"
 	initPackageName       = "init-slim"
 	signingKeySecretName  = "e2e-cosign-key"
 )

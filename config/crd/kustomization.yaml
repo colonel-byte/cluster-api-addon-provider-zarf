@@ -12,15 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# The move label rides on the CRDs because that is where clusterctl reads it: a pivot moves the
-# instances of every labeled CRD. Proxies are not re-derivable and must move; releases are, but
-# moving them avoids a re-deploy window - docs/dev/architecture.md §9.
+# Both labels ride on the CRDs because that is where clusterctl reads them. `clusterctl move` only
+# looks at CRDs carrying `clusterctl.cluster.x-k8s.io`, and force-moves every instance of the ones
+# that also carry `.../move`. `clusterctl init` adds the first label itself; setting it here makes
+# a `kubectl apply` or Zarf install move the same way, rather than silently leaving everything
+# behind. Proxies are owned by nothing, so without the move label they would stay; releases are
+# owned by their Cluster and would move regardless - docs/dev/architecture.md §9.
 ---
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 labels:
   - includeSelectors: false
     pairs:
+      clusterctl.cluster.x-k8s.io: ""
       clusterctl.cluster.x-k8s.io/move: ""
 resources:
   - bases/addons.colonel-byte.dev_clusterzarfpackageproxies.yaml

@@ -274,24 +274,52 @@ What still needs a person:
 
 ## Migrating a management cluster
 
-`clusterctl move` carries a `Cluster` to a new management cluster. It does not carry your `ZarfPackageProxy` objects, and that is not a defect: a proxy is owned by nothing on purpose - it selects clusters by label and spans a fleet - so it is in no cluster's object graph and clusterctl has no reason to associate it with the cluster being moved. The `ZarfPackageRelease` objects do not survive either; they are owner-referenced to the `Cluster`, so Kubernetes garbage-collects them when the move deletes the source `Cluster` at the end.
+`clusterctl move` carries your `ZarfPackageProxy` and `ZarfPackageRelease` objects to the new management cluster along with the `Cluster`, whichever way the provider was installed - `clusterctl init`, the Cluster API Operator, `kubectl apply`, or the Zarf `addon-provider` component. It does not carry what they point at, and it does not carry status.
 
-What is left untouched is the part that matters. **Zarf's record of what is deployed lives on the workload cluster, not on the management cluster**, so a migration loses bookkeeping, not state. Verified by moving one: the deployed content and `zarf-package-<name>` secrets are exactly as they were.
+**Zarf's record of what is deployed lives on the workload cluster, not on the management cluster**, so a migration moves bookkeeping, not state. Verified by moving one: the deployed content and `zarf-package-<name>` secrets are exactly as they were.
+
+What crosses, and what you have to arrange:
+
+| Object                                                                       | What `clusterctl move -n <namespace>` does with it                                                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `ZarfPackageProxy` in the namespace                                          | Moved, whether or not it selects a moving cluster                                                                   |
+| `ZarfPackageRelease`                                                         | Moved with its cluster, without its status                                                                          |
+| `ClusterZarfPackageProxy`                                                    | Copied: created on the target if it is not already there, and left on the source. Delete it there when you are done |
+| A Secret or ConfigMap a proxy references, in the namespace                   | Left behind unless it carries the label below                                                                       |
+| An external cluster's credential Secret                                      | Left behind unless it carries the label below                                                                       |
+| A Secret or ConfigMap in another namespace, the controller's included        | Left behind. Create it on the target yourself                                                                       |
+| The provider itself, its registry, and the management cluster's Zarf install | Not moved. The target needs its own                                                                                 |
+
+The label is `clusterctl.cluster.x-k8s.io/move`, set on the object:
+
+```sh
+kubectl -n <namespace> label secret <name> clusterctl.cluster.x-k8s.io/move=""
+```
+
+It belongs on everything a proxy in that namespace names - `signatureKeySecretRef`, `pullSecretRef`, `caBundleSecretRef`, `caBundleConfigMapRef`, every `valuesFrom` and `setFrom` source - and on the credential Secret of every external cluster. The `<cluster>-kubeconfig` Secret needs nothing; Cluster API owns it and it moves with the cluster. A reference that arrives with nothing behind it is not silent: the proxy reports it as a failed precondition, exactly as it would had you deleted the Secret.
 
 So the runbook is:
 
-1. `clusterctl move --to-kubeconfig=...` as normal. The clusters arrive.
-2. **Re-apply your proxies to the new management cluster.** They are declarations and should already be in Git, which is the whole reason this step is cheap.
-3. The controller re-stamps a release per matching cluster and converges.
+1. Install Cluster API and this provider on the target, at the versions the source runs.
+2. If any proxy uses `fromZarfState`, run `zarf init` on the target and push the same packages to its registry. That field reads the registry address, credentials and CA from the management cluster the controller is running on, so on the target it reads the target's.
+3. Label the Secrets and ConfigMaps above, and create on the target whatever a `ClusterZarfPackageProxy` reads from the controller's namespace.
+4. `clusterctl move -n <namespace> --to-kubeconfig=...`, once per namespace that holds clusters.
+5. The controller on the target converges the releases that arrived.
 
-Step 3 behaves differently by strategy, and it is worth knowing which you have:
+The source controller stands still while this happens. clusterctl pauses each `Cluster` before it touches anything, and the controller neither deploys to a paused cluster nor uninstalls from one, so the releases clusterctl deletes from the source are deleted without running `deletionPolicy: Delete`'s removal.
 
-| `spec.strategy` | What happens after the proxies are re-applied                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ApplyOnce`     | The rebuilt release probes the cluster, finds Zarf's existing record, and completes with reason `AdoptedExistingRecord`. Nothing re-runs    |
-| `Reconcile`     | The rebuilt release has no deploy history to compare against, so it deploys the declared digest again - a redeploy per cluster, not a no-op |
+**External clusters are outside what the pivot covers.** One has no `Cluster` for clusterctl to pause, so nothing holds the source controller while its release is moved, and the path is not tested. If you move one anyway, put the `cluster.x-k8s.io/paused` annotation on its credential Secret, or on the proxy, before you start - otherwise a `deletionPolicy: Delete` release can be uninstalled from the cluster as it leaves.
 
-That `Reconcile` row is the one to plan around. The redeploy is of the same digest, so it converges on the state the cluster is already in, but on a large fleet it is a burst of deploy Jobs and registry pulls immediately after a migration. One deploy Job runs per cluster at a time, so it is paced rather than simultaneous - but pace it further if that matters: move in batches, or re-apply the proxies in batches rather than all at once.
+Step 5 behaves differently by strategy, and it is worth knowing which you have:
+
+| `spec.strategy` | What happens when the release arrives                                                                                               |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `ApplyOnce`     | The release probes the cluster, finds Zarf's existing record, and completes with reason `AdoptedExistingRecord`. Nothing re-runs    |
+| `Reconcile`     | The release has no deploy history to compare against, so it deploys the declared digest again - a redeploy per cluster, not a no-op |
+
+That `Reconcile` row is the one to plan around. The redeploy is of the same digest, so it converges on the state the cluster is already in, but on a large fleet it is a burst of deploy Jobs and registry pulls immediately after a migration. One deploy Job runs per cluster at a time, so it is paced rather than simultaneous - but pace it further if that matters by moving one namespace at a time.
+
+One more thing status carried: the digest each proxy had pinned. The target resolves the tag afresh, so if a tag was re-pushed since the source pinned it, the target pins the new content without raising `TagDrift`. Declare versions by digest, or check `status.resolvedDigest` on the source before you move.
 
 ## Checking where a cluster is
 
