@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	batchv1 "k8s.io/api/batch/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -35,15 +36,17 @@ import (
 // convergeDeploys walks each matched cluster's release through §6 steps 3, 5, and 6: the
 // ApplyOnce seed check, the init-first eligibility gate, the one-Job-per-cluster rule, and
 // finally the deploy Job itself. Finished Jobs are the status-plumbing pass's concern; this one
-// only decides whether a Job may start.
-func (r *ZarfPackageProxyReconciler) convergeDeploys(ctx context.Context, proxy *addonsv1alpha1.ZarfPackageProxy, matched []clusterv1.Cluster) error {
+// only decides whether a Job may start. The returned duration, when non-zero, asks for a requeue
+// - the failed-deploy retry timer.
+func (r *ZarfPackageProxyReconciler) convergeDeploys(ctx context.Context, proxy *addonsv1alpha1.ZarfPackageProxy, matched []clusterv1.Cluster) (time.Duration, error) {
 	log := ctrl.LoggerFrom(ctx)
+	var retry time.Duration
 
 	for i := range matched {
 		cluster := &matched[i]
 		release, err := r.findRelease(ctx, client.ObjectKeyFromObject(proxy), cluster)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if release == nil {
 			continue
@@ -59,14 +62,18 @@ func (r *ZarfPackageProxyReconciler) convergeDeploys(ctx context.Context, proxy 
 		}
 		if stamped != nil {
 			if _, err := r.EnsureDeployJob(ctx, stamped); err != nil {
-				return err
+				return 0, err
 			}
 		}
 		if err := r.patchStatus(ctx, release, before); err != nil {
-			return err
+			return 0, err
+		}
+		// The timer behind retryFailedJob: nothing else wakes a proxy whose Job sits failed.
+		if release.Status.Phase == addonsv1alpha1.PhaseFailed {
+			retry = deployRetryDelay
 		}
 	}
-	return nil
+	return retry, nil
 }
 
 func workersReady(cluster *clusterv1.Cluster) bool {
@@ -355,10 +362,13 @@ func (r *ZarfPackageProxyReconciler) convergeStages(ctx context.Context, proxy *
 				}
 				release.Status.Phase = addonsv1alpha1.PhaseFailed
 				setReady(metav1.ConditionFalse, addonsv1alpha1.ReasonDeployFailed, message)
-				// Edit-to-retry, the single-package rule: a failed stage holds the sequence
-				// until its spec changes, at which point the stale Job is deleted and the walk
-				// re-runs it. A failed ApplyOnce stage never applied, so re-running it on an
-				// edit re-attempts the seed rather than re-executing applied work.
+				// The single-package rule: a failed stage holds the sequence until its Job is
+				// deleted - by the retry timer, or at once when its spec changes - and the walk
+				// re-runs it. A failed ApplyOnce stage never applied, so re-running it
+				// re-attempts the seed rather than re-executing applied work.
+				if err := r.retryFailedJob(ctx, job); err != nil {
+					return nil, err
+				}
 				if desired != "" && job.Annotations[specHashAnnotation] != desired {
 					propagation := metav1.DeletePropagationBackground
 					if err := r.Delete(ctx, job, &client.DeleteOptions{PropagationPolicy: &propagation}); err != nil && !apierrors.IsNotFound(err) {
@@ -546,7 +556,12 @@ func (r *ZarfPackageProxyReconciler) convergeInit(ctx context.Context, proxy *ad
 				"the init Job is deploying the init package")
 			return nil, nil
 		}
-		return nil, r.absorbFinishedInitJob(ctx, release, existing)
+		if err := r.absorbFinishedInitJob(ctx, release, existing); err != nil {
+			return nil, err
+		}
+		// Safe to retry here and only here: the cluster has no zarf state, so a fresh init
+		// Job is what the next pass stamps. settleInitJob's failed-with-state hold is not.
+		return nil, r.retryFailedJob(ctx, existing)
 	case !apierrors.IsNotFound(err):
 		return nil, err
 	}

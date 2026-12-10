@@ -19,6 +19,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"strings"
+	"time"
 
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -40,6 +41,28 @@ import (
 // Delete-and-recreate rather than generation-suffixed names, so the one-Job-per-cluster listing
 // and the <release>-deploy lookup stay single-valued.
 const specHashAnnotation = "addons.colonel-byte.dev/spec-hash"
+
+// deployRetryDelay paces re-running a failed deploy, stage, or init Job.
+// shortcut: a fixed interval rather than exponential backoff, and no attempt cap; each retry
+// re-pulls the package, so add a counter in status and back off if a hopeless deploy
+// re-pulling every five minutes ever matters in practice.
+const deployRetryDelay = 5 * time.Minute
+
+// retryFailedJob deletes a failed Job once deployRetryDelay has passed since it failed, so the
+// next pass stamps a fresh attempt; the Job's deletion event is what triggers that pass. A Job
+// that did not fail is left alone. The release keeps reporting the failure until the retry
+// starts.
+func (r *ZarfPackageProxyReconciler) retryFailedJob(ctx context.Context, job *batchv1.Job) error {
+	for _, c := range job.Status.Conditions {
+		if c.Type != batchv1.JobFailed || c.Status != corev1.ConditionTrue || time.Since(c.LastTransitionTime.Time) < deployRetryDelay {
+			continue
+		}
+		ctrl.LoggerFrom(ctx).Info("retrying a failed Job", "job", job.Name, "failedAt", c.LastTransitionTime)
+		propagation := metav1.DeletePropagationBackground
+		return client.IgnoreNotFound(r.Delete(ctx, job, &client.DeleteOptions{PropagationPolicy: &propagation}))
+	}
+	return nil
+}
 
 // specHash hashes one file of the release's current rendered deploy-spec Secret - fileName is
 // deployspec.FileName for a deploy Job, deployspec.InitFileName for an init Job. Empty when the
@@ -78,6 +101,10 @@ func (r *ZarfPackageProxyReconciler) absorbFinishedJob(ctx context.Context, prox
 			Reason:  addonsv1alpha1.ReasonDeployFailed,
 			Message: message,
 		})
+		// A failed ApplyOnce seed never applied, so re-attempting it re-executes nothing.
+		if err := r.retryFailedJob(ctx, job); err != nil {
+			return err
+		}
 	} else {
 		reason := addonsv1alpha1.ReasonDeployed
 		release.Status.Phase = addonsv1alpha1.PhaseDeployed
@@ -111,7 +138,7 @@ func (r *ZarfPackageProxyReconciler) absorbFinishedJob(ctx context.Context, prox
 	}
 
 	// Staleness: an edit re-rendered the spec after this Job was stamped. Reconcile releases
-	// redeploy - a failed Job also re-runs on an edit, which is the retry story for now.
+	// redeploy - a failed Job also re-runs on an edit, ahead of retryFailedJob's timer.
 	// ApplyOnce never re-executes, so its finished Job stays as the record of the run.
 	if proxy.Spec.Strategy == addonsv1alpha1.StrategyApplyOnce {
 		return nil
@@ -132,7 +159,8 @@ func (r *ZarfPackageProxyReconciler) absorbFinishedJob(ctx context.Context, prox
 // status record (the zarf-state secret is the record); landing here with one means the init
 // package completed without creating state, and the release holds rather than churning fresh
 // init Jobs. Failure surfaces on Ready as InitFailed. Either way the Job stays until the init
-// spec changes: edit-to-retry, absorbFinishedJob's exact staleness rule.
+// spec changes - absorbFinishedJob's exact staleness rule - or, for a failure on a cluster that
+// still has no zarf state, until the caller's retryFailedJob timer deletes it.
 func (r *ZarfPackageProxyReconciler) absorbFinishedInitJob(ctx context.Context, release *addonsv1alpha1.ZarfPackageRelease, job *batchv1.Job) error {
 	log := ctrl.LoggerFrom(ctx)
 

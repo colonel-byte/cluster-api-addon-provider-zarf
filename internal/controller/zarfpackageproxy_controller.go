@@ -175,8 +175,12 @@ func (r *ZarfPackageProxyReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		if err := r.writeDeploySpecs(ctx, proxy, active); err != nil {
 			return ctrl.Result{}, err
 		}
-		if err := r.convergeDeploys(ctx, proxy, active); err != nil {
+		deployRetry, err := r.convergeDeploys(ctx, proxy, active)
+		if err != nil {
 			return ctrl.Result{}, err
+		}
+		if deployRetry > 0 && (requeueAfter == 0 || deployRetry < requeueAfter) {
+			requeueAfter = deployRetry
 		}
 	}
 
@@ -205,7 +209,7 @@ func (r *ZarfPackageProxyReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	if err := r.patchProxyStatus(ctx, proxy, before); err != nil {
 		return ctrl.Result{}, err
 	}
-	// Non-zero only under the follow-tag annotation: the timer that re-resolves the tag.
+	// Non-zero for a timer: the follow-tag re-resolve, or a failed removal or deploy retry.
 	return ctrl.Result{RequeueAfter: requeueAfter}, nil
 }
 
