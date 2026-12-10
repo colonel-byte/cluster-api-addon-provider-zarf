@@ -306,7 +306,9 @@ So the runbook is:
 4. `clusterctl move -n <namespace> --to-kubeconfig=...`, once per namespace that holds clusters.
 5. The controller on the target converges the releases that arrived.
 
-The source controller stands still while this happens. clusterctl pauses each `Cluster` before it touches anything, and the controller neither deploys to a paused cluster nor uninstalls from one, so the releases clusterctl deletes from the source are deleted without running `deletionPolicy: Delete`'s removal. To hold a proxy yourself - an external cluster has no `Cluster` for clusterctl to pause - put the `cluster.x-k8s.io/paused` annotation on the proxy, or on that cluster's credential Secret.
+The source controller stands still while this happens. clusterctl pauses each `Cluster` before it touches anything, and the controller neither deploys to a paused cluster nor uninstalls from one, so the releases clusterctl deletes from the source are deleted without running `deletionPolicy: Delete`'s removal.
+
+**External clusters are outside what the pivot covers.** One has no `Cluster` for clusterctl to pause, so nothing holds the source controller while its release is moved, and the path is not tested. If you move one anyway, put the `cluster.x-k8s.io/paused` annotation on its credential Secret, or on the proxy, before you start - otherwise a `deletionPolicy: Delete` release can be uninstalled from the cluster as it leaves.
 
 Step 5 behaves differently by strategy, and it is worth knowing which you have:
 
