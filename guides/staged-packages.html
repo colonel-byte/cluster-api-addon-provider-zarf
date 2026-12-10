@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-5b046c68.js";
+            window.path_to_searchindex_js = "../searchindex-2f5996c3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -345,7 +345,7 @@ kubectl get zarfpackagereleases -o wide        # per cluster: Phase, Applied/Sta
 <tr><td><code>WaitingForStageSpec</code></td><td>A stage’s package has not resolved; the proxy’s <code>PackageResolved</code> condition says why</td></tr>
 <tr><td><code>StageListDiverged</code></td><td>The declared list diverges from this cluster’s applied <code>ApplyOnce</code> history; the message names where</td></tr>
 <tr><td><code>RegistryModeMismatch</code></td><td>The declared <code>init.registry.mode</code> contradicts the mode the cluster’s zarf-state records; another proxy or an earlier init owns it</td></tr>
-<tr><td><code>DeployFailed</code></td><td>A stage’s Job failed; the message carries the pod’s error, and editing that stage retries it</td></tr>
+<tr><td><code>DeployFailed</code></td><td>A stage’s Job failed; the message carries the pod’s error. Retried five minutes later, or at once on an edit to that stage</td></tr>
 </tbody>
 </table>
 </div>

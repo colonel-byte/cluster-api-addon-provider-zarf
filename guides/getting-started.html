@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-5b046c68.js";
+            window.path_to_searchindex_js = "../searchindex-2f5996c3.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -427,6 +427,24 @@ kubectl create configmap registry-ca --from-file=ca.crt=internal-ca.crt
 <p>The release says this only while the two disagree. An <code>ApplyOnce</code> release whose declared version is the one it was seeded with keeps whatever reason recorded how it completed - <code>AdoptedExistingRecord</code>, for a cluster whose package Zarf had already deployed before the proxy existed.</p>
 <p>The proxy still re-resolves and re-pins the new version, so <code>status.resolvedDigest</code> moves while the clusters keep what they were seeded with. If you want the new version on those clusters, either switch the proxy to <code>Reconcile</code> or remove zarf’s deployed-package record on the cluster deliberately.</p>
 <p>Deleting a workload <code>Cluster</code> never waits on any of this. A cluster being torn down is infrastructure going away, so the controller drops its removal work rather than blocking the teardown on a cluster that can no longer answer.</p>
+<h2 id="pausing"><a class="header" href="#pausing">Pausing</a></h2>
+<p>To make the controller stand still, use Cluster API’s own pause. There is no pause field on the proxy.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>What you pause</th><th>How</th><th>What stops</th></tr>
+</thead>
+<tbody>
+<tr><td>One cluster</td><td><code>spec.paused: true</code> on the <code>Cluster</code>, or the annotation below on it</td><td>Everything every proxy would do toward that cluster</td></tr>
+<tr><td>One external cluster</td><td>The annotation below on its credential Secret</td><td>Everything every proxy would do toward that cluster</td></tr>
+<tr><td>One proxy, everywhere</td><td>The annotation below on the proxy</td><td>Everything that proxy does, including finishing a deletion</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-sh">kubectl annotate zarfpackageproxy my-app cluster.x-k8s.io/paused=""    # pause
+kubectl annotate zarfpackageproxy my-app cluster.x-k8s.io/paused-      # resume
+</code></pre>
+<p>A paused cluster still counts as matched, so <code>status.matchingClusters</code> and the cluster counts do not change. What stops is the acting: no release is created or deleted, no deploy or removal Job is started, and a release deleted meanwhile waits rather than uninstalling. A Job that was already running when the pause landed runs to completion, and its result is picked up on resume. <code>clusterctl move</code> pauses each <code>Cluster</code> it moves, which is what keeps a migration from uninstalling anything - see <a href="bootstrap-order.html#migrating-a-management-cluster">Migrating a management cluster</a>.</p>
 <h2 id="updating-a-package"><a class="header" href="#updating-a-package">Updating a package</a></h2>
 <p>Edit <code>spec.package.version</code>. The controller re-resolves, re-verifies, and redeploys, and <code>status.resolvedDigest</code> moves to the new digest.</p>
 <p>It will not move on its own. If someone re-pushes the same tag with different content, the proxy raises <code>TagDrift</code> with reason <code>TagContentChanged</code>, keeps running the digest it pinned, and waits for you - because a tag that changed under you is news, not an instruction.</p>
