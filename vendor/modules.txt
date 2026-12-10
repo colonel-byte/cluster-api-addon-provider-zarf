@@ -1216,7 +1216,7 @@ github.com/diskfs/go-diskfs/util/timestamp
 # github.com/distribution/reference v0.6.0
 ## explicit; go 1.20
 github.com/distribution/reference
-# github.com/docker/cli v29.10.1+incompatible
+# github.com/docker/cli v29.10.2+incompatible
 ## explicit
 github.com/docker/cli/cli/command
 github.com/docker/cli/cli/config
@@ -2138,7 +2138,7 @@ github.com/moby/sys/atomicwriter
 ## explicit; go 1.24
 github.com/moby/sys/mountinfo
 github.com/moby/sys/mountinfo/internal/sys
-# github.com/moby/sys/sequential v0.7.0
+# github.com/moby/sys/sequential v0.8.0
 ## explicit; go 1.24.0
 github.com/moby/sys/sequential
 # github.com/moby/sys/signal v0.7.1
