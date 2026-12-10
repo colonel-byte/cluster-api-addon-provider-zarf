@@ -99,6 +99,12 @@ func (r *ZarfPackageProxyReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return ctrl.Result{}, err
 	}
 
+	// A paused proxy is left exactly as it is, deletion included (pause.go).
+	if paused(proxy) {
+		log.Info("proxy is paused; skipping")
+		return ctrl.Result{}, nil
+	}
+
 	// A deleting proxy only winds down: no resolution, no stamping - §8B's wait for its
 	// releases to finalize, then letting the proxy go.
 	if !proxy.DeletionTimestamp.IsZero() {
@@ -158,13 +164,18 @@ func (r *ZarfPackageProxyReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		if err := r.stampReleases(ctx, proxy, matched); err != nil {
 			return ctrl.Result{}, err
 		}
-		if err := r.applyDependencyVerdicts(ctx, proxy, matched); err != nil {
+		// Paused clusters still count as matched - status and the roll-up below - but
+		// nothing is written or run toward them (pause.go).
+		active := slices.DeleteFunc(slices.Clone(matched), func(cluster clusterv1.Cluster) bool {
+			return clusterPaused(&cluster)
+		})
+		if err := r.applyDependencyVerdicts(ctx, proxy, active); err != nil {
 			return ctrl.Result{}, err
 		}
-		if err := r.writeDeploySpecs(ctx, proxy, matched); err != nil {
+		if err := r.writeDeploySpecs(ctx, proxy, active); err != nil {
 			return ctrl.Result{}, err
 		}
-		if err := r.convergeDeploys(ctx, proxy, matched); err != nil {
+		if err := r.convergeDeploys(ctx, proxy, active); err != nil {
 			return ctrl.Result{}, err
 		}
 	}
