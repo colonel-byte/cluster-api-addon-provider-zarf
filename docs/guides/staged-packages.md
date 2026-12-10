@@ -177,4 +177,4 @@ Holds you may see and what they mean:
 | `WaitingForStageSpec`  | A stage's package has not resolved; the proxy's `PackageResolved` condition says why                                              |
 | `StageListDiverged`    | The declared list diverges from this cluster's applied `ApplyOnce` history; the message names where                               |
 | `RegistryModeMismatch` | The declared `init.registry.mode` contradicts the mode the cluster's zarf-state records; another proxy or an earlier init owns it |
-| `DeployFailed`         | A stage's Job failed; the message carries the pod's error, and editing that stage retries it                                      |
+| `DeployFailed`         | A stage's Job failed; the message carries the pod's error. Retried five minutes later, or at once on an edit to that stage        |

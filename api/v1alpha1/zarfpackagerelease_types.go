@@ -95,7 +95,8 @@ const (
 	// cluster that had no zarf state - §6 step 5's auto-init deploy path.
 	ReasonInitializing = "Initializing"
 	// ReasonInitFailed is Ready: False - the init Job failed; the message carries the error the
-	// pod reported. Retry is edit-to-retry via the init spec, the same stance as deploys.
+	// pod reported. Retried on a timer while the cluster has no zarf state, or at once on an edit
+	// to the init spec; a failed init that left zarf state holds until that edit.
 	ReasonInitFailed = "InitFailed"
 	// ReasonAdoptedExistingRecord means an ApplyOnce release found the package's
 	// deployed-package record already on the cluster and completed without deploying (§3).

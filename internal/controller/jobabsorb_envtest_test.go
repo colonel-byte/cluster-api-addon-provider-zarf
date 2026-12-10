@@ -19,6 +19,7 @@ package controller
 import (
 	"context"
 	"testing"
+	"time"
 
 	zarfstate "github.com/zarf-dev/zarf/src/pkg/state"
 	batchv1 "k8s.io/api/batch/v1"
@@ -94,8 +95,8 @@ func finishJob(t *testing.T, c client.Client, job *batchv1.Job, result deploy.Re
 		job.Status.CompletionTime = &now
 	}
 	job.Status.Conditions = append(job.Status.Conditions,
-		batchv1.JobCondition{Type: interim, Status: corev1.ConditionTrue},
-		batchv1.JobCondition{Type: condition, Status: corev1.ConditionTrue},
+		batchv1.JobCondition{Type: interim, Status: corev1.ConditionTrue, LastTransitionTime: now},
+		batchv1.JobCondition{Type: condition, Status: corev1.ConditionTrue, LastTransitionTime: now},
 	)
 	if err := c.Status().Patch(ctx, job, client.MergeFrom(jobBefore)); err != nil {
 		t.Fatalf("patching the Job status: %v", err)
@@ -233,8 +234,12 @@ func TestJobAbsorption(t *testing.T) {
 		Package: "registry.internal/zarf/web-app@sha256:aaaa",
 		Error:   "helm install failed: context deadline exceeded",
 	}, batchv1.JobFailed)
-	if _, err := r.Reconcile(ctx, req); err != nil {
+	result, err := r.Reconcile(ctx, req)
+	if err != nil {
 		t.Fatalf("Reconcile after failure: %v", err)
+	}
+	if result.RequeueAfter != deployRetryDelay {
+		t.Fatalf("RequeueAfter = %s after a failed deploy, want the retry timer %s", result.RequeueAfter, deployRetryDelay)
 	}
 	if err := c.Get(ctx, releaseKey, release); err != nil {
 		t.Fatalf("re-reading the release: %v", err)
@@ -246,6 +251,31 @@ func TestJobAbsorption(t *testing.T) {
 	if ready == nil || ready.Reason != addonsv1alpha1.ReasonDeployFailed ||
 		ready.Message != "helm install failed: context deadline exceeded" {
 		t.Fatalf("Ready = %+v, want DeployFailed with the pod's error", ready)
+	}
+
+	// The failed Job is kept until the retry delay has passed, then replaced by a fresh one.
+	if err := c.Get(ctx, jobKey, job); err != nil {
+		t.Fatalf("the failed Job was not kept inside the retry delay: %v", err)
+	}
+	failedUID := job.UID
+	jobBefore := job.DeepCopy()
+	for i := range job.Status.Conditions {
+		job.Status.Conditions[i].LastTransitionTime = metav1.NewTime(time.Now().Add(-deployRetryDelay))
+	}
+	if err := c.Status().Patch(ctx, job, client.MergeFrom(jobBefore)); err != nil {
+		t.Fatalf("backdating the failure: %v", err)
+	}
+	for range 2 {
+		if _, err := r.Reconcile(ctx, req); err != nil {
+			t.Fatalf("Reconcile after the retry delay: %v", err)
+		}
+	}
+	job = &batchv1.Job{}
+	if err := c.Get(ctx, jobKey, job); err != nil {
+		t.Fatalf("no retry Job after the delay: %v", err)
+	}
+	if job.UID == failedUID {
+		t.Fatal("the failed Job was not replaced after the retry delay")
 	}
 }
 
