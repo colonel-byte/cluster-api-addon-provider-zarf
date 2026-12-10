@@ -26,10 +26,13 @@ apiVersion: clusterctl.cluster.x-k8s.io/v1alpha3
 kind: Metadata
 releaseSeries:
   - major: 0 # x-release-please-major
-    minor: 8 # x-release-please-minor
+    minor: 9 # x-release-please-minor
     contract: v1beta2
   # The current series is deliberately listed again here: the duplicate is inert today, and is
   # what keeps this series mapped the moment release-please bumps the marked entry above it.
+  - major: 0
+    minor: 9
+    contract: v1beta2
   - major: 0
     minor: 8
     contract: v1beta2
