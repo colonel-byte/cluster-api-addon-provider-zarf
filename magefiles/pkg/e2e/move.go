@@ -27,13 +27,13 @@ import (
 // `clusterctl move` is how an operator migrates a management cluster, and it is the one
 // operation that acts on this provider's objects without going through its controller: clusterctl
 // reads them, pauses the Cluster, recreates them on the target, and deletes the originals. What
-// makes that work for a provider is the `clusterctl.cluster.x-k8s.io/move` label on its CRDs,
-// without which its objects are silently left behind - the cluster arrives and nothing it was
-// carrying does.
+// makes that work for a provider is two labels on its CRDs - `clusterctl.cluster.x-k8s.io`, so
+// clusterctl looks at the kind at all, and `clusterctl.cluster.x-k8s.io/move`, so it carries the
+// proxies nothing owns. Without them the cluster arrives and nothing it was carrying does.
 //
 // The pivot needs a second management cluster, with its own CAPI, CAPD and CAAPZ install, so it
-// is its own target rather than part of e2e:run. The default suite still guards the label on
-// every run through a dry run, which needs no target at all; this target is what proves the
+// is its own target rather than part of e2e:run. The default suite still guards both labels on
+// every run by reading the CRDs, which needs no target at all; this target is what proves the
 // whole motion.
 
 const moveTargetCluster = "caapz-e2e-target"
