@@ -287,6 +287,23 @@ The proxy still re-resolves and re-pins the new version, so `status.resolvedDige
 
 Deleting a workload `Cluster` never waits on any of this. A cluster being torn down is infrastructure going away, so the controller drops its removal work rather than blocking the teardown on a cluster that can no longer answer.
 
+## Pausing
+
+To make the controller stand still, use Cluster API's own pause. There is no pause field on the proxy.
+
+| What you pause        | How                                                                 | What stops                                                 |
+| --------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------- |
+| One cluster           | `spec.paused: true` on the `Cluster`, or the annotation below on it | Everything every proxy would do toward that cluster        |
+| One external cluster  | The annotation below on its credential Secret                       | Everything every proxy would do toward that cluster        |
+| One proxy, everywhere | The annotation below on the proxy                                   | Everything that proxy does, including finishing a deletion |
+
+```sh
+kubectl annotate zarfpackageproxy my-app cluster.x-k8s.io/paused=""    # pause
+kubectl annotate zarfpackageproxy my-app cluster.x-k8s.io/paused-      # resume
+```
+
+A paused cluster still counts as matched, so `status.matchingClusters` and the cluster counts do not change. What stops is the acting: no release is created or deleted, no deploy or removal Job is started, and a release deleted meanwhile waits rather than uninstalling. A Job that was already running when the pause landed runs to completion, and its result is picked up on resume. `clusterctl move` pauses each `Cluster` it moves, which is what keeps a migration from uninstalling anything - see [Migrating a management cluster](bootstrap-order.md#migrating-a-management-cluster).
+
 ## Updating a package
 
 Edit `spec.package.version`. The controller re-resolves, re-verifies, and redeploys, and `status.resolvedDigest` moves to the new digest.

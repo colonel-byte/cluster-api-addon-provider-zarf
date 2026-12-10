@@ -68,6 +68,13 @@ func (r *ZarfPackageProxyReconciler) finalizeReleases(ctx context.Context, proxy
 
 	var requeue time.Duration
 	for _, release := range releases {
+		// A paused target's release keeps whatever finalizers it has and runs no removal:
+		// clusterctl strips them on purpose mid-move, and re-adding one uninstalls (pause.go).
+		if held, err := r.releaseHeld(ctx, release); err != nil {
+			return 0, err
+		} else if held {
+			continue
+		}
 		if release.DeletionTimestamp.IsZero() {
 			changed := controllerutil.RemoveFinalizer(release, addonsv1alpha1.FinalizerRemoval)
 			if owed {
@@ -131,6 +138,12 @@ func (r *ZarfPackageProxyReconciler) finalizeProxy(ctx context.Context, proxy *a
 	}
 	for _, release := range releases {
 		if !release.DeletionTimestamp.IsZero() {
+			continue
+		}
+		// Left alone while its target is paused; the proxy waits on it below.
+		if held, err := r.releaseHeld(ctx, release); err != nil {
+			return 0, err
+		} else if held {
 			continue
 		}
 		if err := r.Delete(ctx, release); err != nil && !apierrors.IsNotFound(err) {

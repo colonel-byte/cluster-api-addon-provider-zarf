@@ -66,6 +66,11 @@ func (r *ZarfPackageProxyReconciler) stampReleases(ctx context.Context, proxy *a
 			delete(existing, cluster.Namespace+"/"+cluster.Name)
 			continue
 		}
+		if clusterPaused(&cluster) {
+			// Neither stamped nor un-matched while paused (pause.go).
+			delete(existing, cluster.Namespace+"/"+cluster.Name)
+			continue
+		}
 		if _, ok := existing[cluster.Namespace+"/"+cluster.Name]; ok {
 			delete(existing, cluster.Namespace+"/"+cluster.Name)
 			continue
