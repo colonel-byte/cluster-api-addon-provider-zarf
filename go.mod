@@ -218,7 +218,7 @@ require (
 	github.com/fluxcd/cli-utils v1.5.0 // indirect
 	github.com/fluxcd/pkg/apis/acl v0.12.0 // indirect
 	github.com/fluxcd/pkg/apis/meta v1.40.0 // indirect
-	github.com/fluxcd/source-controller/api v1.10.2 // indirect
+	github.com/fluxcd/source-controller/api v1.10.3 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/fvbommel/sortorder v1.2.1 // indirect
 	github.com/fxamacker/cbor/v2 v2.10.0 // indirect
