@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.9.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.8.3...v0.9.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **controller:** scope reach by proxy kind and drop the namespace flags ([#559](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/559))
+* **api:** add the cluster-scoped ClusterZarfPackageProxy kind ([#558](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/558))
+
+### Features
+
+* **api:** add the cluster-scoped ClusterZarfPackageProxy kind ([#558](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/558)) ([ce8eae1](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/ce8eae1f67f56b53ec7b78f8dd7f0d85d6be961e))
+* **controller:** scope reach by proxy kind and drop the namespace flags ([#559](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/559)) ([147d1bc](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/147d1bc74d6cd87986e2399404cc837e38daa1ad))
+
+
+### Bug Fixes
+
+* **deps:** update golang ([#571](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/571)) ([12f4b87](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/12f4b87cd80f93fd5d24ae97b627e89c8e85dbbd))
+
+
+### Miscellaneous
+
+* **deps:** update aws ([#545](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/545)) ([8abab50](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/8abab50e27df8bcb54a48b1b68ebc1df62ee67d0))
+* **deps:** update aws ([#565](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/565)) ([a456eda](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/a456eda1d67f9ea3a6f22c78bb8cde188104cdcf))
+* **deps:** update cgr.dev/chainguard/bash:latest docker digest to 4201ac4 ([#552](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/552)) ([01c8471](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/01c8471204dbeb70b493121c9bc8e8d2952259e0))
+* **deps:** update cgr.dev/chainguard/bash:latest docker digest to 8f3c512 ([#563](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/563)) ([cc0a9a5](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/cc0a9a509bf1e3f3319b4f576ec76494f97bb897))
+* **deps:** update cgr.dev/chainguard/wolfi-base:latest docker digest to d755c5d ([#564](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/564)) ([d355bd2](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/d355bd2ddfbe6ce0f7b4759644b7a79a7cc1169e))
+* **deps:** update dependency kubernetes-sigs/cluster-api to v1.15.0 ([#548](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/548)) ([b9e46eb](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/b9e46ebdd3191e19c733af9709bb2ff50d87e9e4))
+* **deps:** update github.com/tailscale/hujson digest to 91791f5 ([#544](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/544)) ([6c0232c](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/6c0232cde3024779f863e0d88f50183dd56f9bf7))
+* **deps:** update github/codeql-action action to v4.39.6 ([#553](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/553)) ([0b80b00](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/0b80b003db65bbed8a8c995d68675fc0ce13dbb7))
+* **deps:** update golang ([#549](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/549)) ([20e8c82](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/20e8c828c46cb1a39b958caba76c5f4a1b5a3d3a))
+* **deps:** update google ([#550](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/550)) ([2c88cdc](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/2c88cdc398d6384967fc56afac6a4678c5c3268a))
+* **deps:** update googleapis/release-please-action action to v5.0.1 ([#534](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/534)) ([caebba8](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/caebba817fbc006ba23e28652d4afa97f3f44816))
+* **deps:** update googleapis/release-please-action action to v5.0.2 ([#572](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/572)) ([02ffb8f](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/02ffb8f3221c6c8594dc592ae3731944d69bc67f))
+* **deps:** update module github.com/docker/docker-credential-helpers to v0.9.14 ([#554](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/554)) ([84cff25](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/84cff2586bd2a5216f8f868283366d5e77a5c177))
+* **deps:** update module github.com/google/gnostic-models to v0.7.3 ([#566](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/566)) ([0bb0a92](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/0bb0a92db89c7fb6fb034dd28d85e1e917379f86))
+* **deps:** update module github.com/gpustack/gguf-parser-go to v0.30.0 ([#569](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/569)) ([7f9f225](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/7f9f2254e88fbc434fef402af32e48dd590129c1))
+* **deps:** update module github.com/lithammer/fuzzysearch to v1.1.9 ([#546](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/546)) ([37a5c4c](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/37a5c4cf03d8889d1103d5ab5c08e4636ef5a547))
+* **deps:** update module github.com/mattn/go-runewidth to v0.0.32 ([#547](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/547)) ([18ea1fc](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/18ea1fc174091f6cedbe2b588ba019fc73c1cdc8))
+* **deps:** update module github.com/open-policy-agent/opa to v1.23.1 ([#555](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/555)) ([473be53](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/473be534431449dfaecb5b09fd39142235df7d80))
+* **deps:** update module github.com/open-policy-agent/opa to v1.23.2 ([#567](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/567)) ([f5a247d](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/f5a247d7ad5386ae17550e1d78d0a8504b14804c))
+* **deps:** update module github.com/sassoftware/relic/v8 to v8.3.1 ([#568](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/568)) ([57e3004](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/57e3004590c37e78e116c82726d201d197a05a71))
+* **deps:** update module go.opentelemetry.io/proto/otlp to v1.12.0 ([#570](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/570)) ([c30d324](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/c30d324b5802446e57d2715bcc7541469711a912))
+* **deps:** update module golang.org/x/sys to v0.51.0 ([#557](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/557)) ([bf0465d](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/bf0465def19ddd7b5d2fec82bd1f791f91debe70))
+* **deps:** update module google.golang.org/grpc to v1.85.1 ([#556](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/556)) ([11669d3](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/11669d3e3fdff2137c5c6026b5a971d40fcd2e03))
+
 ## [0.8.3](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.8.2...v0.8.3) (2026-12-08)
 
 
