@@ -13,7 +13,7 @@
       "type": "object"
     },
     "spec": {
-      "description": "spec is the desired state of ClusterZarfPackageProxy.",
+      "description": "spec is the desired state of ClusterZarfPackageProxy.\nThe rule sits on spec, not the object, so that a write leaving spec alone - a status\npatch, a finalizer - still passes on an object v0.9.0 stored with the stamped kind.",
       "properties": {
         "architecture": {
           "description": "architecture selects the platform of every package this proxy resolves and deploys - the\nmain package, the init package, and every staged package. Empty means amd64. The target\nclusters' architecture, not the management cluster's: the deploy Job pulls this platform\nof the package's multi-arch index and ships its images to the matched clusters. Changing\nit re-pins every digest and redeploys everywhere. A mixed-architecture fleet takes two\nproxies: label the Clusters by architecture and give each proxy a clusterSelector\nmatching one of them.",
@@ -101,13 +101,13 @@
         "dependsOn": {
           "description": "dependsOn names other objects in the same namespace whose releases must be Deployed (or\nCompleted, for ApplyOnce) on a cluster before this package deploys there. An entry refers\nby name, or by label selector with a matchPolicy of Any or All.",
           "items": {
-            "description": "DependencyReference names one object this package waits for, by name or by label selector.\nAlways among the referring object's own peers - a ZarfPackageProxy's namespace, or the\nClusterZarfPackageProxies for one of those: unlike the secret references, a dependency\ncarries no namespace field, because a dependency graph spanning namespaces or kinds is one no\nsingle author can read.",
+            "description": "DependencyReference names one object this package waits for, by name or by label selector.\nIt resolves among the referring object's own peers - a ZarfPackageProxy's namespace, or the\nClusterZarfPackageProxies for one of those - or, for kind ClusterZarfPackageProxy, among the\nClusterZarfPackageProxies. Unlike the secret references, a dependency carries no namespace\nfield, because a dependency graph spanning namespaces is one no single author can read.",
             "properties": {
               "kind": {
-                "default": "ZarfPackageProxy",
-                "description": "kind of the referenced object. Empty means ZarfPackageProxy, which on a\nClusterZarfPackageProxy reads as another ClusterZarfPackageProxy.",
+                "description": "kind of the referenced object. Empty means the referring object's own kind, so an entry\nnaming nothing else stays a single line. On a ZarfPackageProxy, ClusterZarfPackageProxy\nwaits for a cluster-scoped proxy's release on the same cluster. A\nClusterZarfPackageProxy cannot depend on a namespaced ZarfPackageProxy, and one naming\nthat kind is refused at admission.",
                 "enum": [
-                  "ZarfPackageProxy"
+                  "ZarfPackageProxy",
+                  "ClusterZarfPackageProxy"
                 ],
                 "type": "string"
               },
@@ -120,13 +120,13 @@
                 "type": "string"
               },
               "name": {
-                "description": "name of the referenced object, in this object's namespace. Exactly one of name and\nselector is declared.",
+                "description": "name of the referenced object, in this object's namespace unless kind is\nClusterZarfPackageProxy. Exactly one of name and selector is declared.",
                 "maxLength": 253,
                 "minLength": 1,
                 "type": "string"
               },
               "selector": {
-                "description": "selector selects the referenced objects by label, in this object's namespace - for a\ncapability provided by several proxies with disjoint clusterSelectors, such as one CSI\npackage per infrastructure backend. Exactly one of name and selector is declared.",
+                "description": "selector selects the referenced objects by label, among the same objects a name would\nresolve in - for a\ncapability provided by several proxies with disjoint clusterSelectors, such as one CSI\npackage per infrastructure backend. Exactly one of name and selector is declared.",
                 "properties": {
                   "matchExpressions": {
                     "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",
@@ -2970,6 +2970,10 @@
       ],
       "type": "object",
       "x-kubernetes-validations": [
+        {
+          "message": "a ClusterZarfPackageProxy cannot depend on a namespaced ZarfPackageProxy; omit kind or use ClusterZarfPackageProxy",
+          "rule": "!has(self.dependsOn) || self.dependsOn.all(d, !has(d.kind) || d.kind != 'ZarfPackageProxy')"
+        },
         {
           "message": "spec.set requires spec.package.api: v1alpha1; v1beta1 packages take spec.values",
           "rule": "!has(self.set) || (has(self.package) \u0026\u0026 has(self.package.api) \u0026\u0026 self.package.api == 'v1alpha1')"

@@ -18,6 +18,7 @@ package controller
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -34,8 +35,8 @@ import (
 )
 
 // newTestProxy creates a proxy selecting tier=edge clusters.
-// proxyRefs turns names into ZarfPackageProxy dependency references, which is what every
-// dependency in this suite is - the kind field exists for bundles, which do not exist yet.
+// proxyRefs turns names into dependency references of the default kind - a peer of the
+// referring proxy.
 func proxyRefs(names ...string) []addonsv1alpha1.DependencyReference {
 	refs := make([]addonsv1alpha1.DependencyReference, 0, len(names))
 	for _, name := range names {
@@ -98,6 +99,21 @@ func TestDependencyReferenceAdmission(t *testing.T) {
 			},
 		},
 		{
+			name: "the cluster proxy kind",
+			entry: addonsv1alpha1.DependencyReference{
+				Kind: addonsv1alpha1.DependencyKindClusterPackageProxy,
+				Name: "csi",
+			},
+		},
+		{
+			name: "a kind outside the enum",
+			entry: addonsv1alpha1.DependencyReference{
+				Kind: "ZarfPackageBundle",
+				Name: "csi",
+			},
+			invalid: true,
+		},
+		{
 			name: "a selector entry",
 			entry: addonsv1alpha1.DependencyReference{
 				Selector: selector,
@@ -152,6 +168,70 @@ func TestDependencyReferenceAdmission(t *testing.T) {
 			}
 			if !test.invalid && err != nil {
 				t.Fatalf("create: %v", err)
+			}
+		})
+	}
+}
+
+// TestClusterProxyDependencyKindAdmission drives the rule only a ClusterZarfPackageProxy
+// carries: it cannot name a namespaced ZarfPackageProxy, and an entry with no kind is stored
+// without one rather than stamped with a default the rule would then refuse.
+func TestClusterProxyDependencyKindAdmission(t *testing.T) {
+	c := envtest.Client(t)
+	ns := envtest.Namespace(t, c)
+
+	tests := []struct {
+		name    string
+		kind    addonsv1alpha1.DependencyKind
+		invalid bool
+	}{
+		{
+			name: "no kind",
+			kind: "",
+		},
+		{
+			name: "its own kind",
+			kind: addonsv1alpha1.DependencyKindClusterPackageProxy,
+		},
+		{
+			name:    "the namespaced kind",
+			kind:    addonsv1alpha1.DependencyKindPackageProxy,
+			invalid: true,
+		},
+	}
+
+	for i, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// Cluster-scoped objects outlive the test's namespace, so the name is unique to
+			// the run; the selector matches no Cluster.
+			proxy := &addonsv1alpha1.ClusterZarfPackageProxy{
+				ObjectMeta: metav1.ObjectMeta{Name: fmt.Sprintf("admission-%d-%s", i, ns)},
+				Spec: addonsv1alpha1.ZarfPackageProxySpec{
+					ClusterSelector: metav1.LabelSelector{MatchLabels: map[string]string{"test-run": ns}},
+					Package: &addonsv1alpha1.ZarfPackageSource{
+						Repository: "registry.internal/zarf/admission",
+						Version:    "1.0.0",
+					},
+					DependsOn: []addonsv1alpha1.DependencyReference{
+						{
+							Kind: test.kind,
+							Name: "csi",
+						},
+					},
+				},
+			}
+			err := c.Create(t.Context(), proxy)
+			if test.invalid {
+				if !apierrors.IsInvalid(err) {
+					t.Fatalf("create = %v, want an Invalid rejection", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("create: %v", err)
+			}
+			if got := proxy.Spec.DependsOn[0].Kind; got != test.kind {
+				t.Fatalf("stored kind = %q, want %q", got, test.kind)
 			}
 		})
 	}
@@ -244,6 +324,102 @@ func TestDependencyVerdicts(t *testing.T) {
 	csiRelease.Status.Phase = addonsv1alpha1.PhaseDeployed
 	if err := c.Status().Patch(t.Context(), csiRelease, client.MergeFrom(beforePhase)); err != nil {
 		t.Fatalf("unable to mark the csi release deployed: %v", err)
+	}
+	if got := verdict(t); got.Status != metav1.ConditionTrue || got.Reason != addonsv1alpha1.ReasonDependenciesSatisfied {
+		t.Fatalf("verdict = %s/%s, want True/%s", got.Status, got.Reason, addonsv1alpha1.ReasonDependenciesSatisfied)
+	}
+}
+
+// TestClusterProxyDependencyVerdicts drives the §5B verdict table for a ZarfPackageProxy waiting
+// on a ClusterZarfPackageProxy: absent, pending, deployed - and the release fan-out that carries
+// the cluster-scoped proxy's phase change to its namespaced dependent.
+func TestClusterProxyDependencyVerdicts(t *testing.T) {
+	c := envtest.Client(t)
+	ns := envtest.Namespace(t, c)
+
+	// Cluster-scoped objects outlive the test's namespace, so the name is unique to the run and
+	// the selector reaches only this run's Cluster.
+	fleet := "fleet-" + ns
+	cluster := &clusterv1.Cluster{
+		ObjectMeta: metav1.ObjectMeta{Name: "edge-1", Namespace: ns, Labels: map[string]string{"tier": "edge", "test-run": ns}},
+		Spec:       clusterv1.ClusterSpec{Paused: ptr.To(false)},
+	}
+	if err := c.Create(t.Context(), cluster); err != nil {
+		t.Fatalf("unable to create the Cluster: %v", err)
+	}
+	before := cluster.DeepCopy()
+	cluster.Status.Initialization = clusterv1.ClusterInitializationStatus{ControlPlaneInitialized: ptr.To(true)}
+	if err := c.Status().Patch(t.Context(), cluster, client.MergeFrom(before)); err != nil {
+		t.Fatalf("unable to mark the control plane initialized: %v", err)
+	}
+
+	newTestProxy(t, c, ns, "logging", []addonsv1alpha1.DependencyReference{
+		{
+			Kind: addonsv1alpha1.DependencyKindClusterPackageProxy,
+			Name: fleet,
+		},
+	})
+
+	r := &ZarfPackageProxyReconciler{Client: c, Namespace: ns}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: "logging"}}
+	verdict := func(t *testing.T) *metav1.Condition {
+		t.Helper()
+		if _, err := r.Reconcile(t.Context(), req); err != nil {
+			t.Fatalf("Reconcile: %v", err)
+		}
+		release := &addonsv1alpha1.ZarfPackageRelease{}
+		key := types.NamespacedName{Namespace: ns, Name: "logging-edge-1"}
+		if err := c.Get(t.Context(), key, release); err != nil {
+			t.Fatalf("unable to read the dependent release: %v", err)
+		}
+		condition := meta.FindStatusCondition(release.Status.Conditions, addonsv1alpha1.ConditionDependenciesSatisfied)
+		if condition == nil {
+			t.Fatal("no DependenciesSatisfied condition on the dependent release")
+		}
+		return condition
+	}
+
+	// The cluster-scoped proxy does not exist.
+	if got := verdict(t); got.Status != metav1.ConditionFalse || got.Reason != addonsv1alpha1.ReasonDependencyNotFound {
+		t.Fatalf("verdict = %s/%s, want False/%s", got.Status, got.Reason, addonsv1alpha1.ReasonDependencyNotFound)
+	}
+
+	// It exists and matches, but its release is pending.
+	if err := c.Create(t.Context(), &addonsv1alpha1.ClusterZarfPackageProxy{
+		ObjectMeta: metav1.ObjectMeta{Name: fleet},
+		Spec: addonsv1alpha1.ZarfPackageProxySpec{
+			ClusterSelector: metav1.LabelSelector{MatchLabels: map[string]string{"test-run": ns}},
+			Package: &addonsv1alpha1.ZarfPackageSource{
+				Repository: "registry.internal/zarf/fleet",
+				Version:    "1.0.0",
+			},
+		},
+	}); err != nil {
+		t.Fatalf("unable to create the cluster-scoped proxy: %v", err)
+	}
+	for range 2 {
+		if _, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: types.NamespacedName{Name: fleet}}); err != nil {
+			t.Fatalf("Reconcile the cluster-scoped proxy: %v", err)
+		}
+	}
+	if got := verdict(t); got.Status != metav1.ConditionFalse || got.Reason != addonsv1alpha1.ReasonWaitingForDependency {
+		t.Fatalf("verdict = %s/%s, want False/%s", got.Status, got.Reason, addonsv1alpha1.ReasonWaitingForDependency)
+	}
+
+	// Its release, in the Cluster's namespace, is what wakes the namespaced dependent.
+	fleetRelease := &addonsv1alpha1.ZarfPackageRelease{}
+	if err := c.Get(t.Context(), types.NamespacedName{Namespace: ns, Name: fleet + "-edge-1"}, fleetRelease); err != nil {
+		t.Fatalf("unable to read the cluster-scoped proxy's release: %v", err)
+	}
+	if got := r.releaseToProxies(t.Context(), fleetRelease); !slices.Contains(got, req) {
+		t.Fatalf("release fan-out = %v, want it to include %v", got, req)
+	}
+
+	// The release deploys; the dependent is satisfied.
+	beforePhase := fleetRelease.DeepCopy()
+	fleetRelease.Status.Phase = addonsv1alpha1.PhaseDeployed
+	if err := c.Status().Patch(t.Context(), fleetRelease, client.MergeFrom(beforePhase)); err != nil {
+		t.Fatalf("unable to mark the release deployed: %v", err)
 	}
 	if got := verdict(t); got.Status != metav1.ConditionTrue || got.Reason != addonsv1alpha1.ReasonDependenciesSatisfied {
 		t.Fatalf("verdict = %s/%s, want True/%s", got.Status, got.Reason, addonsv1alpha1.ReasonDependenciesSatisfied)

@@ -238,7 +238,10 @@ func (r *ZarfPackageProxyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			// with no release event to carry the news; this fan-out is what re-evaluates
 			// them. Creates and deletes pass too, label-less updates do not - the For watch
 			// already covers a proxy's own spec edits.
-			Watches(kind, own(r.proxyToDependents), builder.WithPredicates(predicate.LabelChangedPredicate{})).
+			// Both kinds, on both controllers: a ClusterZarfPackageProxy's labels also move
+			// it through the selectors of ZarfPackageProxies that depend on that kind.
+			Watches(&addonsv1alpha1.ZarfPackageProxy{}, own(r.proxyToDependents), builder.WithPredicates(predicate.LabelChangedPredicate{})).
+			Watches(&addonsv1alpha1.ClusterZarfPackageProxy{}, own(r.proxyToDependents), builder.WithPredicates(predicate.LabelChangedPredicate{})).
 			Watches(&clusterv1.Cluster{}, own(r.clusterToProxies)).
 			// Deploy Jobs route to the proxy whose release owns them, so completion is
 			// absorbed on the event rather than on resync.
@@ -404,8 +407,9 @@ func releaseToProxy(_ context.Context, obj client.Object) []reconcile.Request {
 	return []reconcile.Request{{NamespacedName: proxyKeyOf(release)}}
 }
 
-// proxyToDependents enqueues, for a proxy event, every peer of it carrying a selector-based
-// dependsOn entry. The map func cannot see the labels an update removed, so it over-enqueues
+// proxyToDependents enqueues, for a proxy event, every proxy carrying a selector-based dependsOn
+// entry that resolves where the event's proxy lives: its peers, and for a ClusterZarfPackageProxy
+// also the ZarfPackageProxies of every namespace selecting that kind. The map func cannot see the labels an update removed, so it over-enqueues
 // rather than matching the selector against the event object; reconciles are idempotent and
 // selector-based dependents are few. Name-based dependents are not enqueued - their verdicts
 // change only with the named proxy's releases, which releaseToProxies carries.
@@ -414,14 +418,21 @@ func (r *ZarfPackageProxyReconciler) proxyToDependents(ctx context.Context, obj 
 	if err != nil {
 		return nil
 	}
+	if obj.GetNamespace() == "" {
+		namespaced := &addonsv1alpha1.ZarfPackageProxyList{}
+		if err := r.List(ctx, namespaced); err != nil {
+			return nil
+		}
+		proxies = append(proxies, namespaced.Items...)
+	}
 	var requests []reconcile.Request
 	for i := range proxies {
 		proxy := &proxies[i]
-		if proxy.Name == obj.GetName() {
+		if client.ObjectKeyFromObject(proxy) == client.ObjectKeyFromObject(obj) {
 			continue
 		}
 		for _, entry := range proxy.Spec.DependsOn {
-			if entry.ProxyKind() && entry.Selector != nil {
+			if entry.ProxyKind() && entry.Selector != nil && dependencyNamespace(proxy, entry) == obj.GetNamespace() {
 				requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(proxy)})
 				break
 			}
@@ -431,8 +442,9 @@ func (r *ZarfPackageProxyReconciler) proxyToDependents(ctx context.Context, obj 
 }
 
 // releaseToProxies is releaseToProxy plus §5B's dependent fan-out: proxies whose dependsOn names
-// the release's proxy re-evaluate their verdicts on its phase changes. dependsOn resolves among
-// a proxy's peers, so dependents are found there.
+// the release's proxy re-evaluate their verdicts on its phase changes. Dependents are found among
+// the proxies reaching the release's namespace: a namespaced proxy's peers, and for a
+// ClusterZarfPackageProxy's release also the ZarfPackageProxies beside it that wait on that kind.
 func (r *ZarfPackageProxyReconciler) releaseToProxies(ctx context.Context, obj client.Object) []reconcile.Request {
 	requests := releaseToProxy(ctx, obj)
 	if len(requests) == 0 {
@@ -440,7 +452,7 @@ func (r *ZarfPackageProxyReconciler) releaseToProxies(ctx context.Context, obj c
 	}
 	own := requests[0].NamespacedName
 
-	proxies, err := r.listProxies(ctx, own.Namespace)
+	proxies, err := r.proxiesReaching(ctx, obj.GetNamespace())
 	if err != nil {
 		return requests
 	}
@@ -450,7 +462,7 @@ func (r *ZarfPackageProxyReconciler) releaseToProxies(ctx context.Context, obj c
 		if err != nil {
 			continue
 		}
-		if proxy.Name != own.Name && slices.Contains(dependencies, own.Name) {
+		if client.ObjectKeyFromObject(proxy) != own && slices.Contains(dependencies, own) {
 			requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(proxy)})
 		}
 	}

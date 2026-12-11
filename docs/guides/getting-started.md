@@ -189,7 +189,7 @@ A `Pending` release is the normal case worth understanding rather than worrying 
 | `WaitingForZarfState`    | The cluster is not Zarf-initialized. See [Bootstrap order](bootstrap-order.md) |
 | `WaitingForActiveDeploy` | Another deploy or removal Job holds that cluster's slot; one runs at a time    |
 | `WaitingForDependency`   | A `dependsOn` package has not deployed to this cluster yet                     |
-| `DependencyNotFound`     | A `dependsOn` entry names no proxy in this namespace - usually a typo          |
+| `DependencyNotFound`     | A `dependsOn` entry names no proxy of its kind - usually a typo                |
 
 Each deploy runs in its own Job rather than in the controller, so when something fails the pod's logs are the record:
 
@@ -252,7 +252,7 @@ spec:
 Three things are worth knowing before you use them:
 
 - **The CA is added to the system roots, not substituted for them.** A mirror sitting in front of a public registry keeps working.
-- **Every reference resolves in the proxy's own namespace.** One naming another namespace is refused, with reason `CrossNamespaceNotAllowed`. A `ClusterZarfPackageProxy` reads them from the controller's namespace instead, or from the namespace the reference names.
+- **Every reference resolves in the proxy's own namespace.** One naming another namespace is refused, with reason `CrossNamespaceNotAllowed`. A `ClusterZarfPackageProxy` reads them from the controller's namespace instead, or from the namespace the reference names. The exception is `dependsOn`, which may wait on a fleet-wide package with `kind: ClusterZarfPackageProxy`.
 - **`fromZarfState` supplies the credentials *and* the CA**, so naming it alongside `pullSecretRef` or either CA reference is refused by the API server rather than silently half-applied.
 
 The same fields exist on `spec.init.package`, and an init package in a different registry from the one it installs is a normal arrangement - so set them there too rather than assuming the main package's apply.

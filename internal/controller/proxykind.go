@@ -34,6 +34,22 @@ func clusterScoped(proxy *addonsv1alpha1.ZarfPackageProxy) bool {
 	return proxy.Namespace == ""
 }
 
+// dependencyNamespace is the namespace proxy's dependsOn entry resolves in: empty, meaning the
+// ClusterZarfPackageProxies, when the entry names that kind, and otherwise proxy's own - which
+// for a cluster-scoped proxy is empty too, so it can never reach a namespaced proxy.
+//
+// That last case also reads kind ZarfPackageProxy on a cluster-scoped proxy as a
+// ClusterZarfPackageProxy. Admission refuses that spelling now, but v0.9.0 stamped it as the
+// default on every entry, so objects stored then still carry it and keep resolving here.
+// TODO: drop this support in a later release and hold such an entry with a named error
+// instead, once stored v0.9.0 objects have had their kind removed or corrected.
+func dependencyNamespace(proxy *addonsv1alpha1.ZarfPackageProxy, entry addonsv1alpha1.DependencyReference) string {
+	if entry.Kind == addonsv1alpha1.DependencyKindClusterPackageProxy {
+		return ""
+	}
+	return proxy.Namespace
+}
+
 // refScope is where a set of references resolves by default, and whether they may name another
 // namespace - which only a ClusterZarfPackageProxy's may (docs/dev/architecture.md §2C).
 type refScope struct {

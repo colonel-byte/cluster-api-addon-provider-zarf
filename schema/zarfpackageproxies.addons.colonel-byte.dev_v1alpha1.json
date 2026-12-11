@@ -101,13 +101,13 @@
         "dependsOn": {
           "description": "dependsOn names other objects in the same namespace whose releases must be Deployed (or\nCompleted, for ApplyOnce) on a cluster before this package deploys there. An entry refers\nby name, or by label selector with a matchPolicy of Any or All.",
           "items": {
-            "description": "DependencyReference names one object this package waits for, by name or by label selector.\nAlways among the referring object's own peers - a ZarfPackageProxy's namespace, or the\nClusterZarfPackageProxies for one of those: unlike the secret references, a dependency\ncarries no namespace field, because a dependency graph spanning namespaces or kinds is one no\nsingle author can read.",
+            "description": "DependencyReference names one object this package waits for, by name or by label selector.\nIt resolves among the referring object's own peers - a ZarfPackageProxy's namespace, or the\nClusterZarfPackageProxies for one of those - or, for kind ClusterZarfPackageProxy, among the\nClusterZarfPackageProxies. Unlike the secret references, a dependency carries no namespace\nfield, because a dependency graph spanning namespaces is one no single author can read.",
             "properties": {
               "kind": {
-                "default": "ZarfPackageProxy",
-                "description": "kind of the referenced object. Empty means ZarfPackageProxy, which on a\nClusterZarfPackageProxy reads as another ClusterZarfPackageProxy.",
+                "description": "kind of the referenced object. Empty means the referring object's own kind, so an entry\nnaming nothing else stays a single line. On a ZarfPackageProxy, ClusterZarfPackageProxy\nwaits for a cluster-scoped proxy's release on the same cluster. A\nClusterZarfPackageProxy cannot depend on a namespaced ZarfPackageProxy, and one naming\nthat kind is refused at admission.",
                 "enum": [
-                  "ZarfPackageProxy"
+                  "ZarfPackageProxy",
+                  "ClusterZarfPackageProxy"
                 ],
                 "type": "string"
               },
@@ -120,13 +120,13 @@
                 "type": "string"
               },
               "name": {
-                "description": "name of the referenced object, in this object's namespace. Exactly one of name and\nselector is declared.",
+                "description": "name of the referenced object, in this object's namespace unless kind is\nClusterZarfPackageProxy. Exactly one of name and selector is declared.",
                 "maxLength": 253,
                 "minLength": 1,
                 "type": "string"
               },
               "selector": {
-                "description": "selector selects the referenced objects by label, in this object's namespace - for a\ncapability provided by several proxies with disjoint clusterSelectors, such as one CSI\npackage per infrastructure backend. Exactly one of name and selector is declared.",
+                "description": "selector selects the referenced objects by label, among the same objects a name would\nresolve in - for a\ncapability provided by several proxies with disjoint clusterSelectors, such as one CSI\npackage per infrastructure backend. Exactly one of name and selector is declared.",
                 "properties": {
                   "matchExpressions": {
                     "description": "matchExpressions is a list of label selector requirements. The requirements are ANDed.",

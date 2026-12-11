@@ -24,8 +24,9 @@ import (
 )
 
 func TestProxyDependencies(t *testing.T) {
-	// The namespace's proxies a selector entry resolves against: two CSI backends sharing a
-	// role label, and one unlabeled bystander.
+	// The proxies a selector entry resolves against: two CSI backends sharing a role label, and
+	// one unlabeled bystander. They carry no namespace, which makes them
+	// ClusterZarfPackageProxies - peers of the namespace-less proxy most cases use.
 	namespaceProxies := []addonsv1alpha1.ZarfPackageProxy{
 		{
 			ObjectMeta: metav1.ObjectMeta{
@@ -49,10 +50,60 @@ func TestProxyDependencies(t *testing.T) {
 
 	tests := []struct {
 		name      string
+		namespace string
 		dependsOn []addonsv1alpha1.DependencyReference
 		want      []string
-		wantErr   bool
+		// wantNamespace is the namespace every edge resolves in; empty is cluster-scoped.
+		wantNamespace string
+		wantErr       bool
 	}{
+		{
+			name: "the cluster kind on a cluster-scoped proxy is a peer edge",
+			dependsOn: []addonsv1alpha1.DependencyReference{
+				{
+					Kind: addonsv1alpha1.DependencyKindClusterPackageProxy,
+					Name: "baseline",
+				},
+			},
+			want: []string{"baseline"},
+		},
+		{
+			name:      "the cluster kind on a namespaced proxy is an edge out of its namespace",
+			namespace: "tenant",
+			dependsOn: []addonsv1alpha1.DependencyReference{
+				{
+					Kind: addonsv1alpha1.DependencyKindClusterPackageProxy,
+					Name: "baseline",
+				},
+			},
+			want: []string{"baseline"},
+		},
+		{
+			name:      "a namespaced proxy's default kind stays in its namespace",
+			namespace: "tenant",
+			dependsOn: []addonsv1alpha1.DependencyReference{
+				{
+					Name: "baseline",
+				},
+				{
+					Selector: csiSelector,
+				},
+			},
+			wantNamespace: "tenant",
+			// The selector matches only cluster-scoped candidates, which this entry cannot see.
+			want: []string{"baseline"},
+		},
+		{
+			name:      "a cluster kind selector on a namespaced proxy matches cluster-scoped proxies",
+			namespace: "tenant",
+			dependsOn: []addonsv1alpha1.DependencyReference{
+				{
+					Kind:     addonsv1alpha1.DependencyKindClusterPackageProxy,
+					Selector: csiSelector,
+				},
+			},
+			want: []string{"csi-rook-ceph", "csi-ebs"},
+		},
 		{
 			name: "an empty kind is a proxy, so a bare name still works",
 			dependsOn: []addonsv1alpha1.DependencyReference{
@@ -143,8 +194,16 @@ func TestProxyDependencies(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			proxy := &addonsv1alpha1.ZarfPackageProxy{}
+			proxy.Namespace = test.namespace
 			proxy.Spec.DependsOn = test.dependsOn
-			got, err := proxyDependencies(proxy, namespaceProxies)
+			keys, err := proxyDependencies(proxy, namespaceProxies)
+			got := make([]string, 0, len(keys))
+			for _, key := range keys {
+				if key.Namespace != test.wantNamespace {
+					t.Fatalf("edge %v resolves in namespace %q, want %q", key, key.Namespace, test.wantNamespace)
+				}
+				got = append(got, key.Name)
+			}
 			if test.wantErr {
 				if err == nil {
 					t.Fatalf("want an error, got %v", got)
@@ -175,6 +234,11 @@ func TestDependencyReferenceProxyKind(t *testing.T) {
 		{
 			name: "the proxy kind",
 			kind: addonsv1alpha1.DependencyKindPackageProxy,
+			want: true,
+		},
+		{
+			name: "the cluster proxy kind",
+			kind: addonsv1alpha1.DependencyKindClusterPackageProxy,
 			want: true,
 		},
 		{
