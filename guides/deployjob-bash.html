@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b2eb937d.js";
+            window.path_to_searchindex_js = "../searchindex-7cea27ca.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -196,7 +196,7 @@
 <!-- x-release-please-start-version -->
 <pre><code class="language-yaml">spec:
   deployJob:
-    image: registry.internal/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.9.0
+    image: registry.internal/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.10.0
 </code></pre>
 <!-- x-release-please-end-version -->
 <p>The tag must match the controller’s own version - both images are built from the same binary per release. Rather than pinning it by hand, write the literal <code>{{ .Meta.version }}</code> and the controller expands it to its own version when it stamps the Job, so the proxy tracks the operator across upgrades with no edit:</p>
