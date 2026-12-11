@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2f5996c3.js";
+            window.path_to_searchindex_js = "../searchindex-b2eb937d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -337,7 +337,7 @@ podinfo    False   11         12         WaitingForDependency   1.0.0     4d
 <tr><td><code>WaitingForZarfState</code></td><td>The cluster is not Zarf-initialized. See <a href="bootstrap-order.html">Bootstrap order</a></td></tr>
 <tr><td><code>WaitingForActiveDeploy</code></td><td>Another deploy or removal Job holds that cluster’s slot; one runs at a time</td></tr>
 <tr><td><code>WaitingForDependency</code></td><td>A <code>dependsOn</code> package has not deployed to this cluster yet</td></tr>
-<tr><td><code>DependencyNotFound</code></td><td>A <code>dependsOn</code> entry names no proxy in this namespace - usually a typo</td></tr>
+<tr><td><code>DependencyNotFound</code></td><td>A <code>dependsOn</code> entry names no proxy of its kind - usually a typo</td></tr>
 </tbody>
 </table>
 </div>
@@ -391,7 +391,7 @@ kubectl create configmap registry-ca --from-file=ca.crt=internal-ca.crt
 <p>Three things are worth knowing before you use them:</p>
 <ul>
 <li><strong>The CA is added to the system roots, not substituted for them.</strong> A mirror sitting in front of a public registry keeps working.</li>
-<li><strong>Every reference resolves in the proxy’s own namespace.</strong> One naming another namespace is refused, with reason <code>CrossNamespaceNotAllowed</code>. A <code>ClusterZarfPackageProxy</code> reads them from the controller’s namespace instead, or from the namespace the reference names.</li>
+<li><strong>Every reference resolves in the proxy’s own namespace.</strong> One naming another namespace is refused, with reason <code>CrossNamespaceNotAllowed</code>. A <code>ClusterZarfPackageProxy</code> reads them from the controller’s namespace instead, or from the namespace the reference names. The exception is <code>dependsOn</code>, which may wait on a fleet-wide package with <code>kind: ClusterZarfPackageProxy</code>.</li>
 <li><strong><code>fromZarfState</code> supplies the credentials <em>and</em> the CA</strong>, so naming it alongside <code>pullSecretRef</code> or either CA reference is refused by the API server rather than silently half-applied.</li>
 </ul>
 <p>The same fields exist on <code>spec.init.package</code>, and an init package in a different registry from the one it installs is a normal arrangement - so set them there too rather than assuming the main package’s apply.</p>
