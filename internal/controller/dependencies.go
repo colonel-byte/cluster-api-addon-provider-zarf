@@ -31,66 +31,69 @@ import (
 	addonsv1alpha1 "github.com/colonel-byte/cluster-api-addon-provider-zarf/api/v1alpha1"
 )
 
-// proxyDependencies is the names of the ZarfPackageProxies a proxy waits for: every dependsOn
-// entry of that kind and no other, with selector entries resolved against namespaceProxies - the
-// proxy's namespace listed once by the caller (informer cache, no API round trips - §5C). One
-// helper so the cycle walk, the per-cluster verdict and the watch fan-out cannot disagree about
-// what an entry means.
-func proxyDependencies(proxy *addonsv1alpha1.ZarfPackageProxy, namespaceProxies []addonsv1alpha1.ZarfPackageProxy) ([]string, error) {
-	names := make([]string, 0, len(proxy.Spec.DependsOn))
+// proxyDependencies is the keys of the proxies a proxy waits for: every dependsOn entry of a
+// proxy kind and no other, with selector entries resolved against candidates - listed once by the
+// caller (informer cache, no API round trips - §5C) and matched only in the namespace the entry
+// resolves in, an empty one being the ClusterZarfPackageProxies. One helper so the cycle walk and
+// the watch fan-out cannot disagree about what an entry means.
+func proxyDependencies(proxy *addonsv1alpha1.ZarfPackageProxy, candidates []addonsv1alpha1.ZarfPackageProxy) ([]types.NamespacedName, error) {
+	keys := make([]types.NamespacedName, 0, len(proxy.Spec.DependsOn))
 	for _, entry := range proxy.Spec.DependsOn {
 		if !entry.ProxyKind() {
 			continue
 		}
+		namespace := dependencyNamespace(proxy, entry)
 		if entry.Selector == nil {
-			names = append(names, entry.Name)
+			keys = append(keys, types.NamespacedName{Namespace: namespace, Name: entry.Name})
 			continue
 		}
 		selector, err := metav1.LabelSelectorAsSelector(entry.Selector)
 		if err != nil {
 			return nil, err
 		}
-		for i := range namespaceProxies {
-			if selector.Matches(labels.Set(namespaceProxies[i].Labels)) {
-				names = append(names, namespaceProxies[i].Name)
+		for i := range candidates {
+			if candidates[i].Namespace == namespace && selector.Matches(labels.Set(candidates[i].Labels)) {
+				keys = append(keys, client.ObjectKeyFromObject(&candidates[i]))
 			}
 		}
 	}
-	return names, nil
+	return keys, nil
 }
 
 // inDependencyCycle reports whether the proxy is a member of a dependsOn cycle, by following
 // dependsOn edges through the namespace's proxies (informer cache, no API round trips - §5C) and
 // asking whether the proxy can reach itself. A selector entry matching the proxy's own labels is
 // a self-edge and so a cycle. Missing proxies are dead ends here, not errors; the per-cluster
-// verdict (§5B) is what names them.
+// verdict (§5B) is what names them. So is a ZarfPackageProxy's edge to a ClusterZarfPackageProxy:
+// nothing cluster-scoped can depend back on a namespaced proxy, so no cycle runs through one.
 func (r *ZarfPackageProxyReconciler) inDependencyCycle(ctx context.Context, proxy *addonsv1alpha1.ZarfPackageProxy) (bool, error) {
 	peers, err := r.listProxies(ctx, proxy.Namespace)
 	if err != nil {
 		return false, err
 	}
-	byName := make(map[string]*addonsv1alpha1.ZarfPackageProxy, len(peers))
+	byKey := make(map[types.NamespacedName]*addonsv1alpha1.ZarfPackageProxy, len(peers))
 	for i := range peers {
-		byName[peers[i].Name] = &peers[i]
+		byKey[client.ObjectKeyFromObject(&peers[i])] = &peers[i]
 	}
 
-	visited := map[string]bool{}
+	self := client.ObjectKeyFromObject(proxy)
+	visited := map[types.NamespacedName]bool{}
 	frontier, err := proxyDependencies(proxy, peers)
 	if err != nil {
 		return false, err
 	}
 	for len(frontier) > 0 {
-		name := frontier[len(frontier)-1]
+		key := frontier[len(frontier)-1]
 		frontier = frontier[:len(frontier)-1]
-		if name == proxy.Name {
+		if key == self {
 			return true, nil
 		}
-		if visited[name] {
+		if visited[key] {
 			continue
 		}
-		visited[name] = true
+		visited[key] = true
 
-		dep, ok := byName[name]
+		dep, ok := byKey[key]
 		if !ok {
 			continue
 		}
@@ -126,11 +129,12 @@ func (r *ZarfPackageProxyReconciler) dependencyVerdict(ctx context.Context, prox
 
 	for _, entry := range proxy.Spec.DependsOn {
 		if !entry.ProxyKind() {
-			// Unreachable while ZarfPackageProxy is the only kind the enum admits, and a
-			// refusal rather than a skip when a second kind lands before its resolution does.
+			// Unreachable while the proxy kinds are all the enum admits, and a refusal rather
+			// than a skip when another kind lands before its resolution does.
 			return failed(addonsv1alpha1.ReasonDependencyNotFound,
 				fmt.Sprintf("dependency %q is of kind %s, which this controller cannot resolve", entry.Name, entry.Kind)), nil
 		}
+		namespace := dependencyNamespace(proxy, entry)
 		if entry.Selector != nil {
 			condition, err := r.selectorVerdict(ctx, proxy, entry, cluster, failed)
 			if err != nil || condition != nil {
@@ -144,10 +148,10 @@ func (r *ZarfPackageProxyReconciler) dependencyVerdict(ctx context.Context, prox
 
 		name := entry.Name
 		dep := &addonsv1alpha1.ZarfPackageProxy{}
-		err := r.getProxy(ctx, types.NamespacedName{Namespace: proxy.Namespace, Name: name}, dep)
+		err := r.getProxy(ctx, types.NamespacedName{Namespace: namespace, Name: name}, dep)
 		if apierrors.IsNotFound(err) {
 			return failed(addonsv1alpha1.ReasonDependencyNotFound,
-				fmt.Sprintf("dependency %q names no %s", name, peersOf(proxy))), nil
+				fmt.Sprintf("dependency %q names no %s", name, proxiesIn(namespace))), nil
 		}
 		if err != nil {
 			return metav1.Condition{}, err
@@ -184,7 +188,8 @@ func (r *ZarfPackageProxyReconciler) selectorVerdict(ctx context.Context, proxy 
 	if err != nil {
 		return nil, err
 	}
-	peers, err := r.listProxies(ctx, proxy.Namespace)
+	namespace := dependencyNamespace(proxy, entry)
+	peers, err := r.listProxies(ctx, namespace)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +199,7 @@ func (r *ZarfPackageProxyReconciler) selectorVerdict(ctx context.Context, proxy 
 	if len(matches) == 0 {
 		condition := failed(addonsv1alpha1.ReasonDependencyNotFound,
 			fmt.Sprintf("dependency selector %q matches no %s",
-				metav1.FormatLabelSelector(entry.Selector), peersOf(proxy)))
+				metav1.FormatLabelSelector(entry.Selector), proxiesIn(namespace)))
 		return &condition, nil
 	}
 
@@ -241,12 +246,12 @@ func (r *ZarfPackageProxyReconciler) selectorVerdict(ctx context.Context, proxy 
 	return nil, nil
 }
 
-// peersOf names, for a condition message, the set a proxy's dependsOn resolves in.
-func peersOf(proxy *addonsv1alpha1.ZarfPackageProxy) string {
-	if clusterScoped(proxy) {
+// proxiesIn names, for a condition message, the set a dependsOn entry resolves in.
+func proxiesIn(namespace string) string {
+	if namespace == "" {
 		return "ClusterZarfPackageProxy"
 	}
-	return "ZarfPackageProxy in namespace " + proxy.Namespace
+	return "ZarfPackageProxy in namespace " + namespace
 }
 
 // clusterApplicable reports whether the dependency proxy's clusterSelector matches the cluster's

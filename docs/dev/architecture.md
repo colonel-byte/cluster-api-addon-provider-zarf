@@ -142,7 +142,7 @@ status:
 
 ### C. Reach Follows the Kind: Namespaced by Default, Cluster-Scoped by RBAC
 
-A `ZarfPackageProxy` reaches its own namespace and nothing else: its `clusterSelector` matches only Clusters there, and every reference it holds - signing key, registry access, `valuesFrom`, `setFrom`, `dependsOn` - resolves there. This diverges from CAAPH deliberately: the controller reads and deploys with a cluster-wide role, so a cross-namespace selection is a request the controller performs with *its* permission, not the proxy author's - allowing it would let anyone who can create a `ZarfPackageProxy` in a namespace they own deploy arbitrary packages onto clusters in namespaces they do not.
+A `ZarfPackageProxy` reaches its own namespace and nothing else: its `clusterSelector` matches only Clusters there, and every reference it holds - signing key, registry access, `valuesFrom`, `setFrom`, `dependsOn` - resolves there. The one thing it may name outside its namespace is a `ClusterZarfPackageProxy` to wait for (§5A), which reads a release already in its own namespace and deploys nothing. This diverges from CAAPH deliberately: the controller reads and deploys with a cluster-wide role, so a cross-namespace selection is a request the controller performs with *its* permission, not the proxy author's - allowing it would let anyone who can create a `ZarfPackageProxy` in a namespace they own deploy arbitrary packages onto clusters in namespaces they do not.
 
 A reference that names another namespace is **an error surfaced as a condition with `reason: CrossNamespaceNotAllowed`** - never a quiet fallback to the local namespace, because resolving a different object than the one named is worse than refusing: it succeeds.
 
@@ -151,7 +151,7 @@ Fleet-wide reach is a second kind, `ClusterZarfPackageProxy` (short name `czpp`)
 - **The release, its deploy Jobs and its deploy-spec Secret are created in the Cluster's namespace.** A `pluto` Cluster in `cluster-pluto` gets its release in `cluster-pluto`, with `packageProxyRef.kind: ClusterZarfPackageProxy` pointing back.
 - **`valuesFrom` and `setFrom` resolve in the Cluster's namespace** when they name none, so each cluster namespace can hold a same-named ConfigMap or Secret with its own values and one proxy configures every cluster differently. An entry may name a namespace explicitly, for values shared across the fleet.
 - **The signing key and registry access resolve in the namespace the controller runs in** when they name none (`signatureKeySecretRef`, `pullSecretRef`, `caBundleSecretRef`, `caBundleConfigMapRef`), read from the manager's `POD_NAMESPACE`; an explicit namespace is honoured. These are deliberately not resolved per Cluster: the package is resolved and verified once per proxy, and a key read from the Cluster's namespace would let that namespace's owner choose what verifies the package deployed onto their cluster.
-- **`dependsOn` resolves among `ClusterZarfPackageProxy` objects.** The two kinds never depend on each other, for the same reason a dependency carries no namespace (§5A).
+- **`dependsOn` resolves among `ClusterZarfPackageProxy` objects.** An entry may say `kind: ClusterZarfPackageProxy` or leave `kind` empty; both mean the same thing here. A `ClusterZarfPackageProxy` cannot depend on a namespaced `ZarfPackageProxy`, for the same reason a dependency carries no namespace (§5A), and an entry saying `kind: ZarfPackageProxy` is refused at admission. v0.9.0 stamped that kind as a default on every entry, so objects stored then still carry it: the controller keeps reading it as a `ClusterZarfPackageProxy` for now, the object is refused on its next write until the `kind` is removed or corrected, and that tolerance will be dropped in a later release. The other direction is allowed: a `ZarfPackageProxy` may wait on a `ClusterZarfPackageProxy` by naming that kind.
 
 Registry credentials reach the deploy pod inside the deploy-spec Secret (§6, Registry Reachability), so a Cluster's namespace needs no copy of them - and, by the same mechanism, anyone who can read Secrets in that namespace can read the credentials a `ClusterZarfPackageProxy` deployed there with.
 
@@ -298,7 +298,16 @@ spec:
       name: csi-ceph
 ```
 
-Each entry is a `{kind, name}` reference rather than a bare name. `kind` defaults to `ZarfPackageProxy`, which is the only kind the enum admits today, so the short form above is the ordinary one. It is typed because ordered bundles will be a second kind a package can wait for, and a bare string cannot say which of two kinds a name means; taking the break while the API is `v1alpha1` is cheaper than a second field later. A dependency carries no namespace - the graph resolves in the referring object's own namespace, because one that spans namespaces is one no single author can read.
+Each entry is a `{kind, name}` reference rather than a bare name. An empty `kind` means the referring object's own kind, so the short form above is the ordinary one. It is typed because ordered bundles will be a second kind a package can wait for, and a bare string cannot say which of two kinds a name means; taking the break while the API is `v1alpha1` is cheaper than a second field later. A dependency carries no namespace - the graph resolves in the referring object's own namespace, because one that spans namespaces is one no single author can read.
+
+The enum's second kind is `ClusterZarfPackageProxy`. On a `ZarfPackageProxy` it names a cluster-scoped proxy to wait for - a fleet-wide init or CSI package a team's own packages build on - resolved per cluster against that proxy's release, which lives in the Cluster's namespace and so in the dependent's own. On a `ClusterZarfPackageProxy` it means what an empty `kind` already does (§2C). The edge runs one way only: nothing cluster-scoped can depend on a namespaced proxy, so no cycle can pass through it, and the cycle check (§5C) stays within one namespace.
+
+```yaml
+spec:
+  dependsOn:
+    - kind: ClusterZarfPackageProxy
+      name: zarf-init
+```
 
 An entry can instead carry a `selector`, a label selector over the namespace's proxies, for a capability that is one logical dependency but several proxies - per-platform CSI backends with disjoint `clusterSelector`s being the motivating case. Exactly one of `name` and `selector` is declared, enforced by CEL at admission. A selector entry optionally carries `matchPolicy: Any` (the default - at least one matching, cluster-applicable proxy deployed satisfies the entry) or `matchPolicy: All` (every one must be):
 
@@ -319,13 +328,13 @@ For each workload cluster, every entry in `dependsOn` is resolved to a verdict. 
 | Release exists in phase `Deployed` (or `Completed`)       | satisfied | -                              |
 | Proxy exists, selector matches, release pending or absent | wait      | `WaitingForDependency`         |
 | Proxy exists but its selector does not match this cluster | error     | `DependencyNotApplicable`      |
-| Proxy does not exist in this namespace                    | error     | `DependencyNotFound`           |
+| Proxy does not exist where the entry resolves             | error     | `DependencyNotFound`           |
 
 A selector entry resolves through the same table with the lookup generalized to a label match: no proxy matching the selector is `DependencyNotFound`, and matches whose `clusterSelector`s all miss this cluster are `DependencyNotApplicable` - the mislabeled cluster stays a surfaced error, never a silent skip. Among the cluster-applicable matches, `matchPolicy: Any` is satisfied by one deployed release and `All` waits for every one, `WaitingForDependency` naming the pending proxies either way.
 
 - The dependent release holds in `phase: Pending` with `DependenciesSatisfied: False` and the reason above; the message names the offending dependency.
 - `DependencyNotApplicable` is deliberately an error rather than auto-satisfied: declaring "X needs Y here" when Y's selector will never match this cluster is a configuration contradiction, and silently skipping the ordering would hide exactly the label mistake the admin needs to see.
-- All verdicts are level-triggered: fixing labels, creating the missing proxy, or the dependency deploying re-evaluates the dependent with no operator intervention. Re-evaluation is watch-driven - the proxy reconciler watches `ZarfPackageRelease` phase changes and maps them back to dependents, and watches proxy label changes to re-enqueue every proxy carrying a selector entry (deliberately over-enqueueing, since a label removal is invisible to the map func) - with the periodic resync as backstop; there is no requeue polling loop.
+- All verdicts are level-triggered: fixing labels, creating the missing proxy, or the dependency deploying re-evaluates the dependent with no operator intervention. Re-evaluation is watch-driven - the proxy reconciler watches `ZarfPackageRelease` phase changes and maps them back to dependents, and watches proxy label changes of both kinds to re-enqueue every proxy carrying a selector entry that resolves there (deliberately over-enqueueing, since a label removal is invisible to the map func) - with the periodic resync as backstop; there is no requeue polling loop.
 - A dependency proxy deleted *after* its ApplyOnce package seeded a cluster reports `DependencyNotFound`, even though the package is on the cluster. This is strict on purpose - keep proxies that the dependency graph references. (Softening it by probing the workload cluster's deployed-package record (§3) is a possible later relaxation, not a commitment.)
 
 ### C. Circular Dependency Detection

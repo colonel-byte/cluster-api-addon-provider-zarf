@@ -640,9 +640,12 @@ type ComponentSelector struct {
 type DependencyKind string
 
 const (
-	// DependencyKindPackageProxy is a ZarfPackageProxy. The only kind today, and the default,
-	// so an entry naming nothing else stays a single line.
+	// DependencyKindPackageProxy is a ZarfPackageProxy, which only another ZarfPackageProxy
+	// can depend on.
 	DependencyKindPackageProxy DependencyKind = "ZarfPackageProxy"
+	// DependencyKindClusterPackageProxy is a ClusterZarfPackageProxy, which a proxy of either
+	// kind can depend on.
+	DependencyKindClusterPackageProxy DependencyKind = "ClusterZarfPackageProxy"
 )
 
 // DependencyMatchPolicy says how many of a selector entry's matching proxies must be deployed
@@ -660,28 +663,31 @@ const (
 )
 
 // DependencyReference names one object this package waits for, by name or by label selector.
-// Always among the referring object's own peers - a ZarfPackageProxy's namespace, or the
-// ClusterZarfPackageProxies for one of those: unlike the secret references, a dependency
-// carries no namespace field, because a dependency graph spanning namespaces or kinds is one no
-// single author can read.
+// It resolves among the referring object's own peers - a ZarfPackageProxy's namespace, or the
+// ClusterZarfPackageProxies for one of those - or, for kind ClusterZarfPackageProxy, among the
+// ClusterZarfPackageProxies. Unlike the secret references, a dependency carries no namespace
+// field, because a dependency graph spanning namespaces is one no single author can read.
 // +kubebuilder:validation:XValidation:rule="has(self.name) != has(self.selector)",message="declare name or selector, exactly one"
 // +kubebuilder:validation:XValidation:rule="!has(self.matchPolicy) || has(self.selector)",message="matchPolicy applies only to selector entries"
 type DependencyReference struct {
-	// kind of the referenced object. Empty means ZarfPackageProxy, which on a
-	// ClusterZarfPackageProxy reads as another ClusterZarfPackageProxy.
+	// kind of the referenced object. Empty means the referring object's own kind, so an entry
+	// naming nothing else stays a single line. On a ZarfPackageProxy, ClusterZarfPackageProxy
+	// waits for a cluster-scoped proxy's release on the same cluster. A
+	// ClusterZarfPackageProxy cannot depend on a namespaced ZarfPackageProxy, and one naming
+	// that kind is refused at admission.
 	// +optional
-	// +kubebuilder:default=ZarfPackageProxy
-	// +kubebuilder:validation:Enum=ZarfPackageProxy
+	// +kubebuilder:validation:Enum=ZarfPackageProxy;ClusterZarfPackageProxy
 	Kind DependencyKind `json:"kind,omitempty"`
 
-	// name of the referenced object, in this object's namespace. Exactly one of name and
-	// selector is declared.
+	// name of the referenced object, in this object's namespace unless kind is
+	// ClusterZarfPackageProxy. Exactly one of name and selector is declared.
 	// +optional
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
 	Name string `json:"name,omitempty"`
 
-	// selector selects the referenced objects by label, in this object's namespace - for a
+	// selector selects the referenced objects by label, among the same objects a name would
+	// resolve in - for a
 	// capability provided by several proxies with disjoint clusterSelectors, such as one CSI
 	// package per infrastructure backend. Exactly one of name and selector is declared.
 	// +optional
@@ -694,9 +700,9 @@ type DependencyReference struct {
 	MatchPolicy DependencyMatchPolicy `json:"matchPolicy,omitempty"`
 }
 
-// ProxyKind reports whether the entry refers to a ZarfPackageProxy, which an empty kind does.
+// ProxyKind reports whether the entry refers to a proxy of either kind, which an empty kind does.
 func (d DependencyReference) ProxyKind() bool {
-	return d.Kind == "" || d.Kind == DependencyKindPackageProxy
+	return d.Kind == "" || d.Kind == DependencyKindPackageProxy || d.Kind == DependencyKindClusterPackageProxy
 }
 
 // DeployJobOptions customizes the Kubernetes Job the controller runs each deploy in. Every
@@ -1103,7 +1109,10 @@ type ClusterZarfPackageProxy struct {
 	metav1.ObjectMeta `json:"metadata,omitempty"`
 
 	// spec is the desired state of ClusterZarfPackageProxy.
+	// The rule sits on spec, not the object, so that a write leaving spec alone - a status
+	// patch, a finalizer - still passes on an object v0.9.0 stored with the stamped kind.
 	// +optional
+	// +kubebuilder:validation:XValidation:rule="!has(self.dependsOn) || self.dependsOn.all(d, !has(d.kind) || d.kind != 'ZarfPackageProxy')",message="a ClusterZarfPackageProxy cannot depend on a namespaced ZarfPackageProxy; omit kind or use ClusterZarfPackageProxy"
 	Spec ZarfPackageProxySpec `json:"spec,omitempty,omitzero"`
 
 	// status is the observed state of ClusterZarfPackageProxy.
