@@ -438,7 +438,7 @@ func (gf *GGUFFile) readShard(f _GGUFFileReadSeeker, o _GGUFReadOptions, index, 
 			}
 			// llama.cpp refuses empty keys, keys with embedded NUL bytes, and
 			// duplicate keys, see
-			// https://github.com/ggml-org/llama.cpp/blob/75bfc7de2/ggml/src/gguf.cpp#L553-L564.
+			// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/ggml/src/gguf.cpp#L553-L564
 			if kv.Key == "" {
 				return fmt.Errorf("metadata key %d is empty", i)
 			}
@@ -457,7 +457,7 @@ func (gf *GGUFFile) readShard(f _GGUFFileReadSeeker, o _GGUFReadOptions, index, 
 					return fmt.Errorf("metadata key %q holds 0, but it must be positive", kv.Key)
 				}
 				// llama.cpp refuses an alignment that is not a power of 2, see
-				// https://github.com/ggml-org/llama.cpp/blob/8e23278c7c36f4429fb237467d50e2935a91e655/ggml/src/gguf.cpp#L614-L618.
+				// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/ggml/src/gguf.cpp#L618-L622
 				if ag&(ag-1) != 0 {
 					return fmt.Errorf("metadata key %q holds %d, but it must be a power of 2", kv.Key, ag)
 				}
@@ -476,7 +476,7 @@ func (gf *GGUFFile) readShard(f _GGUFFileReadSeeker, o _GGUFReadOptions, index, 
 			}
 			// Model metadata lives only in shard 0, matching llama.cpp's
 			// llama_model_loader, see
-			// https://github.com/ggml-org/llama.cpp/blob/75bfc7de2/src/llama-model-loader.cpp#L575-L715.
+			// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/llama-model-loader.cpp#L575-L739
 			// Later shards are still read and validated above for their own
 			// keys, alignment, and split numbers.
 			if index != 0 || kv.Key == "split.no" {
@@ -518,7 +518,7 @@ func (gf *GGUFFile) readShard(f _GGUFFileReadSeeker, o _GGUFReadOptions, index, 
 	{
 		// ag is this shard's general.alignment, read with its metadata above.
 		// llama.cpp pads the data section only for a shard that holds tensors, see
-		// https://github.com/ggml-org/llama.cpp/blob/8e23278c7c36f4429fb237467d50e2935a91e655/ggml/src/gguf.cpp#L768-L773.
+		// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/ggml/src/gguf.cpp#L777-L781
 		// A shard without tensors has no data section, and the padding it would
 		// need is not in it: padding it anyway puts the offset past the end of
 		// the file. llama.cpp's vocabulary-only files are written this way.
@@ -556,7 +556,7 @@ func (gf *GGUFFile) readShard(f _GGUFFileReadSeeker, o _GGUFReadOptions, index, 
 	// A tensor type identifies a block layout. A file written with a different
 	// layout under the same type id declares tensors whose bytes the file cannot
 	// hold, and llama.cpp refuses it with "failed to read tensor data", see
-	// https://github.com/ggml-org/llama.cpp/blob/8e23278c7c36f4429fb237467d50e2935a91e655/ggml/src/gguf.cpp#L777-L806.
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/ggml/src/gguf.cpp#L786-L815
 	// Reporting such a file as parsed tells a caller it can load something it
 	// cannot. Checked per shard, since each shard accounts for its own tensors.
 	where := "the header"
@@ -587,7 +587,7 @@ func (gf *GGUFFile) validateMetadata() error {
 	//
 	// llama.cpp reads "general.file_type" as a uint32 and throws
 	// "key general.file_type has wrong type" when the file declares another one, see
-	// https://github.com/ggml-org/llama.cpp/blob/b3c3b96a139d4ef1bdec926ac17aa040981cfc5d/src/llama-model-loader.cpp#L164-L171.
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/llama-model-loader.cpp#L166-L174
 	// Reading it here panics instead, which a caller cannot catch.
 	const fileTypeKey = "general.file_type"
 	if v, ok := gf.Header.MetadataKV.Get(fileTypeKey); ok && !v.ValueType.IsNumeric() {
@@ -599,7 +599,7 @@ func (gf *GGUFFile) validateMetadata() error {
 	// llama.cpp resolves the projector type from "clip.projector_type", then from
 	// the key of the modality it is loading, and refuses the load with
 	// "unknown projector type" when neither names one, see
-	// https://github.com/ggml-org/llama.cpp/blob/b3c3b96a139d4ef1bdec926ac17aa040981cfc5d/tools/mtmd/clip.cpp#L1255-L1278.
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L132-L155
 	// The mmproj format that predates "clip.projector_type" carries no such key at all.
 	const architectureKey = "general.architecture"
 	v, ok := gf.Header.MetadataKV.Get(architectureKey)
@@ -616,10 +616,10 @@ func (gf *GGUFFile) validateMetadata() error {
 	//
 	// llama.cpp reads these keys through gguf_get_val_bool and gguf_get_val_u32,
 	// which assert the stored type, see
-	// https://github.com/ggml-org/llama.cpp/blob/c841aeeb8/ggml/src/gguf.cpp#L194.
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/ggml/src/gguf.cpp#L194-L205
 	// It throws when a vision projector lacks one of _GGUFClipVisionRequiredKeys,
 	// and refuses a merge factor of 0 or of 65536 and above, see
-	// https://github.com/ggml-org/llama.cpp/blob/c841aeeb8/tools/mtmd/clip.cpp#L2001-L2003.
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L1442-L1444
 	// 65536 squared is 2^32, which wraps a uint32 product to zero.
 	const (
 		hasVisionEncoderKey = "clip.has_vision_encoder"
@@ -654,10 +654,53 @@ func (gf *GGUFFile) validateMetadata() error {
 			// llama.cpp refuses a patch size of 0 or of 65536 and above when it
 			// loads a vision projector, and the estimate divides the image size
 			// by it, see
-			// https://github.com/ggml-org/llama.cpp/blob/5d7bb89f4719243dc52fe387bcb67c3518256565/tools/mtmd/mtmd-model.cpp#L1397-L1398.
+			// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L1433-L1435
 			if v, ok := gf.Header.MetadataKV.Get(patchSizeKey); ok {
 				if p := v.ValueUint32(); p == 0 || p >= 65536 {
 					return fmt.Errorf("the vision projector declares a patch size of %d, but llama.cpp requires 1 to 65535", p)
+				}
+			}
+			// The llava pinpoints carry width-height pairs, and llama.cpp reads them
+			// as an Int32 array of an even length, refusing any other shape before
+			// the preprocessor runs, see
+			// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L222-L231
+			// A negative side would also wrap through uint32 into a huge tile count,
+			// so it is refused with the shape.
+			const gridPinpointsKey = "clip.vision.image_grid_pinpoints"
+			if v, ok := gf.Header.MetadataKV.Get(gridPinpointsKey); ok {
+				refusePinpoints := func(reason string) error {
+					return fmt.Errorf("metadata key %q must hold an even-length Int32 array of width-height pairs, but it %s",
+						gridPinpointsKey, reason)
+				}
+				if v.ValueType != GGUFMetadataValueTypeArray {
+					return refusePinpoints(fmt.Sprintf("holds a %v", v.ValueType))
+				}
+				pinpoints := v.ValueArray()
+				if pinpoints.Type != GGUFMetadataValueTypeInt32 {
+					return refusePinpoints(fmt.Sprintf("holds an array of %v", pinpoints.Type))
+				}
+				if pinpoints.Len%2 != 0 {
+					return refusePinpoints(fmt.Sprintf("holds %d entries", pinpoints.Len))
+				}
+				for _, x := range pinpoints.ValuesInt32() {
+					if x < 0 {
+						return refusePinpoints(fmt.Sprintf("holds the negative side %d", x))
+					}
+				}
+			}
+			// The Qwen vision family builds its 2x2 patch merge into the vision
+			// tower, and llama.cpp refuses a declared spatial_merge_size other
+			// than 2, see
+			// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L668-L673
+			const spatialMergeSizeKey = "clip.vision.spatial_merge_size"
+			if v, ok := gf.Header.MetadataKV.Get(spatialMergeSizeKey); ok && isQwenVisionProjector(gf) {
+				if !v.ValueType.IsNumeric() {
+					return fmt.Errorf("metadata key %q holds a %v, but llama.cpp requires the numeric 2",
+						spatialMergeSizeKey, v.ValueType)
+				}
+				if merge := ValueNumeric[int64](v); merge != 2 {
+					return fmt.Errorf("the %q vision projector declares spatial_merge_size %d, but llama.cpp requires 2",
+						visionProjectorType(gf), merge)
 				}
 			}
 		}
@@ -689,7 +732,7 @@ func (gf *GGUFFile) validateMetadata() error {
 	// The keys the architecture readers consume must hold the type their
 	// accessors read, and a per-layer array must name every layer, as the
 	// llama.cpp loader requires, see
-	// https://github.com/ggml-org/llama.cpp/blob/5d7bb89f4719243dc52fe387bcb67c3518256565/src/llama-model-loader.cpp#L481-L484.
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/llama-model-loader.cpp#L464-L502
 	// A reader calls a strict accessor that panics on a mismatch, see
 	// GGUFMetadataKV.ValueUint32, so the file is refused here instead. The tables
 	// share their key names with the readers. Keys are checked in order so a file
@@ -721,6 +764,16 @@ func (gf *GGUFFile) validateMetadata() error {
 				return fmt.Errorf("metadata key %q holds %d values but the file declares %d layers, and llama.cpp requires one per layer",
 					key, v.ValueArray().Len, blockCount)
 			}
+		}
+	}
+	// NextN blocks live inside block_count, and the estimator subtracts the
+	// count from the layer count, so a value beyond the layers would wrap
+	// that subtraction into a huge footprint, see
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/llama-hparams.cpp#L362-L364.
+	if v, ok := gf.Header.MetadataKV.Get(arch + "." + kvNextNPredictLayers); ok {
+		if n := ValueNumeric[float64](v); n < 0 || n != float64(uint64(n)) || n > float64(blockCount) {
+			return fmt.Errorf("metadata key %q declares %v NextN layers, but the file declares %d layers",
+				arch+"."+kvNextNPredictLayers, n, blockCount)
 		}
 	}
 	for _, key := range sortedKeys(_GGUFClipKeyTypeSpecs) {
@@ -1273,7 +1326,7 @@ func (ti GGUFTensorInfo) Bytes(filter ...GGUFTensorInfoFilter) uint64 {
 
 	// An empty tensor holds no bytes. ggml_nbytes returns 0 before it computes
 	// the strides below, see
-	// https://github.com/ggml-org/llama.cpp/blob/b3c3b96a139d4ef1bdec926ac17aa040981cfc5d/ggml/src/ggml.c#L1297-L1302.
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/ggml/src/ggml.c#L1319-L1324
 	// The stride arithmetic subtracts 1 from each dimension, so an unsigned zero
 	// wraps to 2^64-1 and the overflow guard then refuses the multiplication.
 	for i := uint32(0); i < ti.NDimensions; i++ {
@@ -1906,7 +1959,7 @@ func (rd _GGUFReader) ReadString() (v string, err error) {
 	}
 	// Grow large strings only as their bytes arrive. Return raw bytes verbatim,
 	// matching llama.cpp's gguf_reader::read(std::string &), see
-	// https://github.com/ggml-org/llama.cpp/blob/75bfc7de2/ggml/src/gguf.cpp#L325-L340.
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/ggml/src/gguf.cpp#L325-L340
 	if l > 32<<10 {
 		var value strings.Builder
 		if _, err := io.CopyN(&value, rd.f, int64(l)); err != nil {
@@ -2010,7 +2063,8 @@ func (rd _GGUFReader) ReadArray(key string) (v GGUFMetadataKVArrayValue, err err
 	if !rd.o.SkipLargeMetadata ||
 		stringx.HasSuffixes(key,
 			".feed_forward_length", ".attention.head_count", ".attention.head_count_kv",
-			".attention.sliding_window", ".attention.sliding_window_pattern", ".expert_used_count") {
+			".attention.sliding_window", ".attention.sliding_window_pattern", ".expert_used_count",
+			".vision.image_grid_pinpoints") {
 		if err := rd.budget.reserve(v.Len, 32); err != nil {
 			return v, err
 		}
@@ -2225,4 +2279,28 @@ func (rd _GGUFTensorInfoReader) Read() (ti GGUFTensorInfo, err error) {
 	}
 
 	return ti, nil
+}
+
+// visionProjectorType resolves the vision projector type the way master's
+// vision subcontext does: the default key first, then the vision key, see
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L130-L149
+func visionProjectorType(gf *GGUFFile) string {
+	for _, key := range []string{"clip.projector_type", "clip.vision.projector_type"} {
+		if v, ok := gf.Header.MetadataKV.Get(key); ok && v.ValueType == GGUFMetadataValueTypeString && v.ValueString() != "" {
+			return v.ValueString()
+		}
+	}
+	return ""
+}
+
+// isQwenVisionProjector reports whether the vision projector belongs to the
+// Qwen merger family, whose vision tower carries a fixed 2x2 patch merge, see
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L660-L673
+// The qwen2.5o type maps onto the qwen2.5 vision merger there.
+func isQwenVisionProjector(gf *GGUFFile) bool {
+	switch visionProjectorType(gf) {
+	case "qwen2vl_merger", "qwen2.5vl_merger", "qwen3vl_merger", "qwen2.5o", "ling3vl":
+		return true
+	}
+	return false
 }

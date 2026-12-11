@@ -75,7 +75,7 @@ type GGUFMetadata struct {
 }
 
 // GGUFFileType is a type of GGUF file,
-// see https://github.com/ggml-org/llama.cpp/blob/fd1234cb468935ea087d6929b2487926c3afff4b/ggml/include/ggml.h#L419-L445,
+// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/ggml/include/ggml.h#L290-L320,
 // and https://github.com/huggingface/huggingface.js/blob/d67a464473ca07fee9811a129e5fac8cc7487098/packages/tasks/src/gguf.ts#L4-L52.
 type GGUFFileType uint32
 
@@ -126,6 +126,10 @@ const (
 	GGUFFileTypeMostlyTQ1_0                             // MOSTLY_TQ1_0
 	GGUFFileTypeMostlyTQ2_0                             // MOSTLY_TQ2_0
 	GGUFFileTypeMostlyMXFP4                             // MOSTLY_MXFP4
+	GGUFFileTypeMostlyNVFP4                             // MOSTLY_NVFP4
+	GGUFFileTypeMostlyQ1_0                              // MOSTLY_Q1_0
+	GGUFFileTypeMostlyQ2_0                              // MOSTLY_Q2_0
+	GGUFFileTypeMostlyF8_E4M3                           // MOSTLY_F8_E4M3
 	_GGUFFileTypeCount                                  // Unknown
 )
 
@@ -325,6 +329,14 @@ func (t GGUFFileType) GGMLType() GGMLType {
 		return GGMLTypeTQ2_0
 	case GGUFFileTypeMostlyMXFP4:
 		return GGMLTypeMXFP4
+	case GGUFFileTypeMostlyNVFP4:
+		return GGMLTypeNVFP4
+	case GGUFFileTypeMostlyQ1_0:
+		return GGMLTypeQ1_0
+	case GGUFFileTypeMostlyQ2_0:
+		return GGMLTypeQ2_0
+	case GGUFFileTypeMostlyF8_E4M3:
+		return GGMLTypeF8_E4M3
 	default:
 	}
 	return _GGMLTypeCount
@@ -546,6 +558,14 @@ func GetFileType(cm map[GGMLType]int) GGUFFileType {
 		return GGUFFileTypeMostlyTQ2_0
 	case GGMLTypeMXFP4:
 		return GGUFFileTypeMostlyMXFP4
+	case GGMLTypeNVFP4:
+		return GGUFFileTypeMostlyNVFP4
+	case GGMLTypeQ1_0:
+		return GGUFFileTypeMostlyQ1_0
+	case GGMLTypeQ2_0:
+		return GGUFFileTypeMostlyQ2_0
+	case GGMLTypeF8_E4M3:
+		return GGUFFileTypeMostlyF8_E4M3
 	default:
 	}
 	return _GGUFFileTypeCount

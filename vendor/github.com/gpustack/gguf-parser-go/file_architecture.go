@@ -1,6 +1,7 @@
 package gguf_parser
 
 import (
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -55,7 +56,7 @@ type (
 		// when the file declares "<architecture>.attention.head_count_kv" as an array.
 		//
 		// A layer with zero KV heads holds no KV cache: it is a recurrent (or attention-free) layer,
-		// see https://github.com/ggml-org/llama.cpp/blob/16d222fc5f2c0fdc3d0180e0b772516ec6e2eddd/src/models/lfm2.cpp#L9-L11.
+		// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/models/lfm2.cpp#L14-L16
 		AttentionHeadCountKVs []uint64 `json:"attentionHeadCountKVs,omitempty"`
 		// AttentionSlidingWindowPattern is the pattern used in the sliding window attention.
 		//
@@ -162,7 +163,7 @@ type (
 		// It comes from the "<architecture>.decision.type" metadata, which the
 		// llama.cpp conversion tools write and llama-server reads to decide
 		// whether the model can serve the "POST /v1/systemone" endpoint,
-		// see https://github.com/ggml-org/llama.cpp/blob/master/gguf-py/gguf/constants.py
+		// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/gguf-py/gguf/constants.py#L389-L390
 		// (Keys.Decision.TYPE) and common_get_decision_type.
 		//
 		// Empty means the model declares no decision head with a string value,
@@ -278,6 +279,33 @@ type (
 		//
 		// Only used when Architecture is "clip" and ClipHasVisionEncoder is true.
 		ClipVisionPatchSize uint32 `json:"clipVisionPatchSize,omitempty"`
+		// ClipVisionImageMinPixels is the minimum pixel bound of the images the
+		// vision encoder accepts, when the file declares one.
+		//
+		// Only used when Architecture is "clip" and ClipHasVisionEncoder is true.
+		ClipVisionImageMinPixels uint32 `json:"clipVisionImageMinPixels,omitempty"`
+		// ClipVisionImageMaxPixels is the maximum pixel bound of the images the
+		// vision encoder accepts, when the file declares one.
+		//
+		// Only used when Architecture is "clip" and ClipHasVisionEncoder is true.
+		ClipVisionImageMaxPixels uint32 `json:"clipVisionImageMaxPixels,omitempty"`
+		// ClipVisionMaxSliceNums is the llava-uhd slice cap of the vision encoder,
+		// 9 by default, see the clip.vision.max_slice_nums key.
+		//
+		// Only used when Architecture is "clip" and ClipHasVisionEncoder is true.
+		ClipVisionMaxSliceNums uint32 `json:"clipVisionMaxSliceNums,omitempty"`
+		// ClipVisionPreprocMaxTiles is the tile cap of the tiled vision
+		// preprocessors, 0 when the file declares none and the family default
+		// applies, see the clip.vision.preproc_max_tiles key.
+		//
+		// Only used when Architecture is "clip" and ClipHasVisionEncoder is true.
+		ClipVisionPreprocMaxTiles uint32 `json:"clipVisionPreprocMaxTiles,omitempty"`
+		// ClipVisionImageGridPinpoints are the width-height resolution pairs the
+		// llava-uhd pinpoints path slices an image into, flat as the GGUF declares
+		// them.
+		//
+		// Only used when Architecture is "clip" and ClipHasVisionEncoder is true.
+		ClipVisionImageGridPinpoints []uint32 `json:"clipVisionImageGridPinpoints,omitempty"`
 		// ClipVisionMMPatchMergeType indicates the merge type of the vision encoder.
 		//
 		// Only used when Architecture is "clip" and ClipHasVisionEncoder is true.
@@ -294,6 +322,12 @@ type (
 		//
 		// Only used when Architecture is "clip".
 		ClipHasAudioEncoder bool `json:"clipHasAudioEncoder,omitempty"`
+		// ClipAudioProjectorType is the type of the clip audio projector: the
+		// audio-specific key of a mixed-modality file, or the default key of an
+		// audio-only one.
+		//
+		// Only used when Architecture is "clip" and ClipHasAudioEncoder is true.
+		ClipAudioProjectorType string `json:"clipAudioProjectorType,omitempty"`
 		// ClipAudioEmbeddingLength indicates the embedding length of audio encoder.
 		//
 		// Only used when Architecture is "clip" and ClipHasAudioEncoder is true.
@@ -403,7 +437,7 @@ func (ga GGUFArchitecture) interleavesFullAttention() bool {
 
 // interleavesKVHeads returns true if the architecture is hybrid and declares which of its layers
 // are recurrent with zero entries in its per-layer attention.head_count_kv,
-// see https://github.com/ggml-org/llama.cpp/blob/16d222fc5f2c0fdc3d0180e0b772516ec6e2eddd/src/models/kimi-linear.cpp#L15-L19.
+// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/models/kimi-linear.cpp#L15-L19
 func (ga GGUFArchitecture) interleavesKVHeads() bool {
 	return ga.AttentionHybrid && slices.Contains(ga.AttentionHeadCountKVs, 0)
 }
@@ -429,7 +463,7 @@ func (ga GGUFArchitecture) isSWALayer(i uint64) bool {
 //
 // A hybrid architecture declaring its interleaving holds exactly one of the two per layer,
 // as llama.cpp allocates them from the complementary `filter_attn` and `filter_recr` predicates,
-// see https://github.com/ggml-org/llama.cpp/blob/272700b360944e40816a7ea13da8cd723119000a/src/llama-model.cpp#L2176-L2182.
+// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/llama-model.cpp#L3482-L3489
 func (ga GGUFArchitecture) memoryKindOfLayer(i uint64) (fullAttention, recurrent bool) {
 	switch {
 	case ga.interleavesKVHeads():
@@ -711,7 +745,7 @@ func (gf *GGUFFile) diffuserArchitecture() (ga GGUFArchitecture) {
 // _GGUFClipProjectorTypeKeys are the metadata keys that can name a projector's type,
 // in the order llama.cpp reads them: the default key first, then the key of the
 // modality it is loading, see
-// https://github.com/ggml-org/llama.cpp/blob/b3c3b96a139d4ef1bdec926ac17aa040981cfc5d/tools/mtmd/clip.cpp#L1255-L1272.
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L132-L149
 var _GGUFClipProjectorTypeKeys = []string{
 	"clip.projector_type",
 	"clip.vision.projector_type",
@@ -721,37 +755,62 @@ var _GGUFClipProjectorTypeKeys = []string{
 
 // _GGUFClipVisionRequiredKeys are the sizes llama.cpp reads as required keys of a
 // vision projector, see
-// https://github.com/ggml-org/llama.cpp/blob/c841aeeb8/tools/mtmd/clip.cpp#L1308-L1309.
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L185-L186
 var _GGUFClipVisionRequiredKeys = []string{
 	"clip.vision.image_size",
 	"clip.vision.patch_size",
 }
 
-// _GGUFClipWarmupImage is how llama.cpp sizes the one square image it reserves a
-// dynamic-resolution projector's graph for. TokensPerSide is the square root of
-// the warm-up token count llama.cpp carries for the projector type, and
-// MergeDefault is the patch merge it assumes when the file declares none.
+// _GGUFClipWarmupImage is how llama.cpp sizes the one square image it
+// reserves a dynamic-resolution projector's graph for. TokensMax is the image
+// token count the family caps the square at, and the square's side is
+// ceil(sqrt(TokensMax)) tokens of patch_size * n_merge pixels each, see
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.h#L296-L312.
+// MergeDefault is the patch merge the family assumes when the file declares
+// none, and MergeFromScaleFactor marks the families that read
+// clip.vision.projector.scale_factor as that merge instead of the spatial
+// merge size. ReadsImageMaxPixels marks the families that read
+// clip.vision.image_max_pixels: a declared bound below the cap shrinks the
+// square.
 type _GGUFClipWarmupImage struct {
-	TokensPerSide uint64
-	MergeDefault  uint64
+	TokensMax            uint64
+	MergeDefault         uint64
+	MergeFromScaleFactor bool
+	ReadsImageMaxPixels  bool
 }
 
-// _GGUFClipWarmupImages carries llama.cpp's own warm-up token counts, which no
-// metadata key holds, see
-// https://github.com/ggml-org/llama.cpp/blob/b3c3b96a139d4ef1bdec926ac17aa040981cfc5d/tools/mtmd/clip.cpp#L1513-L1523
-// for pixtral and
-// https://github.com/ggml-org/llama.cpp/blob/b3c3b96a139d4ef1bdec926ac17aa040981cfc5d/tools/mtmd/clip.cpp#L1623-L1641
-// for the Qwen vision family. Every other projector type reserves for the image
-// size it declares, which is already the default.
+// _GGUFClipWarmupImages carries llama.cpp's own warm-up token caps, which no
+// metadata key holds. The Qwen vision family caps the image tokens at 4096
+// over the 46*46 default grid and reads the pixel keys, see
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L660-L691;
+// pixtral caps at 1024 tokens and reads no pixel keys, see
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L475-L501;
+// lfm3vl caps at the 46*46 default grid after the pixel keys it requires, see
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L718-L750;
+// gemma4v caps at the 280 max_soft_tokens of its processor over a 3x3 pooling
+// kernel, see
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L633-L651;
+// deepseek4v caps the whole token block at its 384 dsv4_max_n_token and reads
+// the scale factor as its merge, see
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L573-L595.
+// Every other projector type reserves for the image size it declares, which
+// is already the default.
 var _GGUFClipWarmupImages = map[string]_GGUFClipWarmupImage{
-	"qwen2vl_merger":   {TokensPerSide: 46, MergeDefault: 2},
-	"qwen2.5vl_merger": {TokensPerSide: 46, MergeDefault: 2},
-	"qwen3vl_merger":   {TokensPerSide: 46, MergeDefault: 2},
-	"pixtral":          {TokensPerSide: 16, MergeDefault: 1},
+	"qwen2vl_merger":   {TokensMax: 46 * 46, MergeDefault: 2, ReadsImageMaxPixels: true},
+	"qwen2.5vl_merger": {TokensMax: 46 * 46, MergeDefault: 2, ReadsImageMaxPixels: true},
+	"qwen3vl_merger":   {TokensMax: 46 * 46, MergeDefault: 2, ReadsImageMaxPixels: true},
+	"qwen2.5o":         {TokensMax: 46 * 46, MergeDefault: 2, ReadsImageMaxPixels: true},
+	"pixtral":          {TokensMax: 1024, MergeDefault: 1},
+	"lfm3vl":           {TokensMax: 46 * 46, MergeDefault: 2, ReadsImageMaxPixels: true},
+	"gemma4v":          {TokensMax: 280, MergeDefault: 3, MergeFromScaleFactor: true},
+	"deepseek4v":       {TokensMax: 384, MergeDefault: 3, MergeFromScaleFactor: true},
 }
 
 func (gf *GGUFFile) clipArchitecture() (ga GGUFArchitecture) {
 	const (
+		clipProjectorTypeKey      = "clip.projector_type"
+		clipAudioProjectorTypeKey = "clip.audio.projector_type"
+
 		hasLLaVAProjectorKey = "clip.has_llava_projector"
 		hasMiniCPMVProjector = "clip.has_minicpmv_projector"
 		miniCPMVVersionKey   = "clip.minicpmv_version"
@@ -768,6 +827,11 @@ func (gf *GGUFFile) clipArchitecture() (ga GGUFArchitecture) {
 		visionProjectionDimKey                = "clip.vision.projection_dim"
 		visionProjectorScaleFactorKey         = "clip.vision.projector.scale_factor"
 		visionImageSizeKey                    = "clip.vision.image_size"
+		visionImageMinPixelsKey               = "clip.vision.image_min_pixels"
+		visionImageMaxPixelsKey               = "clip.vision.image_max_pixels"
+		visionImageMaxSliceNumsKey            = "clip.vision.max_slice_nums"
+		visionImagePreprocMaxTilesKey         = "clip.vision.preproc_max_tiles"
+		visionImageGridPinpointsKey           = "clip.vision.image_grid_pinpoints"
 		visionPatchSizeKey                    = "clip.vision.patch_size"
 		visionMMPatchMergeTypeKey             = "clip.vision.mm_patch_merge_type"
 		visioSpatialMergeSizeKey              = "clip.vision.spatial_merge_size"
@@ -804,6 +868,11 @@ func (gf *GGUFFile) clipArchitecture() (ga GGUFArchitecture) {
 		visionProjectionDimKey,
 		visionProjectorScaleFactorKey,
 		visionImageSizeKey,
+		visionImageMinPixelsKey,
+		visionImageMaxPixelsKey,
+		visionImageMaxSliceNumsKey,
+		visionImagePreprocMaxTilesKey,
+		visionImageGridPinpointsKey,
 		visionPatchSizeKey,
 		visionMMPatchMergeTypeKey,
 		visioSpatialMergeSizeKey,
@@ -876,12 +945,59 @@ func (gf *GGUFFile) clipArchitecture() (ga GGUFArchitecture) {
 	if v, ok := m[visionImageSizeKey]; ok {
 		ga.ClipVisionImageSize = ValueNumeric[uint32](v)
 	}
+	// The pixel bounds are optional; llama.cpp reads them for the dynamic-resolution
+	// families that honor clip.vision.image_max_pixels when sizing the warm-up square.
+	// A negative or over-wide value would wrap through uint32 into a huge bound,
+	// so it reads as absent instead.
+	if v, ok := m[visionImageMinPixelsKey]; ok {
+		if x, valid := valueUint32(v); valid {
+			ga.ClipVisionImageMinPixels = x
+		}
+	}
+	if v, ok := m[visionImageMaxPixelsKey]; ok {
+		if x, valid := valueUint32(v); valid {
+			ga.ClipVisionImageMaxPixels = x
+		}
+	}
+	// The llava-uhd slice cap defaults to 9 when the file declares none, see
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.h#L99.
+	// A negative or over-wide cap would wrap through uint32 into a huge entry
+	// count, so it reads as absent and the default stands.
+	ga.ClipVisionMaxSliceNums = 9
+	if v, ok := m[visionImageMaxSliceNumsKey]; ok {
+		if x, valid := valueUint32(v); valid {
+			ga.ClipVisionMaxSliceNums = x
+		}
+	}
+	if v, ok := m[visionImagePreprocMaxTilesKey]; ok {
+		if x, valid := valueUint32(v); valid {
+			ga.ClipVisionPreprocMaxTiles = x
+		}
+	}
+	// The pinpoints arrive as a flat Int32 array of width-height pairs.
+	// validateMetadata refuses any other shape for a parsed file, and the shape
+	// checks below keep an in-memory file from panicking the read.
+	if v, ok := m[visionImageGridPinpointsKey]; ok && v.ValueType == GGUFMetadataValueTypeArray {
+		if av := v.ValueArray(); av.Type == GGUFMetadataValueTypeInt32 && av.Len%2 == 0 {
+			for _, x := range av.ValuesInt32() {
+				if x >= 0 {
+					ga.ClipVisionImageGridPinpoints = append(ga.ClipVisionImageGridPinpoints, uint32(x))
+				}
+			}
+		}
+	}
 	if v, ok := m[visionProjectionDimKey]; ok {
 		ga.ClipVisionProjectionDim = ValueNumeric[uint32](v)
 	}
 	ga.ClipVisionProjectorScaleFactor = 1
 	if ga.ClipProjectorType == "gemma3" {
 		ga.ClipVisionProjectorScaleFactor = 4
+	}
+	// Gemma4v pools a 3x3 patch kernel into one token, and its files declare no
+	// scale factor, see
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L633-L641.
+	if ga.ClipProjectorType == "gemma4v" {
+		ga.ClipVisionProjectorScaleFactor = 3
 	}
 	if v, ok := m[visionProjectorScaleFactorKey]; ok {
 		ga.ClipVisionProjectorScaleFactor = ValueNumeric[uint32](v)
@@ -906,6 +1022,19 @@ func (gf *GGUFFile) clipArchitecture() (ga GGUFArchitecture) {
 	// Audio
 	if v, ok := m[hasAudioEncoderKey]; ok {
 		ga.ClipHasAudioEncoder = v.ValueBool()
+	}
+	// The audio projector type follows the read order of master's audio
+	// subcontext: the default key first, and only when it is absent or empty
+	// the audio-specific key, see
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/tools/mtmd/mtmd-model.cpp#L130-L149.
+	// A mixed-modality file names no default, so each subcontext takes its own
+	// key there; the single ClipProjectorType holds the vision view.
+	if ga.ClipHasAudioEncoder {
+		if v, ok := m[clipProjectorTypeKey]; ok && v.ValueString() != "" {
+			ga.ClipAudioProjectorType = v.ValueString()
+		} else if v, ok := m[clipAudioProjectorTypeKey]; ok {
+			ga.ClipAudioProjectorType = v.ValueString()
+		}
 	}
 	if v, ok := m[audioEmbeddingLengthKey]; ok {
 		ga.ClipAudioEmbeddingLength = ValueNumeric[uint64](v)
@@ -1201,7 +1330,7 @@ var _GGUFTransformerKeyTypeSpecs = map[string]metadataValueTypeSpec{
 // _GGUFPerLayerArrayKeys are the per-architecture keys llama.cpp reads through
 // get_key_or_arr, which refuses an array whose length differs from the layer
 // count, see
-// https://github.com/ggml-org/llama.cpp/blob/5d7bb89f4719243dc52fe387bcb67c3518256565/src/llama-model.cpp#L1607,L1671-L1680.
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/llama-model-loader.cpp#L464-L502,L1671-L1680.
 // validateMetadata holds each to that rule. attention.sliding_window is read
 // as a scalar there, so an array of any length stays the reader's to take the
 // first element of.
@@ -1236,6 +1365,11 @@ var _GGUFClipKeyTypeSpecs = map[string]metadataValueTypeSpec{
 	"clip.vision.attention.layer_norm_epsilon": metadataValueNumeric,
 	"clip.vision.projection_dim":               metadataValueNumeric,
 	"clip.vision.mm_patch_merge_type":          metadataValueString,
+	"clip.vision.image_min_pixels":             metadataValueNumeric,
+	"clip.vision.image_max_pixels":             metadataValueNumeric,
+	"clip.vision.image_grid_pinpoints":         metadataValueNumericArray,
+	"clip.vision.max_slice_nums":               metadataValueNumeric,
+	"clip.vision.preproc_max_tiles":            metadataValueNumeric,
 	"clip.vision.spatial_merge_size":           metadataValueNumeric,
 	"clip.vision.n_wa_pattern":                 metadataValueNumeric,
 	"clip.audio.embedding_length":              metadataValueNumeric,
@@ -1485,7 +1619,7 @@ func (gf *GGUFFile) transformerArchitecture(arch string) (ga GGUFArchitecture) {
 	case "exaone4":
 		// Only the 64-layer EXAONE 4.0 interleaves windows; the count excludes the
 		// NextN blocks, as llama.cpp's n_layer() does,
-		// see https://github.com/ggml-org/llama.cpp/blob/16d222fc5f2c0fdc3d0180e0b772516ec6e2eddd/src/models/exaone4.cpp#L4-L14.
+		// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/models/exaone4.cpp#L4-L13
 		if ga.BlockCount > uint64(ga.NextNPredictLayers) && ga.BlockCount-uint64(ga.NextNPredictLayers) == 64 {
 			if ga.AttentionSlidingWindow == 0 {
 				ga.AttentionSlidingWindow = 4096
@@ -1494,7 +1628,7 @@ func (gf *GGUFFile) transformerArchitecture(arch string) (ga GGUFArchitecture) {
 		}
 	case "gemma3n":
 		// The first 20 layers hold a KV cache, the layers behind reuse those,
-		// see https://github.com/ggml-org/llama.cpp/blob/16d222fc5f2c0fdc3d0180e0b772516ec6e2eddd/src/models/gemma3n.cpp#L9.
+		// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/models/gemma3n.cpp#L7-L13
 		ga.AttentionKVFromStartLayerCount = 20
 	}
 	if v, ok := m[attentionSlidingWindowPatternKey]; ok {
@@ -1523,7 +1657,7 @@ func (gf *GGUFFile) transformerArchitecture(arch string) (ga GGUFArchitecture) {
 		}
 	}
 	// LFM2 windows its attention layers when it declares a window; its recurrent layers hold no KV,
-	// see https://github.com/ggml-org/llama.cpp/blob/16d222fc5f2c0fdc3d0180e0b772516ec6e2eddd/src/models/lfm2.cpp#L24-L29.
+	// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/models/lfm2.cpp#L38-L43
 	if (arch == "lfm2" || arch == "lfm2moe") && ga.AttentionSlidingWindow > 0 {
 		ga.AttentionSlidingWindowLayers = make([]bool, min(uint64(len(ga.AttentionHeadCountKVs)), maxSaneBlockCount))
 		for i := range ga.AttentionSlidingWindowLayers {
@@ -1539,7 +1673,7 @@ func (gf *GGUFFile) transformerArchitecture(arch string) (ga GGUFArchitecture) {
 	}
 	if v, ok := m[attentionSharedKVLayersKey]; ok && ga.BlockCount > 0 {
 		// Gemma 4 hangs its trailing layers off the leading caches,
-		// see https://github.com/ggml-org/llama.cpp/blob/16d222fc5f2c0fdc3d0180e0b772516ec6e2eddd/src/models/gemma4.cpp#L7-L10.
+		// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/models/gemma4.cpp#L8-L17
 		if shared := ValueNumeric[uint64](v); shared > 0 && shared <= ga.BlockCount {
 			ga.AttentionKVFromStartLayerCount = uint32(ga.BlockCount - shared)
 		}
@@ -1590,7 +1724,7 @@ func (gf *GGUFFile) transformerArchitecture(arch string) (ga GGUFArchitecture) {
 		// see llama_context::encode in llama.cpp.
 		ga.AttentionCausal = ga.Architecture != "t5encoder"
 	}
-	// See https://github.com/ggml-org/llama.cpp/blob/6491d6e4f1caf0ad2221865b4249ae6938a6308c/src/llama-arch.cpp#L1913-L1924.
+	// See https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/llama-arch.cpp#L1481-L1493
 	ga.AttentionRecurrent = slices.Contains([]string{ // TODO(thxCode): calculate this from the metadata.
 		"mamba",
 		"mamba2",
@@ -1604,16 +1738,16 @@ func (gf *GGUFFile) transformerArchitecture(arch string) (ga GGUFArchitecture) {
 	// Prefer the metadata: only the hybrid QWEN3NEXT/QWEN35/QWEN35MOE read
 	// `<architecture>.full_attention_interval`, and its value says which layer is which,
 	// so neither the architecture nor its layer split has to be hardcoded,
-	// see https://github.com/ggml-org/llama.cpp/blob/272700b360944e40816a7ea13da8cd723119000a/src/models/qwen35moe.cpp#L22-L30.
+	// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/models/qwen35moe.cpp#L20-L26
 	if v, ok := m[fullAttentionIntervalKey]; ok {
 		ga.FullAttentionInterval = ValueNumeric[uint32](v)
 	}
 	// Fall back to the hardcoded list for the hybrid architectures declaring no interval,
-	// see https://github.com/ggml-org/llama.cpp/blob/a57d1bcb3c0165ac87b1f0dbb429839b0da69689/src/llama-arch.cpp#L2029-L2038.
+	// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/llama-arch.cpp#L1495-L1529
 	// Jamba and Granite-Hybrid declare their interleaving per layer in
 	// `<architecture>.attention.head_count_kv`, and so does LFM2, which reaches this list
 	// through that array rather than by name, see interleavesKVHeads and
-	// https://github.com/ggml-org/llama.cpp/blob/272700b360944e40816a7ea13da8cd723119000a/src/models/lfm2.cpp#L9-L11.
+	// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/models/lfm2.cpp#L14-L16
 	// Falcon-H1 declares none, it runs attention and recurrence in parallel on every layer.
 	ga.AttentionHybrid = ga.FullAttentionInterval > 1 || slices.Contains([]string{
 		"jamba",
@@ -1714,8 +1848,8 @@ func (gf *GGUFFile) transformerArchitecture(arch string) (ga GGUFArchitecture) {
 
 	// A per-layer head_count_kv with zero entries declares the interleaving as well:
 	// the zero layers hold the recurrent state, the other layers a full (self-)attention KV cache,
-	// see https://github.com/ggml-org/llama.cpp/blob/16d222fc5f2c0fdc3d0180e0b772516ec6e2eddd/src/models/lfm2.cpp#L9-L11
-	// and https://github.com/ggml-org/llama.cpp/blob/16d222fc5f2c0fdc3d0180e0b772516ec6e2eddd/src/models/kimi-linear.cpp#L15-L19.
+	// see https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/models/lfm2.cpp#L14-L16
+	// and https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/models/kimi-linear.cpp#L15-L19
 	// The zero layers of a stateless architecture (Deci-style dummy blocks) are attention-free
 	// instead, so becoming hybrid requires a recurrent state.
 	if hasRecurrentState := ga.SSMConvolutionKernel > 0 || ga.SSMStateSize > 0 ||
@@ -1760,7 +1894,7 @@ func (ga GGUFArchitecture) ssmProjectionRows(nTokens uint64) (zx, conv uint64) {
 // ssmConvolutionStateSize is the element count of one sequence's mamba
 // convolution state: the kernel width less one, times the inner and group state
 // widths, and zero for a zero kernel, see llama_hparams::n_embd_r at
-// https://github.com/ggml-org/llama.cpp/blob/c841aeeb8/src/llama-hparams.cpp#L203.
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/llama-hparams.cpp#L236-L243
 // Every factor widens to uint64 before the product, as the fields are uint32.
 func (ga GGUFArchitecture) ssmConvolutionStateSize() uint64 {
 	if ga.SSMConvolutionKernel == 0 {
@@ -1773,7 +1907,7 @@ func (ga GGUFArchitecture) ssmConvolutionStateSize() uint64 {
 // without a memory module, so its graph attends over the ubatch only.
 //
 // llama_model::create_memory returns no memory for these architectures, see
-// https://github.com/ggml-org/llama.cpp/blob/c841aeeb8/src/llama-model.cpp#L2206-L2228.
+// https://github.com/ggml-org/llama.cpp/blob/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12/src/llama-model.cpp#L3073-L3094
 // t5encoder builds its whole graph from the same no-cache attention input.
 func (ga GGUFArchitecture) buildsMemorylessGraph() bool {
 	return slices.Contains([]string{
@@ -1782,4 +1916,15 @@ func (ga GGUFArchitecture) buildsMemorylessGraph() bool {
 		"dream", "llada", "llada-moe", "rnd1",
 		"t5encoder", "wavtokenizer-dec",
 	}, ga.Architecture)
+}
+
+// valueUint32 reads a count whose wrap would inflate an estimate: a negative
+// or over-wide value reads as absent instead of wrapping through uint32 into
+// a huge bound.
+func valueUint32(v GGUFMetadataKV) (uint32, bool) {
+	x := ValueNumeric[int64](v)
+	if x < 0 || x > math.MaxUint32 {
+		return 0, false
+	}
+	return uint32(x), true
 }
