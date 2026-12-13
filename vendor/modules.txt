@@ -2895,7 +2895,7 @@ github.com/valyala/fastjson/fastfloat
 github.com/vbatts/go-mtree
 github.com/vbatts/go-mtree/pkg/govis
 github.com/vbatts/go-mtree/xattr
-# github.com/vektah/gqlparser/v2 v2.5.65
+# github.com/vektah/gqlparser/v2 v2.5.66
 ## explicit; go 1.25
 github.com/vektah/gqlparser/v2/ast
 github.com/vektah/gqlparser/v2/gqlerror
