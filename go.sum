@@ -1371,8 +1371,8 @@ github.com/prometheus/procfs v0.23.0 h1:ad+S6FTkzwaMgacKLM5h6bNKExS+DMH0YiUwXItH
 github.com/prometheus/procfs v0.23.0/go.mod h1:3AVXO0FqLafyYFU/V/IQRZlC8Rgqz8Dm/x6pKLK+RIk=
 github.com/protocolbuffers/txtpbfmt v0.0.0-20261204212908-c14cacc311d3 h1:257z1lEJU9e5OLDXTZZTXif1QuYOgqTThxITf9I6puE=
 github.com/protocolbuffers/txtpbfmt v0.0.0-20261204212908-c14cacc311d3/go.mod h1:JSbkp0BviKovYYt9XunS95M3mLPibE9bGg+Y95DsEEY=
-github.com/pterm/pterm v0.12.84 h1:DA9943h1RfwlpcGWCIbD6f6nRTLCe09gK7w6GDXaIzE=
-github.com/pterm/pterm v0.12.84/go.mod h1:LVerZ1tFVFZrTv7lRbLdbrrTLSLAB5oZY8z3IY/z+IQ=
+github.com/pterm/pterm v0.12.85 h1:2brCKR9uO6RZzy6xzR66WhIBTp78fvIC5x3MNK2tuSU=
+github.com/pterm/pterm v0.12.85/go.mod h1:3g2PzDZBMuQxLTXKzpfYxxbsJC5fpnEC680984HtIw0=
 github.com/redis/go-redis/extra/rediscmd/v9 v9.5.3 h1:1/BDligzCa40GTllkDnY3Y5DTHuKCONbB2JcRyIfl20=
 github.com/redis/go-redis/extra/rediscmd/v9 v9.5.3/go.mod h1:3dZmcLn3Qw6FLlWASn1g4y+YO9ycEFUOM+bhBmzLVKQ=
 github.com/redis/go-redis/extra/redisotel/v9 v9.5.3 h1:kuvuJL/+MZIEdvtb/kTBRiRgYaOmx1l+lYJyVdrRUOs=
