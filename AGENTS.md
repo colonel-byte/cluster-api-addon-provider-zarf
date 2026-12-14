@@ -5,6 +5,10 @@
 - Only human beings are allowed to sign the Developer Certificate of Ownership (DCO / Signed-off-by).
 - Only human beings can ever be credited within commit messages.
 
+# Formatting
+
+- Code comments should be no longer than one line, unless they are required to cover complex unintuitive logic.
+
 # Markdown line formatting
 
 ## Do not hard-wrap lines in Markdown documents
