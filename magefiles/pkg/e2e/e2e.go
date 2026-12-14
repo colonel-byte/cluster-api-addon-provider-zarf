@@ -90,7 +90,7 @@ const (
 	// default, which is the shape the rest of the world assumes.
 	//
 	// renovate: datasource=github-releases depName=rancher/local-path-provisioner extractVersion=^v(?<version>\d+\.\d+\.\d+)$
-	localPathVersion = "0.0.38"
+	localPathVersion = "0.0.39"
 
 	// Image digests below are owned by a written procedure rather than Renovate - the Go
 	// custom manager tracks versions, not digests. To bump one:
