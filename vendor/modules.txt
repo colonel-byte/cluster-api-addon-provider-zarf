@@ -3046,7 +3046,7 @@ github.com/zclconf/go-cty/cty/gocty
 github.com/zclconf/go-cty/cty/internal/graphemes
 github.com/zclconf/go-cty/cty/json
 github.com/zclconf/go-cty/cty/set
-# github.com/zeebo/xxh3 v1.2.0
+# github.com/zeebo/xxh3 v1.2.1
 ## explicit; go 1.22
 github.com/zeebo/xxh3
 # gitlab.com/gitlab-org/api/client-go v1.46.0
