@@ -87,7 +87,7 @@ cuelabs.dev/go/oci/ociregistry/internal/ocirequest
 cuelabs.dev/go/oci/ociregistry/ociauth
 cuelabs.dev/go/oci/ociregistry/ociclient
 cuelabs.dev/go/oci/ociregistry/ociref
-# cuelang.org/go v0.18.0
+# cuelang.org/go v0.18.1
 ## explicit; go 1.26.0
 cuelang.org/go/cue
 cuelang.org/go/cue/ast
