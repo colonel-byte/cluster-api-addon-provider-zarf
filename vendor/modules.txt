@@ -1523,7 +1523,7 @@ github.com/go-openapi/core/json/types
 # github.com/go-openapi/errors v0.22.9
 ## explicit; go 1.26.0
 github.com/go-openapi/errors
-# github.com/go-openapi/go-yaml v0.0.6
+# github.com/go-openapi/go-yaml v0.0.7
 ## explicit; go 1.26.0
 github.com/go-openapi/go-yaml/ast
 github.com/go-openapi/go-yaml/codec
@@ -1558,7 +1558,7 @@ github.com/go-openapi/jsonreference/internal
 # github.com/go-openapi/loads v0.26.1
 ## explicit; go 1.26.0
 github.com/go-openapi/loads
-# github.com/go-openapi/runtime v0.34.0
+# github.com/go-openapi/runtime v0.34.1
 ## explicit; go 1.26.0
 github.com/go-openapi/runtime
 github.com/go-openapi/runtime/client
@@ -1571,7 +1571,7 @@ github.com/go-openapi/runtime/middleware/denco
 github.com/go-openapi/runtime/middleware/untyped
 github.com/go-openapi/runtime/security
 github.com/go-openapi/runtime/yamlpc
-# github.com/go-openapi/runtime/server-middleware v0.34.0
+# github.com/go-openapi/runtime/server-middleware v0.34.1
 ## explicit; go 1.26.0
 github.com/go-openapi/runtime/server-middleware/docui
 github.com/go-openapi/runtime/server-middleware/mediatype
@@ -1625,7 +1625,7 @@ github.com/go-openapi/swag/typeutils
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/yamlutils
 github.com/go-openapi/swag/yamlutils/internal/legacy
-# github.com/go-openapi/validate v1.0.5
+# github.com/go-openapi/validate v1.0.6
 ## explicit; go 1.26.0
 github.com/go-openapi/validate
 # github.com/go-piv/piv-go/v2 v2.7.0
