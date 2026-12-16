@@ -171,7 +171,7 @@ type OpContext struct {
 
 	// funcAnchors caches the stable anchor vertex for each native CUE
 	// function literal, keyed by literal and closure environment (see
-	// [envKey] for what identifies an environment). Reusing it across
+	// [funcEnvKey] for what identifies an environment). Reusing it across
 	// (recursive) calls lets the regular structural cycle detector observe
 	// recursion. See [OpContext.funcAnchor].
 	funcAnchors map[funcAnchorKey]*Vertex
@@ -998,7 +998,7 @@ func (c *OpContext) evalStateCI(v Expr, state Flags) (result Value, ci CloseInfo
 				// created it.
 				if arc.Internal() && !arc.IsDynamic && !allTasksFinished(s) {
 					if n := c.rootedTaskNode(); n != nil {
-						n.scheduleTask(handleDeferred, nil, arc, CloseInfo{})
+						n.scheduleDeferred(arc)
 					}
 				}
 

@@ -17,6 +17,7 @@ package adt
 import (
 	"math/bits"
 	"slices"
+	"sort"
 )
 
 // The CUE scheduler schedules tasks for evaluation.
@@ -116,16 +117,36 @@ func (p *taskContext) current() *task {
 // the rooted node whose evaluation reached it. The exception is a field of a
 // let's copy, which runs with no rooted task when the referrer shares it: it
 // records the work on itself, and the referrer finalizes it.
-func (p *taskContext) rootedTaskNode() *nodeContext {
-	for _, t := range slices.Backward(p.stack) {
+//
+// Within a disjunct only the tasks it started count, which may be none: work
+// recorded on the node being split would apply to every later disjunct.
+func (c *OpContext) rootedTaskNode() *nodeContext {
+	stack := c.stack
+	if n := len(c.overlays); n > 0 {
+		stack = stack[c.overlays[n-1].taskDepth:]
+	}
+	for _, t := range slices.Backward(stack) {
 		if !t.node.node.Internal() {
 			return t.node
 		}
 	}
-	if t := p.current(); t != nil {
-		return t.node
+	if len(stack) > 0 {
+		return stack[len(stack)-1].node
 	}
 	return nil
+}
+
+// scheduleDeferred schedules a [handleDeferred] task for arc, unless n has
+// one pending already: a comprehension may read the same node on each
+// iteration.
+func (n *nodeContext) scheduleDeferred(arc *Vertex) {
+	if t := n.deferred[arc]; t != nil && t.state == taskREADY && !t.defunct {
+		return
+	}
+	if n.deferred == nil {
+		n.deferred = make(map[*Vertex]*task)
+	}
+	n.deferred[arc] = n.scheduleTask(handleDeferred, nil, arc, CloseInfo{})
 }
 
 func (p *taskContext) pushTask(t *task) {
@@ -266,6 +287,10 @@ type scheduler struct {
 	// The list only contains tasks that are associated with this node.
 	// TODO: rename to queue and taskPos to nextQueueIndex.
 	tasks []*task
+
+	// deferred holds the latest [handleDeferred] task scheduled for each
+	// node, sparing a scan of tasks; see [nodeContext.scheduleDeferred].
+	deferred map[*Vertex]*task
 
 	// parentTasks are tasks that originate on a parent node but contribute
 	// fields to this node (e.g. a pushed-down comprehension on the parent
@@ -420,13 +445,14 @@ func (s *scheduler) process(needs condition, mode runMode) bool {
 		s.handleParents(needs, mode)
 	}
 
-	if s.isPendingArc() {
-		if mode == finalize {
-			s.tasks = s.tasks[:0]
-		}
-		// The parent tasks above may have been the last that could declare
-		// this field, so let stateCompletions settle it now rather than
-		// leaving its readers blocked until a finalize forces them.
+	if s.isPendingArc() && mode == finalize {
+		s.tasks = s.tasks[:0]
+		s.deferred = nil
+	}
+	if ranParent || s.isPendingArc() {
+		// The parent tasks above may have declared this field, or have been
+		// the last that could, so let stateCompletions settle it now rather
+		// than leaving its readers blocked until a finalize forces them.
 		if f := c.taskContext.complete; f != nil {
 			s.signal(f(s))
 		}
@@ -1022,14 +1048,19 @@ func (s *scheduler) insertTask(t *task) {
 	s.incrementCounts(completes)
 	s.tasks = append(s.tasks, t)
 
-	// Sort by priority. This code is optimized for the case that there are
-	// very few tasks with higher priority. This loop will almost always
-	// terminate within 0 or 1 iterations.
-	for i := len(s.tasks) - 1; i > 0; i-- {
-		if s.tasks[i-1].run.priority <= s.tasks[i].run.priority {
-			break
-		}
-		s.tasks[i], s.tasks[i-1] = s.tasks[i-1], s.tasks[i]
+	// Keep the tasks sorted by priority, stable within each priority, as that
+	// order decides which failing [handleDeferred] task reports its error.
+	// A comprehension may schedule one of those per iteration, so there may be
+	// many to move past.
+	//
+	// TODO(perf): the copy is still quadratic for many deferred tasks;
+	// a queue of their own would avoid that.
+	i := len(s.tasks) - 1
+	p := t.run.priority
+	if i > 0 && s.tasks[i-1].run.priority > p {
+		j := sort.Search(i, func(k int) bool { return s.tasks[k].run.priority > p })
+		copy(s.tasks[j+1:], s.tasks[j:i])
+		s.tasks[j] = t
 	}
 }
 

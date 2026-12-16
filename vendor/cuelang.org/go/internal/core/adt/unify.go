@@ -159,6 +159,11 @@ func (v *Vertex) unify(c *OpContext, flags Flags) bool {
 	if mode == ignore {
 		return false
 	}
+	if mode == attemptOnly && flags.condition&subFieldsProcessed != 0 && c.hasDepthCycle(v) {
+		// v is being unified further up the stack. Attempting to complete
+		// its arcs from below would recurse without bound.
+		return false
+	}
 
 	if n := v.state; n != nil && n.ctx.opID != c.opID {
 		// TODO: we could clear the closedness information.
@@ -280,6 +285,14 @@ func (v *Vertex) unify(c *OpContext, flags Flags) bool {
 		// as possible, as this increases the chances of premature failure.
 		// We should consider doing a recursive "attemptOnly" evaluation here.
 		return false
+	}
+
+	// No task completes arcTypeKnown, so a caller asking for nothing else, as
+	// [nodeContext.evalArcTypes] does, has run none of the tasks of v, only
+	// the parent tasks that may declare it. The value of v is not known yet,
+	// so do not settle it below.
+	if needs == arcTypeKnown {
+		return n.meets(needs)
 	}
 
 	if n.isShared {
@@ -723,10 +736,14 @@ func (n *nodeContext) completeAllArcs(needs condition, mode runMode, checkTypos 
 		// as cyclic and re-expands without bound.
 		f := ctx.pushConjunct(MakeConjunct(c.env, c.expr, c.ci))
 
+		// Complete the operand as far as it can be. Read without running
+		// its tasks, a field which does not exist yet is neither a value
+		// nor an error, and one which a comprehension has since added
+		// may still read as an error.
 		v := ctx.evalState(c.expr, Flags{
 			status:    finalized,
 			condition: allKnown,
-			mode:      ignore,
+			mode:      attemptOnly,
 		})
 		v, _ = ctx.getDefault(v)
 		v = Unwrap(v)
