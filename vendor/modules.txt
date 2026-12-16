@@ -1628,7 +1628,7 @@ github.com/go-openapi/swag/yamlutils/internal/legacy
 # github.com/go-openapi/validate v1.0.5
 ## explicit; go 1.26.0
 github.com/go-openapi/validate
-# github.com/go-piv/piv-go/v2 v2.6.0
+# github.com/go-piv/piv-go/v2 v2.7.0
 ## explicit; go 1.25.0
 github.com/go-piv/piv-go/v2/piv
 github.com/go-piv/piv-go/v2/third_party/rsa
