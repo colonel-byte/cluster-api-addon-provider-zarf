@@ -2432,7 +2432,7 @@ github.com/pkg/profile
 # github.com/pkg/xattr v0.4.12
 ## explicit; go 1.14
 github.com/pkg/xattr
-# github.com/planetscale/vtprotobuf v0.6.1-0.20260702190614-8ae5a48058df
+# github.com/planetscale/vtprotobuf v0.6.1-0.20261215233036-fc08dde83975
 ## explicit; go 1.26.4
 github.com/planetscale/vtprotobuf/protohelpers
 github.com/planetscale/vtprotobuf/types/known/anypb
