@@ -282,7 +282,7 @@
     },
     // zarf is the load-bearing direct dependency - a bump of it changes deploy behavior -
     // so it gets a PR of its own rather than riding in a group. The Go module and the
-    // annotated release pin (zarf.yaml, the publish workflow) describe the same version
+    // annotated release pin (the publish workflow) describe the same version
     // and the deploy stack vendors the packager surface, so both names move together here.
     // The agent image is the zarf CLI the deploy-Job Dockerfile copies in; the vendored SDK
     // and that CLI share state and package formats, so its tag rides this PR too instead of
