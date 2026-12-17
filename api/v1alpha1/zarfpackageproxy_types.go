@@ -750,7 +750,7 @@ type DeployJobOptions struct {
 
 	// zarf, when present, drives deploys and removals with the stock `zarf` CLI instead of
 	// this project's deploy subcommand, for images that carry only the zarf binary - set image
-	// to one, such as ghcr.io/zarf-dev/zarf/agent:v1.0.1. The controller renders a
+	// to one, such as ghcr.io/zarf-dev/zarf/agent:v1.1.1. The controller renders a
 	// zarf-config.yaml beside the deploy spec and points ZARF_CONFIG at it. Values, component
 	// flavors, and init packages do not map onto the CLI and are refused.
 	// +optional

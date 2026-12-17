@@ -54,7 +54,7 @@ const (
 	// init packages are v1alpha1, which deploy through the SDK without starting anything.
 	initPackageRepository = registryHost + "/packages/init-slim"
 	// Must match initPackageVersion in magefiles/pkg/e2e/fixtures.go, which is what mirrors it.
-	initPackageVersion    = "v1.1.0"
+	initPackageVersion    = "v1.1.1"
 	initPackageName       = "init-slim"
 	signingKeySecretName  = "e2e-cosign-key"
 )

@@ -2110,7 +2110,7 @@
               "type": "array"
             },
             "zarf": {
-              "description": "zarf, when present, drives deploys and removals with the stock `zarf` CLI instead of\nthis project's deploy subcommand, for images that carry only the zarf binary - set image\nto one, such as ghcr.io/zarf-dev/zarf/agent:v1.0.1. The controller renders a\nzarf-config.yaml beside the deploy spec and points ZARF_CONFIG at it. Values, component\nflavors, and init packages do not map onto the CLI and are refused.",
+              "description": "zarf, when present, drives deploys and removals with the stock `zarf` CLI instead of\nthis project's deploy subcommand, for images that carry only the zarf binary - set image\nto one, such as ghcr.io/zarf-dev/zarf/agent:v1.1.1. The controller renders a\nzarf-config.yaml beside the deploy spec and points ZARF_CONFIG at it. Values, component\nflavors, and init packages do not map onto the CLI and are refused.",
               "properties": {
                 "path": {
                   "description": "path is where the zarf binary sits inside the image. Defaults to /zarf, where every\nupstream zarf image carries it.",

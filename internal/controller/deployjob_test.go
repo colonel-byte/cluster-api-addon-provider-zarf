@@ -302,7 +302,7 @@ func TestJobNameTruncation(t *testing.T) {
 
 func TestBuildDeployJobZarfBinary(t *testing.T) {
 	proxy := testProxy(&addonsv1alpha1.DeployJobOptions{
-		Image: "ghcr.io/zarf-dev/zarf/agent:v1.0.1",
+		Image: "ghcr.io/zarf-dev/zarf/agent:v1.1.1",
 		Zarf:  &addonsv1alpha1.ZarfCLIOptions{},
 	})
 	proxy.Status.ResolvedRef = "registry.local/packages/security-baseline:1.4.2"
