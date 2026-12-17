@@ -2797,9 +2797,11 @@ github.com/skeema/knownhosts
 # github.com/smallnest/ringbuffer v0.3.0
 ## explicit; go 1.26
 github.com/smallnest/ringbuffer
-# github.com/smallstep/pkcs7 v0.2.1
+# github.com/smallstep/pkcs7 v0.3.0
 ## explicit; go 1.14
 github.com/smallstep/pkcs7
+github.com/smallstep/pkcs7/internal/cryptobyte
+github.com/smallstep/pkcs7/internal/cryptobyte/asn1
 github.com/smallstep/pkcs7/internal/legacy/x509
 # github.com/sorairolake/lzip-go v0.3.8
 ## explicit; go 1.22
