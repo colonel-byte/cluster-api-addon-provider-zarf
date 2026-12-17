@@ -543,7 +543,7 @@ github.com/anchore/go-version
 # github.com/anchore/packageurl-go v0.2.0
 ## explicit; go 1.25.0
 github.com/anchore/packageurl-go
-# github.com/anchore/stereoscope v0.4.2
+# github.com/anchore/stereoscope v0.4.3
 ## explicit; go 1.26.8
 github.com/anchore/stereoscope
 github.com/anchore/stereoscope/internal/bus
@@ -3260,7 +3260,7 @@ go.opentelemetry.io/proto/otlp/common/v1
 go.opentelemetry.io/proto/otlp/metrics/v1
 go.opentelemetry.io/proto/otlp/resource/v1
 go.opentelemetry.io/proto/otlp/trace/v1
-# go.podman.io/image/v5 v5.42.0
+# go.podman.io/image/v5 v5.42.1
 ## explicit; go 1.26.0
 go.podman.io/image/v5/copy
 go.podman.io/image/v5/docker/archive
