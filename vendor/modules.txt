@@ -500,6 +500,9 @@ github.com/aliyun/credentials-go/credentials/providers
 github.com/aliyun/credentials-go/credentials/request
 github.com/aliyun/credentials-go/credentials/response
 github.com/aliyun/credentials-go/credentials/utils
+# github.com/anchore/ar v0.1.0
+## explicit; go 1.25.0
+github.com/anchore/ar
 # github.com/anchore/clio v0.1.2
 ## explicit; go 1.26.0
 github.com/anchore/clio
@@ -564,12 +567,13 @@ github.com/anchore/stereoscope/pkg/image/podman
 github.com/anchore/stereoscope/pkg/image/sif
 github.com/anchore/stereoscope/pkg/tree
 github.com/anchore/stereoscope/pkg/tree/node
-# github.com/anchore/syft v1.57.2
+# github.com/anchore/syft v1.58.0
 ## explicit; go 1.26.8
 github.com/anchore/syft/internal
 github.com/anchore/syft/internal/archive
 github.com/anchore/syft/internal/bus
 github.com/anchore/syft/internal/cache
+github.com/anchore/syft/internal/capabilities
 github.com/anchore/syft/internal/evidence
 github.com/anchore/syft/internal/file
 github.com/anchore/syft/internal/licenses
@@ -595,6 +599,7 @@ github.com/anchore/syft/syft/cataloging/pkgcataloging
 github.com/anchore/syft/syft/cpe
 github.com/anchore/syft/syft/event
 github.com/anchore/syft/syft/event/monitor
+github.com/anchore/syft/syft/exp/capabilities
 github.com/anchore/syft/syft/file
 github.com/anchore/syft/syft/file/cataloger/executable
 github.com/anchore/syft/syft/file/cataloger/filecontent
@@ -631,6 +636,7 @@ github.com/anchore/syft/syft/internal/windows
 github.com/anchore/syft/syft/license
 github.com/anchore/syft/syft/linux
 github.com/anchore/syft/syft/pkg
+github.com/anchore/syft/syft/pkg/cataloger
 github.com/anchore/syft/syft/pkg/cataloger/ai
 github.com/anchore/syft/syft/pkg/cataloger/alpine
 github.com/anchore/syft/syft/pkg/cataloger/apple
@@ -907,9 +913,6 @@ github.com/bgentry/go-netrc/netrc
 # github.com/bitnami/go-version v0.0.0-20260728133343-2aa268af0217
 ## explicit; go 1.20
 github.com/bitnami/go-version/pkg/version
-# github.com/blakesmith/ar v0.0.0-20190502131153-809d4375e1fb
-## explicit
-github.com/blakesmith/ar
 # github.com/blang/semver/v4 v4.0.0
 ## explicit; go 1.14
 github.com/blang/semver/v4

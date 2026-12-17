@@ -1,4 +1,4 @@
-/* 
+/*
 Copyright (c) 2013 Blake Smith <blakesmith0@gmail.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -28,7 +28,7 @@ import (
 )
 
 var (
-	ErrWriteTooLong    = errors.New("ar: write too long")
+	ErrWriteTooLong = errors.New("ar: write too long")
 )
 
 // Writer provides sequential writing of an ar archive.
@@ -40,13 +40,16 @@ var (
 // archive.WriteGlobalHeader()
 // header := new(ar.Header)
 // header.Size = 15 // bytes
-// if err := archive.WriteHeader(header); err != nil {
-// 	return err
-// }
+//
+//	if err := archive.WriteHeader(header); err != nil {
+//		return err
+//	}
+//
 // io.Copy(archive, data)
 type Writer struct {
-	w io.Writer
-	nb int64 // number of unwritten bytes for the current file entry
+	w   io.Writer
+	nb  int64 // number of unwritten bytes for the current file entry
+	pad bool  // whether the current entry needs a padding byte after its last byte
 }
 
 // Create a new ar writer that writes to w
@@ -55,7 +58,7 @@ func NewWriter(w io.Writer) *Writer { return &Writer{w: w} }
 func (aw *Writer) numeric(b []byte, x int64) {
 	s := strconv.FormatInt(x, 10)
 	for len(s) < len(b) {
-		s = s + " "
+		s += " "
 	}
 	copy(b, []byte(s))
 }
@@ -63,7 +66,7 @@ func (aw *Writer) numeric(b []byte, x int64) {
 func (aw *Writer) octal(b []byte, x int64) {
 	s := "100" + strconv.FormatInt(x, 8)
 	for len(s) < len(b) {
-		s = s + " "
+		s += " "
 	}
 	copy(b, []byte(s))
 }
@@ -71,14 +74,15 @@ func (aw *Writer) octal(b []byte, x int64) {
 func (aw *Writer) string(b []byte, str string) {
 	s := str
 	for len(s) < len(b) {
-		s = s + " "
+		s += " "
 	}
 	copy(b, []byte(s))
 }
 
-// Writes to the current entry in the ar archive
-// Returns ErrWriteTooLong if more than header.Size
-// bytes are written after a call to WriteHeader
+// Write writes to the current entry in the ar archive. It returns
+// ErrWriteTooLong if more than header.Size bytes are written after a call to
+// WriteHeader. The returned count covers only b; the padding byte that keeps an
+// odd-sized entry aligned is written once, after the entry's last byte.
 func (aw *Writer) Write(b []byte) (n int, err error) {
 	if int64(len(b)) > aw.nb {
 		b = b[0:aw.nb]
@@ -90,12 +94,14 @@ func (aw *Writer) Write(b []byte) (n int, err error) {
 		return n, werr
 	}
 
-	if len(b)%2 == 1 { // data size must be aligned to an even byte
-		n2, _ := aw.w.Write([]byte{'\n'})
-		return n+n2, err
+	if aw.nb == 0 && aw.pad { // data size must be aligned to an even byte
+		aw.pad = false
+		if _, perr := aw.w.Write([]byte{'\n'}); perr != nil {
+			return n, perr
+		}
 	}
 
-	return
+	return n, err
 }
 
 func (aw *Writer) WriteGlobalHeader() error {
@@ -106,7 +112,8 @@ func (aw *Writer) WriteGlobalHeader() error {
 // Writes the header to the underlying writer and prepares
 // to receive the file payload
 func (aw *Writer) WriteHeader(hdr *Header) error {
-	aw.nb = int64(hdr.Size)
+	aw.nb = hdr.Size
+	aw.pad = hdr.Size%2 == 1
 	header := make([]byte, HEADER_BYTE_SIZE)
 	s := slicer(header)
 
