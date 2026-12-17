@@ -3021,8 +3021,8 @@ github.com/varlink/go/varlink/internal/ctxio
 github.com/vbatts/go-mtree
 github.com/vbatts/go-mtree/pkg/govis
 github.com/vbatts/go-mtree/xattr
-# github.com/vbatts/tar-split v0.12.3
-## explicit; go 1.22.0
+# github.com/vbatts/tar-split v0.12.5
+## explicit; go 1.23
 github.com/vbatts/tar-split/archive/tar
 github.com/vbatts/tar-split/tar/asm
 github.com/vbatts/tar-split/tar/storage
