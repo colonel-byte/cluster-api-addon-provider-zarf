@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2a53c5d4.js";
+            window.path_to_searchindex_js = "../searchindex-f052663f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -188,7 +188,7 @@
 <p>The controller’s own image embeds the Zarf SDK, so every deploy normally runs at the SDK version this project vendors. <code>spec.deployJob.zarf</code> decouples the two: the Job drives whatever <code>zarf</code> binary the pod image carries, so the deploying Zarf version becomes an operator choice per proxy. That matters when:</p>
 <ul>
 <li><strong>A package needs a different Zarf version than the vendored SDK</strong> - newer for a feature, or older for a cluster whose packages predate it. The e2e suite proves the span: a package deploys through <code>zarf</code> v0.89.0, a major behind the vendored SDK.</li>
-<li><strong>You want the deploy pod to carry nothing but zarf</strong> - an image like <code>ghcr.io/zarf-dev/zarf/agent:v1.0.1</code> holds a single static binary, which is a smaller surface than the controller image inside the Job’s blast radius.</li>
+<li><strong>You want the deploy pod to carry nothing but zarf</strong> - an image like <code>ghcr.io/zarf-dev/zarf/agent:v1.1.1</code> holds a single static binary, which is a smaller surface than the controller image inside the Job’s blast radius.</li>
 </ul>
 <p>The controller side is unchanged: it still resolves the declared tag to a digest, verifies the Cosign signature before any Job exists, and the Job still deploys <code>repository@digest</code> - never a tag. Only the process inside the pod changes.</p>
 <h2 id="the-shape"><a class="header" href="#the-shape">The shape</a></h2>
@@ -211,7 +211,7 @@ spec:
     # An image that carries the zarf binary, staged into your internal registry like every
     # other image in the air gap. Upstream's ghcr.io/zarf-dev/zarf/agent is the smallest one
     # published - mirror it; the management cluster cannot pull ghcr.io directly.
-    image: registry.internal/zarf/agent:v1.0.1
+    image: registry.internal/zarf/agent:v1.1.1
     # Presence of this block is the switch. Empty is fine. image is required with it -
     # admission refuses the pair apart, since the controller's own image carries no zarf.
     zarf: {}
