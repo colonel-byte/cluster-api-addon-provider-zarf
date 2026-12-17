@@ -34,7 +34,7 @@ require (
 	cloud.google.com/go/kms v1.38.0 // indirect
 	cloud.google.com/go/longrunning v1.6.0 // indirect
 	cloud.google.com/go/monitoring v1.33.0 // indirect
-	cloud.google.com/go/storage v1.71.1 // indirect
+	cloud.google.com/go/storage v1.72.0 // indirect
 	connectrpc.com/connect v1.20.0 // indirect
 	cuelabs.dev/go/oci/ociregistry v0.0.0-20261026160121-545c0455168d // indirect
 	cuelang.org/go v0.18.1 // indirect
