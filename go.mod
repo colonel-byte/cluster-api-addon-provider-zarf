@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	github.com/magefile/mage v1.17.2
 	github.com/opencontainers/image-spec v1.1.1
+	github.com/oras-project/oras-go/v3 v3.1.0
 	github.com/sigstore/cosign/v3 v3.1.3
 	github.com/stretchr/testify v1.12.1
 	github.com/zarf-dev/zarf v1.2.0
@@ -395,7 +396,6 @@ require (
 	github.com/opencontainers/go-digest v1.0.1-0.20261015205711-63db54280247 // indirect
 	github.com/opencontainers/runtime-spec v1.3.0 // indirect
 	github.com/opencontainers/selinux v1.15.1 // indirect
-	github.com/oras-project/oras-go/v3 v3.1.0 // indirect
 	github.com/otiai10/copy v1.14.1 // indirect
 	github.com/otiai10/mint v1.6.3 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect

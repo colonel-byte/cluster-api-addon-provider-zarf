@@ -3181,7 +3181,6 @@ github.com/zarf-dev/zarf/src/pkg/utils/exec
 github.com/zarf-dev/zarf/src/pkg/value
 github.com/zarf-dev/zarf/src/pkg/variables
 github.com/zarf-dev/zarf/src/pkg/wait
-github.com/zarf-dev/zarf/src/pkg/zoci
 github.com/zarf-dev/zarf/src/pkg/zoci/v2
 github.com/zarf-dev/zarf/src/types
 # github.com/zclconf/go-cty v1.20.1

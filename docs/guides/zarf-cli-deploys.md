@@ -7,7 +7,7 @@ How to make a proxy's deploy Jobs run the stock `zarf` binary from an upstream i
 The controller's own image embeds the Zarf SDK, so every deploy normally runs at the SDK version this project vendors. `spec.deployJob.zarf` decouples the two: the Job drives whatever `zarf` binary the pod image carries, so the deploying Zarf version becomes an operator choice per proxy. That matters when:
 
 - **A package needs a different Zarf version than the vendored SDK** - newer for a feature, or older for a cluster whose packages predate it. The e2e suite proves the span: a package deploys through `zarf` v0.89.0, a major behind the vendored SDK.
-- **You want the deploy pod to carry nothing but zarf** - an image like `ghcr.io/zarf-dev/zarf/agent:v1.1.1` holds a single static binary, which is a smaller surface than the controller image inside the Job's blast radius.
+- **You want the deploy pod to carry nothing but zarf** - an image like `ghcr.io/zarf-dev/zarf/agent:v1.2.0` holds a single static binary, which is a smaller surface than the controller image inside the Job's blast radius.
 
 The controller side is unchanged: it still resolves the declared tag to a digest, verifies the Cosign signature before any Job exists, and the Job still deploys `repository@digest` - never a tag. Only the process inside the pod changes.
 
@@ -33,7 +33,7 @@ spec:
     # An image that carries the zarf binary, staged into your internal registry like every
     # other image in the air gap. Upstream's ghcr.io/zarf-dev/zarf/agent is the smallest one
     # published - mirror it; the management cluster cannot pull ghcr.io directly.
-    image: registry.internal/zarf/agent:v1.1.1
+    image: registry.internal/zarf/agent:v1.2.0
     # Presence of this block is the switch. Empty is fine. image is required with it -
     # admission refuses the pair apart, since the controller's own image carries no zarf.
     zarf: {}

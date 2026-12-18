@@ -30,10 +30,11 @@ import (
 
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	"github.com/zarf-dev/zarf/src/api"
+	"github.com/zarf-dev/zarf/src/pkg/oci/ref"
 	"github.com/zarf-dev/zarf/src/pkg/ocischeme"
 	"github.com/zarf-dev/zarf/src/pkg/packager/layout"
 	"github.com/zarf-dev/zarf/src/pkg/signing"
-	"github.com/zarf-dev/zarf/src/pkg/zoci"
+	zoci "github.com/zarf-dev/zarf/src/pkg/zoci/v2"
 )
 
 // Options configure one resolution.
@@ -135,7 +136,11 @@ func remote(ctx context.Context, repository, version string, opts Options) (*zoc
 	// exactly that. A long-lived controller also has no business holding a scheme decision
 	// forever, which is what the shared negotiator's zero TTL means.
 	ctx = ocischeme.WithNegotiator(ctx, ocischeme.New(ocischeme.Options{}))
-	return zoci.NewRemote(ctx, "oci://"+JoinRef(repository, version), platform, clientOpts)
+	reference, err := ref.Parse(JoinRef(repository, version))
+	if err != nil {
+		return nil, err
+	}
+	return zoci.NewRemote(ctx, reference, platform, clientOpts)
 }
 
 // ResolveDigest resolves the tag to its current digest and nothing more - the cheap read the
@@ -170,7 +175,7 @@ func (Resolver) Resolve(ctx context.Context, repository, version string, opts Op
 	}
 	// The zero-value selection is exactly the metadata set (PackageAlwaysPull): zarf.yaml,
 	// checksums, and the signature bundle. Nothing component- or image-sized.
-	layers, err := zoci.AssembleLayers(ctx, manifest, rmt.Repo(), zoci.LayerSelection{})
+	layers, err := zoci.AssembleLayers(ctx, manifest, rmt, zoci.LayerSelection{})
 	if err != nil {
 		return Result{}, fmt.Errorf("assembling the metadata layers: %w", err)
 	}
@@ -190,7 +195,7 @@ func (Resolver) Resolve(ctx context.Context, repository, version string, opts Op
 		return Result{}, err
 	}
 
-	if _, err := rmt.PullPackage(ctx, pkgDir, 2, layers...); err != nil {
+	if _, err := rmt.PullPackage(ctx, root, pkgDir, 2, layers...); err != nil {
 		return Result{}, fmt.Errorf("pulling the metadata layers: %w", err)
 	}
 
