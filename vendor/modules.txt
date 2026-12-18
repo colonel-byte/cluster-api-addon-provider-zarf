@@ -1053,7 +1053,7 @@ github.com/cloudflare/circl/sign/slhdsa
 github.com/cloudflare/circl/simd/keccakf1600
 github.com/cloudflare/circl/xof
 github.com/cloudflare/circl/xof/k12
-# github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2
+# github.com/cncf/xds/go v0.0.0-20261218164300-4d933fe32d2f
 ## explicit; go 1.24.6
 github.com/cncf/xds/go/udpa/annotations
 github.com/cncf/xds/go/udpa/type/v1
