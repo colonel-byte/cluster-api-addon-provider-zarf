@@ -489,7 +489,7 @@ require (
 	github.com/vbatts/tar-split v0.12.5 // indirect
 	github.com/vbauerster/cupwriter v0.0.5 // indirect
 	github.com/vbauerster/mpb/v8 v8.17.0 // indirect
-	github.com/vektah/gqlparser/v2 v2.5.66 // indirect
+	github.com/vektah/gqlparser/v2 v2.5.67 // indirect
 	github.com/vifraa/gopom v1.0.0 // indirect
 	github.com/wagoodman/go-partybus v0.0.0-20230516145632-8ccac152c651 // indirect
 	github.com/wagoodman/go-progress v0.0.0-20260303201901-10176f79b2c0 // indirect
