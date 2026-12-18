@@ -3039,7 +3039,7 @@ github.com/vbauerster/cupwriter
 github.com/vbauerster/mpb/v8
 github.com/vbauerster/mpb/v8/decor
 github.com/vbauerster/mpb/v8/internal
-# github.com/vektah/gqlparser/v2 v2.5.66
+# github.com/vektah/gqlparser/v2 v2.5.67
 ## explicit; go 1.25
 github.com/vektah/gqlparser/v2/ast
 github.com/vektah/gqlparser/v2/gqlerror
