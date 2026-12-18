@@ -24,7 +24,7 @@ Point the proxy at it with `spec.deployJob.image`:
 ```yaml
 spec:
   deployJob:
-    image: registry.internal/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.11.0
+    image: registry.internal/colonel-byte/cluster-api-addon-provider-zarf-deployjob-bash:0.12.0
 ```
 <!-- x-release-please-end-version -->
 
