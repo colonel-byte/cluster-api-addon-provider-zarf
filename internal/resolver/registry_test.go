@@ -25,6 +25,8 @@ import (
 	"math/big"
 	"testing"
 	"time"
+
+	"github.com/oras-project/oras-go/v3/registry/remote/properties"
 )
 
 func TestClientOptionsCredentials(t *testing.T) {
@@ -36,7 +38,7 @@ func TestClientOptionsCredentials(t *testing.T) {
 	if opts.CredentialFunc == nil {
 		t.Fatal("want a credential function for a config with auths")
 	}
-	cred, err := opts.CredentialFunc(context.Background(), "registry.internal:5000")
+	cred, err := opts.CredentialFunc(context.Background(), properties.Resource{Registry: "registry.internal:5000"})
 	if err != nil {
 		t.Fatalf("resolving the credential: %v", err)
 	}
@@ -45,7 +47,7 @@ func TestClientOptionsCredentials(t *testing.T) {
 	}
 
 	// A host the config says nothing about gets no credential rather than another host's.
-	other, err := opts.CredentialFunc(context.Background(), "ghcr.io")
+	other, err := opts.CredentialFunc(context.Background(), properties.Resource{Registry: "ghcr.io"})
 	if err != nil {
 		t.Fatalf("resolving an unnamed host: %v", err)
 	}

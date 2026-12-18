@@ -20,9 +20,10 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/zarf-dev/zarf/src/pkg/zoci"
+	orasremote "github.com/oras-project/oras-go/v3/registry/remote"
+	"github.com/oras-project/oras-go/v3/registry/remote/credentials"
+	zoci "github.com/zarf-dev/zarf/src/pkg/zoci/v2"
 	"github.com/zarf-dev/zarf/src/types"
-	"oras.land/oras-go/v2/registry/remote/credentials"
 )
 
 // clientOptions turns one resolution's credentials and CA into the per-call hooks
@@ -44,7 +45,7 @@ func clientOptions(opts Options) (zoci.RemoteClientOptions, error) {
 		if err != nil {
 			return zoci.RemoteClientOptions{}, fmt.Errorf("reading the registry credentials: %w", err)
 		}
-		clientOpts.CredentialFunc = credentials.Credential(store)
+		clientOpts.CredentialFunc = orasremote.NewCredentialFunc(store)
 	}
 
 	if len(opts.CABundle) > 0 {

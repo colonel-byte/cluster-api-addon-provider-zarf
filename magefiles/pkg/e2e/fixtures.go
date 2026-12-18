@@ -22,10 +22,10 @@ import (
 	"path/filepath"
 
 	"github.com/sigstore/cosign/v3/pkg/cosign"
+	"github.com/zarf-dev/zarf/src/pkg/oci/ref"
 	"github.com/zarf-dev/zarf/src/pkg/packager"
 	"github.com/zarf-dev/zarf/src/pkg/signing"
 	"github.com/zarf-dev/zarf/src/types"
-	"oras.land/oras-go/v2/registry"
 )
 
 // The fixture packages Phase 2 of the e2e plan deploys, staged into the local registry by Up -
@@ -95,7 +95,7 @@ const (
 	initPackageVersion = "v1.1.1"
 
 	// initPackageName is the package's own declared name, which is also the repository segment
-	// it is mirrored under - PublishFromOCI requires the last path segment to match on both
+	// it is mirrored under - CopyPackageToRegistry requires the last path segment to match on both
 	// sides, and zarf keys its deployed-package record on the same name.
 	initPackageName = "init-slim"
 
@@ -364,18 +364,18 @@ func mirrorInitPackage() error {
 		return nil
 	}
 
-	src, err := registry.ParseReference(initPackageRepository + ":" + initPackageVersion)
+	src, err := ref.Parse(initPackageRepository + ":" + initPackageVersion)
 	if err != nil {
 		return err
 	}
-	// PublishFromOCI requires the package name - the last path segment - to match on both
+	// CopyPackageToRegistry requires the package name - the last path segment - to match on both
 	// sides, which initPackageName is chosen to satisfy.
-	dst, err := registry.ParseReference(registryHostPort + "/" + repository + ":" + initPackageVersion)
+	dst, err := ref.Parse(registryHostPort + "/" + repository + ":" + initPackageVersion)
 	if err != nil {
 		return err
 	}
 	fmt.Println("mirroring", src.String(), "->", dst.String(), "(this is the big one)")
-	return packager.PublishFromOCI(context.Background(), src, dst, packager.PublishFromOCIOptions{
+	return packager.CopyPackageToRegistry(context.Background(), src, dst, packager.PublishFromOCIOptions{
 		// The fixtures and the workload cluster are both amd64; the resolver defaults to it too.
 		Architecture: "amd64",
 		// Negotiated per host, so the ghcr.io read stays HTTPS while the local push is plain.
