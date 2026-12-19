@@ -4585,7 +4585,7 @@ sigs.k8s.io/cli-utils/pkg/kstatus/polling/statusreaders
 sigs.k8s.io/cli-utils/pkg/kstatus/status
 sigs.k8s.io/cli-utils/pkg/kstatus/watcher
 sigs.k8s.io/cli-utils/pkg/object
-# sigs.k8s.io/cluster-api/api v1.14.4
+# sigs.k8s.io/cluster-api/api v1.15.1
 ## explicit; go 1.26.0
 sigs.k8s.io/cluster-api/api/core/v1beta2
 sigs.k8s.io/cluster-api/api/deprecated/errors
