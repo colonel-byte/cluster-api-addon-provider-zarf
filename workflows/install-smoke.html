@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -185,7 +185,7 @@
                         <h1 id="install-smoke-test"><a class="header" href="#install-smoke-test">Install smoke test</a></h1>
 <p><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/workflows/install-smoke.yaml"><code>install-smoke.yaml</code></a> proves, on every pull request, that the provider actually installs through <code>clusterctl init</code> and the controller comes up - the Cluster API contract rather than the Go code, mirroring cluster-api-provider-cargoship’s workflow of the same name.</p>
 <p>Everything it catches is silent elsewhere. A CRD missing the <code>cluster.x-k8s.io/&lt;contract&gt;</code> label is ignored rather than rejected, so the provider installs, the controller starts, and nothing ever reconciles. A <code>metadata.yaml</code> that does not name the contract makes <code>clusterctl init</code> refuse outright. RBAC one verb short fails at the first reconcile, in a log nobody reads. No unit test, lint run, or kustomize build fails on any of those.</p>
-<p>The job builds the controller image with <code>release:image</code> (the release Dockerfile against goreleaser’s context layout, under the offline <code>GOPROXY=off</code> flags a release has to survive), kind-loads it, renders <code>out/addon-components.yaml</code> with <code>release:manifests</code>, lays the result out as a local clusterctl provider repository (<code>addon-zarf/{version}/</code>, version read from <code>metadata.yaml</code>’s release-please markers so it never goes stale), and runs <code>clusterctl init --infrastructure docker --addon zarf:&lt;version&gt; --wait-providers</code>. It then asserts the two CRDs are Established and carry <code>cluster.x-k8s.io/v1beta2: v1alpha1</code>, the <code>caapz-controller-manager</code> deployment is Available, and the manager log reaches its start line without a fatal setup error.</p>
+<p>The job builds the controller image with <code>release:image</code> (the release Dockerfile against goreleaser’s context layout, under the offline <code>GOPROXY=off</code> flags a release has to survive), kind-loads it, renders <code>out/addon-components.yaml</code> with <code>release:manifests</code>, lays the result out as a local clusterctl provider repository (<code>addon-zarf/{version}/</code>, version read from <code>metadata.yaml</code>’s release-please markers so it never goes stale), and runs <code>clusterctl init --infrastructure docker --addon zarf:&lt;version&gt; --wait-providers</code>. It then asserts the three CRDs are Established and carry <code>cluster.x-k8s.io/v1beta2: v1alpha1</code>, the <code>caapz-controller-manager</code> deployment is Available, and the manager log reaches its start line without a fatal setup error.</p>
 <p>It deploys no Zarf package - that is the e2e suite’s job (<a href="../dev/e2e-testing.html"><code>e2e-testing.md</code></a>), which needs CAPD workload clusters and a registry. Installing and coming up is a different and much cheaper question, which is why this one can gate every pull request.</p>
 
                     </main>

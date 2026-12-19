@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -187,7 +187,7 @@
 <p>It is a reusable workflow, called from <a href="release.html"><code>release.yaml</code></a> in a job that <code>needs</code> goreleaser and the operator-artifact publish - never keyed off the release event, which fires before the images the package pulls exist. It also runs on demand from the Actions tab against a tag, which is how a release’s package is republished without re-running the release.</p>
 <p>One package per architecture (<code>amd64</code>, <code>arm64</code>), published serially because both land on one architecture-less Zarf reference. Each build goes through <code>go run ./magefiles/core release:zarfPackage</code>, so the component manifest inside the package is rendered at the version <code>zarf.yaml</code> pins - a guard step fails the run if that version and the tag disagree, which is what a lost <code>x-release-please-version</code> comment looks like. The package is signed with the repository’s Cosign key and verified against <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/cosign.pub"><code>cosign.pub</code></a> before the push.</p>
 <h2 id="what-it-needs"><a class="header" href="#what-it-needs">What it needs</a></h2>
-<p>The same <code>COSIGN_KEY</code> / <code>COSIGN_PASS</code> secrets as <a href="release.html"><code>release.yaml</code></a>, passed through <code>secrets: inherit</code>, and <code>packages: write</code> on its job to push.</p>
+<p>The same <code>COSIGN_KEY</code> / <code>COSIGN_PASS</code> secrets as <a href="release.html"><code>release.yaml</code></a>, passed through <code>secrets: inherit</code>, and <code>packages: write</code> and <code>id-token: write</code> on its job to push.</p>
 
                     </main>
 

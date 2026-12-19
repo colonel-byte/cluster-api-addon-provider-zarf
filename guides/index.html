@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -184,16 +184,6 @@
                     <main>
                         <h1 id="docsguides"><a class="header" href="#docsguides"><code>docs/guides/</code></a></h1>
 <p>Long-form pages for the person <strong>running</strong> this project, not the person changing it. A guide explains a task end to end: what it is for, the commands in order, what each one needs beforehand, and what the output means.</p>
-<h2 id="this-is-where-help-text-overflows-to"><a class="header" href="#this-is-where-help-text-overflows-to">This is where help text overflows to</a></h2>
-<p>Flag descriptions are capped at 125 characters, and <code>--help</code> as a whole has a budget - see the “Help text has a budget” section of the root <a href="../../AGENTS.html"><code>AGENTS.md</code></a>. When a flag needs more explanation than a sentence, the explanation lives here and the flag string names the page:</p>
-<pre><code class="language-go">CmdCreateFlagContentStore = "`PATH` of a content store to resolve images and files from instead of the network. See docs/guides/content-store.md."
-</code></pre>
-<p>That makes the relationship two-way, and both directions can go stale silently:</p>
-<ul>
-<li><strong>A guide named from a flag string has to exist, under that exact path.</strong> Nothing in the build checks a path inside a Go string literal.</li>
-<li><strong>Content truncated out of help text has to already be in the guide.</strong> Check the guide actually says the thing before deleting the sentence that said it - a cap is not a reason to lose information, and at least one truncation in this organization’s history had to move a sentence into a guide first.</li>
-</ul>
-<p>A walkthrough, a worked scenario, or an enumeration of how several flags interact is a guide rather than a <code>Long</code>. So is an example per flag combination, when <code>--help</code> should only carry the three to five common cases.</p>
 <h2 id="these-are-the-pages-checked-hardest"><a class="header" href="#these-are-the-pages-checked-hardest">These are the pages checked hardest</a></h2>
 <p>A command printed here is copied and pasted. The cost of a wrong one is not a moment of confusion, it is an operator assuming they mistyped before assuming the guide is wrong - so the “A doc’s claims are checkable” rules in the root <code>AGENTS.md</code> apply most strictly to this directory. Before changing a guide, run what it prints.</p>
 <p>Where a page pins this project’s own version - an image tag, a release archive’s filename - it needs release-please annotations <em>and</em> an entry in the release-please config, or it goes stale on the next release. <a href="../AGENTS.html"><code>docs/AGENTS.md</code></a> has the exact form, including why the per-line marker is the wrong one to use inside a fenced block.</p>

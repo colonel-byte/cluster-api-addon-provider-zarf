@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -196,7 +196,7 @@ go run ./magefiles/core e2e:moveDown  # remove only that second cluster
 </code></pre>
 <p><code>e2e:up</code> and <code>e2e:run</code> are deliberately separate. Building the topology is minutes; running the suite is a couple of minutes. You build once and run the suite as many times as it takes.</p>
 <h2 id="what-e2eup-does"><a class="header" href="#what-e2eup-does">What <code>e2e:up</code> does</a></h2>
-<p>Thirteen steps, each printed as <code>==&gt; &lt;name&gt;</code> so a failure names its own step. Every one is idempotent, so re-running after a failure continues rather than starting over.</p>
+<p>Seventeen steps, each printed as <code>==&gt; &lt;name&gt;</code> so a failure names its own step. Every one is idempotent, so re-running after a failure continues rather than starting over.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -255,7 +255,7 @@ go run ./magefiles/core e2e:moveDown  # remove only that second cluster
 </table>
 </div>
 <p><code>e2e:move</code> exports two more: <code>E2E_TARGET_KUBECONFIG</code> (the second management cluster, which is also what makes the pivot test run rather than skip) and <code>E2E_CLUSTERCTL</code>.</p>
-<p>The rollout restart in step 3 is not redundant. A reinstall with an unchanged manifest changes nothing, so the rollout wait would pass against the pod still running the <em>old</em> image - which is how a code change appears to have no effect.</p>
+<p>The rollout restart in step 5 is not redundant. A reinstall with an unchanged manifest changes nothing, so the rollout wait would pass against the pod still running the <em>old</em> image - which is how a code change appears to have no effect.</p>
 <h2 id="what-e2eup-leaves-on-disk"><a class="header" href="#what-e2eup-leaves-on-disk">What <code>e2e:up</code> leaves on disk</a></h2>
 <p>Everything lives in <code>dist/e2e/</code>, which is gitignored build output. Deleting the directory is part of starting clean.</p>
 <div class="table-wrapper">
@@ -328,7 +328,7 @@ go test -count=1 -v -run TestAutoInitAndDeploy ./...
 </tbody>
 </table>
 </div>
-<p>A failed Job’s pod is kept rather than cleaned up, so its logs and its termination message survive for exactly this.</p>
+<p>A failed Job’s pod is kept for five minutes before the controller deletes it and retries, so read its logs promptly; the error itself stays in the release’s <code>Ready</code> message.</p>
 <h3 id="failures-that-are-the-environment-not-the-code"><a class="header" href="#failures-that-are-the-environment-not-the-code">Failures that are the environment, not the code</a></h3>
 <p>Worth recognising, because each one has cost someone an hour:</p>
 <div class="table-wrapper">
@@ -340,7 +340,7 @@ go test -count=1 -v -run TestAutoInitAndDeploy ./...
 <tr><td>Management-cluster pods crashloop with <code>too many open files</code></td><td>inotify limits. See the host prerequisites in <a href="e2e-testing.html"><code>e2e-testing.md</code></a></td></tr>
 <tr><td><code>timed out waiting for the condition</code> on a provider deployment, pods <code>ContainerCreating</code></td><td>Still pulling images on a cold cache. Check <code>crictl images</code> on the node before assuming anything broke</td></tr>
 <tr><td>A workload machine never boots and nothing says why</td><td>The Kubernetes version has no published <code>kindest/node</code> image. The pin tracks kind’s images for this reason</td></tr>
-<tr><td><code>no suitable injector image or node exists</code></td><td>The node carries a <code>NoSchedule</code> taint. Step 9 removes it; a hand-made cluster will not have</td></tr>
+<tr><td><code>no suitable injector image or node exists</code></td><td>The node carries a <code>NoSchedule</code> taint. Step 10 removes it; a hand-made cluster will not have</td></tr>
 <tr><td>A registry pod <code>Pending</code> with an unbound claim</td><td>No StorageClass, or the provisioner’s helper pod is blocked by Pod Security</td></tr>
 </tbody>
 </table>
@@ -361,7 +361,7 @@ go run ./magefiles/core e2e:move
 go run ./magefiles/core e2e:moveDown
 </code></pre>
 <p><code>e2e:move</code> reuses the controller image and rendered manifest <code>e2e:run</code> produced rather than rebuilding, so the two management clusters are running the same binary - which is the situation a real migration is in.</p>
-<p>It leaves the topology pivoted onto the target: the workload cluster is managed by <code>caapz-e2e-target</code>, and the proxies are still on <code>caapz-e2e</code>. That is the behaviour under test, not a mess to clean up - but it does mean a subsequent <code>e2e:run</code> against the source has no cluster to match. Tear down and rebuild after a pivot.</p>
+<p>It leaves the topology pivoted onto the target: the workload cluster is managed by <code>caapz-e2e-target</code>, and the namespaced proxy has moved with it - only the <code>ClusterZarfPackageProxy</code> is still on <code>caapz-e2e</code>, as a copy. That is the behaviour under test, not a mess to clean up - but it does mean a subsequent <code>e2e:run</code> against the source has no cluster to match. Tear down and rebuild after a pivot.</p>
 <h2 id="things-that-will-catch-you-out"><a class="header" href="#things-that-will-catch-you-out">Things that will catch you out</a></h2>
 <ul>
 <li><strong>A bare <code>go test</code> in <code>test/e2e</code> skips everything and exits 0.</strong> It is a separate module precisely so the root <code>go test ./...</code> cannot reach it, and every test skips without <code>E2E_KUBECONFIG</code>. A fully-skipped suite reads as green; <code>e2e:run</code> is the invocation that means anything.</li>

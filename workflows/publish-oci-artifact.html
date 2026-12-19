@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -187,7 +187,7 @@
 <p>It is a reusable workflow, called from <a href="release.html"><code>release.yaml</code></a> in a job that <code>needs</code> goreleaser, because the artifact’s manifests name the controller image this release pushes. It also runs on demand from the Actions tab against a tag.</p>
 <p>The artifact is built by <code>go run ./magefiles/core release:ociArtifact &lt;tag&gt;</code> as an OCI image layout under <code>out/oci</code> - a directory, not a push, because the registry an air gap uses is on the far side of it; this workflow’s ghcr.io target is the one registry that is not, being what a mirror copies <em>from</em>. The push is <code>oras cp --from-oci-layout</code>, and the pushed manifest is Cosign-signed <strong>by digest</strong>, never by tag.</p>
 <h2 id="what-it-needs"><a class="header" href="#what-it-needs">What it needs</a></h2>
-<p>The <code>COSIGN_KEY</code> / <code>COSIGN_PASS</code> secrets via <code>secrets: inherit</code>, and <code>packages: write</code> on its job to push the artifact and its signature.</p>
+<p>The <code>COSIGN_KEY</code> / <code>COSIGN_PASS</code> secrets via <code>secrets: inherit</code>, and <code>packages: write</code> and <code>id-token: write</code> on its job to push the artifact and its signature.</p>
 
                     </main>
 

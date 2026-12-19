@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -239,7 +239,7 @@ spec:
 </tbody>
 </table>
 </div>
-<p>Those keys, plus an emptyDir the controller mounts at <code>/tmp</code> automatically in CLI mode (the CLI writes scratch outside <code>tmp_dir</code> too), are what keep the CLI working under the deploy pod’s default read-only root filesystem - declare your own volume mounted at <code>/tmp</code> in <code>deployJob.volumeMounts</code> to replace the emptyDir. The container runs <code>zarf package deploy oci://&lt;repository@digest&gt; --confirm</code>; a removal under <code>deletionPolicy: Delete</code> runs <code>zarf package remove &lt;name&gt; --confirm</code> the same way.</p>
+<p>Those keys, plus an emptyDir the controller mounts at <code>/tmp</code> automatically in either mode (the CLI writes scratch outside <code>tmp_dir</code> too), are what keep the CLI working under the deploy pod’s default read-only root filesystem - declare your own volume mounted at <code>/tmp</code> in <code>deployJob.volumeMounts</code> to replace the emptyDir. The container runs <code>zarf package deploy oci://&lt;repository@digest&gt; --confirm</code>; a removal under <code>deletionPolicy: Delete</code> runs <code>zarf package remove &lt;name&gt; --confirm</code> the same way.</p>
 <p><strong>A private registry CA works, with one mechanism worth knowing.</strong> When the package source declares one - <code>caBundleSecretRef</code>, <code>caBundleConfigMapRef</code>, or <code>fromZarfState</code> - the controller mounts the bundle beside the config and points <code>SSL_CERT_FILE</code> at it, which is how a Go binary like zarf trusts a CA no flag or config key can name. That variable <em>replaces</em> the image’s root store for the pod: fine against an internal registry, but it means a CLI-mode pod trusts your declared CA and nothing else.</p>
 <p><strong>The pod does not re-verify the Cosign signature, on purpose.</strong> Verification happened in the controller before the Job existed, and the digest in the deploy command pins the verified bytes - the same trust model as the default path. The zarf CLI may log a “signature not verified; continuing” style warning; that is this design working, not a gap.</p>
 <p><code>spec.values</code> (v1beta1 packages) travels the same way but not inside the config - zarf’s config file has no key for values, so the controller renders the document to its own key in the Secret and the Job passes <code>--values</code> pointing at the mounted file. The flag is marked beta in zarf v1.0 and does not exist before v1 - which costs nothing in practice, because a pre-1.0 binary cannot deploy the v1beta1 packages that values belong to either way.</p>
@@ -258,7 +258,7 @@ spec:
 </tbody>
 </table>
 </div>
-<p>Two softer differences worth knowing:</p>
+<p>Three softer differences worth knowing:</p>
 <ul>
 <li><strong><code>status.deployedDigest</code> stays unset.</strong> The built-in subcommand reports the deployed package back through the pod termination message; the stock CLI writes none, so the release still reaches <code>Deployed</code> from the Job’s completion but without the digest echo. The digest that ran is still pinned in the Job’s own args.</li>
 <li><strong>A failure reports the CLI’s last output, not a structured error.</strong> CLI-mode containers carry <code>terminationMessagePolicy: FallbackToLogsOnError</code>, so the tail of zarf’s output lands in the release’s <code>Ready</code> condition message - enough to tell a pull failure from a Helm timeout without racing the Job’s garbage collection for pod logs.</li>

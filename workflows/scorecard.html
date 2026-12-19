@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -209,7 +209,7 @@
 </div>
 <p><code>persist-credentials: false</code> on the checkout is deliberate and Scorecard’s own Token-Permissions check looks for it.</p>
 <h2 id="annotating-a-check-that-is-wrong-rather-than-fixing-it"><a class="header" href="#annotating-a-check-that-is-wrong-rather-than-fixing-it">Annotating a check that is wrong rather than fixing it</a></h2>
-<p>Some findings are correct about the file and wrong about the project - a vendored dependency’s own CI script tripping Pinned-Dependencies, say, which no build here ever invokes. Those go in <code>.github/scorecard.yml</code>, which this template deliberately does <strong>not</strong> ship, because an annotation with no reason behind it is worse than a lower score.</p>
+<p>Some findings are correct about the file and wrong about the project - a vendored dependency’s own CI script tripping Pinned-Dependencies, say, which no build here ever invokes. Those go in <code>.github/scorecard.yml</code>, which this repository deliberately does <strong>not</strong> ship, because an annotation with no reason behind it is worse than a lower score.</p>
 <p>The shape, when one is needed:</p>
 <pre><code class="language-yaml">annotations:
   - checks:
@@ -222,7 +222,7 @@
 <p>Two rules about that file, both learned the hard way:</p>
 <ul>
 <li><strong>Every annotation carries its reason as a comment</strong>, not just the enum. <code>not-applicable</code> on its own tells the next reader nothing, and the finding will look like an oversight to be cleaned up.</li>
-<li><strong>An annotation outlives what justified it.</strong> When the dependency goes or the script stops being vendored, the entry is still there, still suppressing a real finding. The root <a href="../AGENTS.html"><code>AGENTS.md</code></a> treats removing one as the operator’s call rather than a documentation change - flag it, do not quietly delete it.</li>
+<li><strong>An annotation outlives what justified it.</strong> When the dependency goes or the script stops being vendored, the entry is still there, still suppressing a real finding. The root <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/AGENTS.md"><code>AGENTS.md</code></a> treats removing one as the operator’s call rather than a documentation change - flag it, do not quietly delete it.</li>
 </ul>
 
                     </main>

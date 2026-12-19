@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -197,7 +197,7 @@
 </tbody>
 </table>
 </div>
-<p>A bot cannot shorten a module path, and <code>build(deps): bump &lt;module&gt; from X to Y</code> runs past 100 characters for any dependency with a long import path. Turning the rule off for everyone would lose the one thing it buys - a readable <code>git log</code> - so it is off for bots only, and every other rule still applies to them.</p>
+<p>A bot cannot shorten a module path, and <code>chore(deps): update &lt;module&gt; to vX.Y.Z</code> runs past 100 characters for any dependency with a long import path. Turning the rule off for everyone would lose the one thing it buys - a readable <code>git log</code> - so it is off for bots only, and every other rule still applies to them.</p>
 <p><strong>The two files must stay in step on every rule but that one.</strong> Commitlint cannot extend a YAML sibling, so there is no shared base and the duplication is real; a rule added to one and not the other is a rule humans or bots quietly escape.</p>
 <h2 id="why-the-bot-match-is-a-suffix-not-a-name"><a class="header" href="#why-the-bot-match-is-a-suffix-not-a-name">Why the bot match is a suffix, not a name</a></h2>
 <p>The author switch matches <code>*[bot]</code> rather than a list of names. Self-hosted Renovate opens pull requests as whichever GitHub App minted its token - see <a href="renovate.html"><code>renovate.md</code></a> - so the name is not knowable from inside this file, and a hard-coded one fails by silently linting a bot’s title against the strict config. The suffix is assigned by GitHub and cannot be spoofed by a human account.</p>

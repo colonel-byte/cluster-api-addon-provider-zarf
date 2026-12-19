@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -188,7 +188,7 @@
 <ul>
 <li>one <code>linux</code> binary per <code>goarch</code>, version and commit baked in via <code>-ldflags -X</code></li>
 <li>a <code>tar.gz</code> per architecture, named to match <code>uname</code> output</li>
-<li>the controller image <code>ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller</code>, built for <code>linux/amd64</code> and <code>linux/arm64</code> from <code>containers/manager/Dockerfile</code> and cosign-signed (<code>docker_signs:</code>) - which is why the workflow sets up QEMU, Buildx, and a ghcr.io login before goreleaser runs, and why the job holds <code>packages: write</code></li>
+<li>three images under <code>ghcr.io/colonel-byte/</code> - <code>cluster-api-addon-provider-zarf-controller</code> from <code>containers/manager/Dockerfile</code>, <code>cluster-api-addon-provider-zarf-deployjob</code> from <code>containers/deployjob/Dockerfile</code>, and <code>cluster-api-addon-provider-zarf-deployjob-bash</code> from <code>containers/deployjob-bash/Dockerfile</code> - each built for <code>linux/amd64</code> and <code>linux/arm64</code> and cosign-signed (<code>docker_signs:</code>) - which is why the workflow sets up QEMU, Buildx, and a ghcr.io login before goreleaser runs, and why the job holds <code>packages: write</code></li>
 <li><code>out/addon-components.yaml</code> and <code>out/metadata.yaml</code> - the component manifest and provider metadata clusterctl fetches by name from the release assets, rendered by the <code>release:manifests</code> before hook at the release version and checked for presence after publish</li>
 <li><code>checksums.txt</code>, an SBOM per archive, a cosign bundle per archive and for the checksums file</li>
 <li>a build provenance attestation over <code>checksums.txt</code>, uploaded to the release</li>

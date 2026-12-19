@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -200,7 +200,7 @@
 <li><strong><code>errcheck</code> has <code>check-blank: true</code></strong>, so <code>_ = f()</code> is an error too. The house answer is an entry in <code>errcheck.exclude-functions</code> for a function whose error is never actionable, not a suppression at each call site.</li>
 </ul>
 <h2 id="dockerfiles"><a class="header" href="#dockerfiles">Dockerfiles</a></h2>
-<p>Cargoship’s version of this workflow carries a second <code>containers</code> job, one matrix entry per Dockerfile, running hadolint. It is left out here as a <code>TEMPLATE:</code> comment because there are no Dockerfiles yet. Note when adding it that hadolint’s action takes a single path and its recursive mode globs from the repository root, which drags in the vendored Dockerfiles under <code>vendor/</code> - so the paths are listed explicitly.</p>
+<p>Cargoship’s version of this workflow carries a second <code>containers</code> job, one matrix entry per Dockerfile, running hadolint. It is still a <code>TEMPLATE:</code> comment here and has not been enabled, so the three Dockerfiles under <code>containers/</code> are not linted. Note when adding it that hadolint’s action takes a single path and its recursive mode globs from the repository root, which drags in the vendored Dockerfiles under <code>vendor/</code> - so the paths are listed explicitly.</p>
 
                     </main>
 

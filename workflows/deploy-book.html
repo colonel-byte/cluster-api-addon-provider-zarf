@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -189,8 +189,7 @@
 <p><code>mdbook build</code> renders whatever <code>docs/</code> holds at that commit. Three of those pages are generator output - <code>docs/index.md</code>, <code>docs/security.md</code> and <code>docs/SUMMARY.md</code> - and nothing here runs the generator, so a page that was not regenerated before merging is published stale rather than rebuilt.</p>
 <p>That is deliberate: a deploy that regenerates would publish content that is not in the repository, so the committed tree and the published site would disagree. The <code>docs-generator</code> pre-commit hook is what keeps them in step, and <a href="check-go-mod.html"><code>check-go-mod.yaml</code></a> is the model - catch it before the merge, not after.</p>
 <h2 id="pages-has-to-be-enabled-and-that-is-not-in-the-repository"><a class="header" href="#pages-has-to-be-enabled-and-that-is-not-in-the-repository">Pages has to be enabled, and that is not in the repository</a></h2>
-<p>This is the one part the template cannot carry. The workflow pushes to <code>gh-pages</code> whether or not Pages is configured, so it goes green while the site 404s. In the repository’s Settings, under Pages, set the source to <strong>Deploy from a branch</strong>, branch <code>gh-pages</code>, folder <code>/</code>. See <a href="../dev/new-repo-checklist.html"><code>new-repo-checklist.md</code></a> for the rest of the settings that do not travel from a template.</p>
-<p>Until that is done, every <code>https://colonel-byte.github.io/cluster-api-addon-provider-zarf/</code> link - in <code>README.md</code>, the issue chooser, and <code>docs/AGENTS.md</code>’s redirect rules - points at nothing.</p>
+<p>This is the one part the repository cannot carry. The workflow pushes to <code>gh-pages</code> whether or not Pages is configured, so it goes green while the site 404s. In the repository’s Settings, under Pages, set the source to <strong>Deploy from a branch</strong>, branch <code>gh-pages</code>, folder <code>/</code>. See <a href="../dev/new-repo-checklist.html"><code>new-repo-checklist.md</code></a> for the rest of the settings that do not travel from a template.</p>
 <h2 id="the-redirect-rule-matters-here"><a class="header" href="#the-redirect-rule-matters-here">The redirect rule matters here</a></h2>
 <p>Because the site is published, renaming or moving a page breaks whatever already links to it from outside the repository, and mdBook does not notice - the old URL simply 404s. A move comes with an <code>[output.html.redirect]</code> entry in <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/book.toml"><code>book.toml</code></a>. <a href="../AGENTS.html"><code>docs/AGENTS.md</code></a> has the exact form, including why the value is resolved relative to the key’s own directory rather than the site root.</p>
 <h2 id="building-it-locally"><a class="header" href="#building-it-locally">Building it locally</a></h2>

@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -229,13 +229,13 @@ spec:
   --components sig-operator-artifacts
 </code></pre>
 <!-- x-release-please-end-version -->
-<p>The same three notes as the Turtles component: it is optional so it has to be named, the operator’s CRDs have to be on the cluster first, and it is built at the version <code>zarf.yaml</code> pins. Deploy it <strong>or</strong> <code>rancher-turtle-artifacts</code>, never both - they install the same ConfigMap, and the second Helm release Zarf generates would fight the first over ownership of it.</p>
+<p>The same two notes as the Turtles component, and one more: it is optional so it has to be named, the operator’s CRDs have to be on the cluster first, and it is built at the version <code>zarf.yaml</code> pins. Deploy it <strong>or</strong> <code>rancher-turtle-artifacts</code>, never both - they install the same ConfigMap, and the second Helm release Zarf generates would fight the first over ownership of it.</p>
 <h2 id="check-it-came-up"><a class="header" href="#check-it-came-up">Check it came up</a></h2>
 <pre><code class="language-sh">kubectl get addonproviders --all-namespaces
 </code></pre>
 <p>The row reaches <code>True</code> under <code>READY</code> with the release tag as <code>INSTALLEDVERSION</code>. A row that stays not-ready is the operator failing to fetch or apply the components, and its reason is in the operator controller’s log rather than on the object.</p>
 <h2 id="what-this-does-not-solve"><a class="header" href="#what-this-does-not-solve">What this does not solve</a></h2>
-<p>The <a href="rancher-turtles.html#what-this-does-not-solve">same section of the Turtles guide</a> carries over whole: the operator and <code>clusterctl</code> are two ways to install the same component manifest, and installing with one leaves the other unaware. A provider installed by the plain Zarf component or <code>clusterctl</code> shows nothing under <code>kubectl get addonproviders</code> - deploy the next package to upgrade it, or delete it and declare the object above to hand it over.</p>
+<p>The <a href="rancher-turtles.html#what-this-does-not-solve">same section of the Turtles guide</a> carries over whole: the operator and <code>clusterctl</code> are two ways to install the same component manifest, and installing with one leaves the other unaware. A provider installed by the Zarf package’s <code>addon-provider</code> component or <code>clusterctl</code> shows nothing under <code>kubectl get addonproviders</code> - deploy the next package to upgrade it, or delete it and declare the object above to hand it over.</p>
 
                     </main>
 

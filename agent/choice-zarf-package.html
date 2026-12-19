@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -189,10 +189,10 @@
 <p>The one kustomization Zarf does run, <code>manifest/turtle/addon</code>, assembles nothing a second way: it wraps that same <code>out/addon-components.yaml</code> (staged beside it by <code>release:zarfPackage</code>, gitignored there) into the ConfigMap the Cluster API Operator reads a provider out of.</p>
 <h2 id="the-version-and-image-tags-are-literals-repeated"><a class="header" href="#the-version-and-image-tags-are-literals-repeated">The version and image tags are literals, repeated</a></h2>
 <p><code>###ZARF_PKG_TMPL_...###</code> does not reach an image reference in a <code>v1beta1</code> package: Zarf parses the reference during validation, which runs before <code>--set</code> is applied, and the create fails with an invalid-reference error - <code>zarf dev lint .</code> reports the same thing, so this is cheap to re-confirm.</p>
-<p>So the version is written out as a literal in every file that needs it - <code>zarf.yaml</code> (once as the package version, twice as image tags), <code>manifest/turtle/capi-provider-addon.yaml</code>, <code>manifest/turtle/addon/kustomization.yaml</code> - and release-please rewrites all of them on a release: each file is in <code>extra-files</code> in <a href="../../release-please-config.json"><code>release-please-config.json</code></a>, and each pinned line carries the <code>x-release-please-version</code> comment it looks for. Removing one of those comments is silent - the package still builds, pinning a tag a release ago.</p>
+<p>So the version is written out as a literal in every file that needs it - <code>zarf.yaml</code> (once as the package version, then once per image tag in each component), <code>manifest/turtle/capi-provider-addon.yaml</code>, <code>manifest/operator/provider-addon.yaml</code>, <code>manifest/turtle/addon/kustomization.yaml</code> - and release-please rewrites all of them on a release: each file is in <code>extra-files</code> in <a href="../../release-please-config.json"><code>release-please-config.json</code></a>, and each pinned line carries the <code>x-release-please-version</code> comment it looks for. Removing one of those comments is silent - the package still builds, pinning a tag a release ago.</p>
 <p><code>release:zarfPackage</code> reads the version back out of <code>zarf.yaml</code> and renders the component manifest at it, rather than taking a tag like <code>release:manifests</code> does. A tag parameter there would produce a package whose manifest names one version and whose image carries another, which fails at deploy time against the in-cluster registry rather than at build time.</p>
 <h2 id="what-it-deliberately-leaves-out"><a class="header" href="#what-it-deliberately-leaves-out">What it deliberately leaves out</a></h2>
-<p>Core Cluster API, Rancher Turtles, and every Zarf package this provider itself deploys. Each is somebody else’s artifact with its own cadence, and bundling any of them would make this package a mirror of the whole air gap rather than of this provider. The <code>rancher-turtle-artifacts</code> component is <code>optional: true</code> for the related reason recorded inline: its <code>CAPIProvider</code> fails on a cluster without the Turtles CRDs, and the default deploy has to work for the clusterctl-shaped cluster too.</p>
+<p>Core Cluster API, Rancher Turtles, and every Zarf package this provider itself deploys. Each is somebody else’s artifact with its own cadence, and bundling any of them would make this package a mirror of the whole air gap rather than of this provider. Every component is <code>optional: true</code>, and <code>rancher-turtle-artifacts</code> has to be for the related reason recorded inline: its <code>CAPIProvider</code> fails on a cluster without the Turtles CRDs, so it can never be part of a default deploy.</p>
 
                     </main>
 

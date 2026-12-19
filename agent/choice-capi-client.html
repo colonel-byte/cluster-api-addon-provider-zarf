@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -187,7 +187,7 @@
 <h2 id="why-typed-rather-than-unstructured"><a class="header" href="#why-typed-rather-than-unstructured">Why typed rather than unstructured</a></h2>
 <ul>
 <li><strong>The v1beta2 contract is a set of field paths, and hand-encoding them is the failure mode the contract pass just fixed.</strong> The architecture doc moved from <code>status.controlPlaneReady</code> (v1beta1) to <code>status.initialization.controlPlaneInitialized</code> (v1beta2) precisely because a string path written from memory had drifted across contract versions. Unstructured access re-encodes every such path as a string literal (<code>NestedBool(obj.Object, "status", "initialization", "controlPlaneInitialized")</code>) that compiles against any contract, wrong or right. The typed struct makes the next contract migration a compile error instead of a silent false.</li>
-<li><strong>The sister repo has already validated the exact pin combination.</strong> cluster-api-provider-cargoship pins <code>sigs.k8s.io/cluster-api/api v1.14.4</code> against the same <code>controller-runtime v0.25.3</code> and <code>apimachinery v0.37.2</code> this module pins, so the compatibility question the vendored build makes expensive to discover late is already answered in production next door. Mirroring its pin also keeps the two providers’ Renovate upgrades in lockstep.</li>
+<li><strong>The sister repo has already validated the exact pin combination.</strong> cluster-api-provider-cargoship pins <code>sigs.k8s.io/cluster-api/api v1.14.4</code> against the same <code>controller-runtime v0.25.3</code> and <code>apimachinery</code> 0.37 line this module pins, so the compatibility question the vendored build makes expensive to discover late is already answered in production next door. Mirroring its pin also keeps the two providers’ Renovate upgrades in lockstep.</li>
 <li><strong>The surface only grows from here.</strong> The reconcile core starts with labels, <code>controlPlaneInitialized</code>, and ownerReferences, but §6 already commits to reading conditions (<code>ControlPlaneInitialized</code>), <code>status.phase</code> for deletion handling, and the <code>concurrent-deploys</code> annotation - and envtest needs the real types to build fixture Clusters. An unstructured shim that is tolerable for three fields is not tolerable for the full §6/§7 read set, and converting mid-implementation would churn every reconciler layer above it.</li>
 </ul>
 <p>What it costs: a vendored dependency carried by every clone. The types-only module bounds that - its dependency graph is apimachinery-sized, not the main module’s (which links the full CAPI controller machinery, webhooks, and feature gates). <code>go list -deps</code> the import before widening it.</p>

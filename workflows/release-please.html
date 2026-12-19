@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -183,7 +183,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="release-please"><a class="header" href="#release-please">Release Please</a></h1>
-<p><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/workflows/release-please.yaml"><code>.github/workflows/release-please.yaml</code></a> runs on every push to <code>main</code> and keeps one open pull request - the release PR - with the next version number, the regenerated <a href="../misc/CHANGELOG.html"><code>docs/misc/CHANGELOG.md</code></a>, and the bumped version in <code>.release-please-manifest.json</code>. Merging that pull request is what cuts a release: release-please then pushes the <code>vN.N.N</code> tag, which is what <a href="release.html"><code>release.yaml</code></a> fires on.</p>
+<p><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/workflows/release-please.yaml"><code>.github/workflows/release-please.yaml</code></a> runs on every push to <code>main</code>, and on demand, and keeps one open pull request - the release PR - with the next version number, the regenerated <a href="../misc/CHANGELOG.html"><code>docs/misc/CHANGELOG.md</code></a>, and the bumped version in <code>.release-please-manifest.json</code>. Merging that pull request is what cuts a release: release-please then pushes the <code>vN.N.N</code> tag, which is what <a href="release.html"><code>release.yaml</code></a> fires on.</p>
 <p>Nothing here decides the version. Conventional commit types in the pull request titles do, by way of the <code>changelog-sections</code> in <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/release-please-config.json"><code>release-please-config.json</code></a>.</p>
 <h2 id="why-the-app-token"><a class="header" href="#why-the-app-token">Why the app token</a></h2>
 <p>The tag is the whole reason. A tag pushed with the default <code>GITHUB_TOKEN</code> does not trigger another workflow, by design, so <code>release.yaml</code> would never fire and a release would be cut with no artifacts attached to it. An app installation token has no such restriction.</p>

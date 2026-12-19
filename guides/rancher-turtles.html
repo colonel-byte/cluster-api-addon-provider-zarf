@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -268,7 +268,7 @@ kubectl label configmap v0.12.0 --namespace caapz-system provider-components=add
 </code></pre>
 <p>The row reaches <code>Ready</code> in <code>Phase</code>, with <code>zarf</code> as <code>ProviderName</code> and the release tag as <code>InstalledVersion</code>. A row stuck in <code>Provisioning</code> is the operator failing to fetch or apply the components, and its reason is in the Turtles controller’s log rather than on the object.</p>
 <h2 id="what-this-does-not-solve"><a class="header" href="#what-this-does-not-solve">What this does not solve</a></h2>
-<p><code>clusterctl</code> and Turtles are two ways to install the same component manifest, and installing with one leaves the other unaware. If the provider was installed with the Zarf package’s default component instead, Turtles does not manage it and <code>kubectl get capiproviders</code> shows nothing - deploy the next package to upgrade, or delete it and declare the <code>CAPIProvider</code> to hand it over. On a Turtles cluster, the selector or OCI routes above are the better air-gapped options, because what they install is still a provider Turtles manages.</p>
+<p><code>clusterctl</code> and Turtles are two ways to install the same component manifest, and installing with one leaves the other unaware. If the provider was installed with the Zarf package’s <code>addon-provider</code> component instead, Turtles does not manage it and <code>kubectl get capiproviders</code> shows nothing - deploy the next package to upgrade, or delete it and declare the <code>CAPIProvider</code> to hand it over. On a Turtles cluster, the selector or OCI routes above are the better air-gapped options, because what they install is still a provider Turtles manages.</p>
 
                     </main>
 

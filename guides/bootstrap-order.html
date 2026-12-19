@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -401,7 +401,7 @@ spec:
 <ul>
 <li><strong>A new version</strong> - bump <code>spec.package.version</code>. Nothing moves on its own, including a re-pushed tag, which raises <code>TagDrift</code> and waits.</li>
 <li><strong>A failed deploy</strong> - the release reports <code>DeployFailed</code> with the pod’s error, and the controller deletes the failed Job and runs a fresh one five minutes after the failure, for as long as it keeps failing. Editing the spec re-runs it at once. The pod’s logs go with the Job, so read them inside that window.</li>
-<li><strong>A failed init</strong> - the release holds with <code>InitFailed</code> and the failing Job is kept as evidence. Nothing deploys onto a half-initialized cluster, which is deliberate: a cluster with Zarf state and no registry is indistinguishable from a properly initialized one from the outside, so the provider refuses to guess.</li>
+<li><strong>A failed init</strong> - if the failure left no Zarf state on the cluster, the controller deletes the failed Job and runs a fresh one after five minutes, as it does for a failed deploy. If state was written, the release holds with <code>InitFailed</code> and the failing Job is kept as evidence. Nothing deploys onto a half-initialized cluster, which is deliberate: a cluster with Zarf state and no registry is indistinguishable from a properly initialized one from the outside, so the provider refuses to guess.</li>
 </ul>
 <h2 id="migrating-a-management-cluster"><a class="header" href="#migrating-a-management-cluster">Migrating a management cluster</a></h2>
 <p><code>clusterctl move</code> carries your <code>ZarfPackageProxy</code> and <code>ZarfPackageRelease</code> objects to the new management cluster along with the <code>Cluster</code>, whichever way the provider was installed - <code>clusterctl init</code>, the Cluster API Operator, <code>kubectl apply</code>, or the Zarf <code>addon-provider</code> component. It does not carry what they point at, and it does not carry status.</p>

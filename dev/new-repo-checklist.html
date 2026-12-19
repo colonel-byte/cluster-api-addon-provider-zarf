@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -214,7 +214,7 @@ for l in bug ci test-flake enhancement documentation stack-task; do
 done
 
 # Labels renovate.json5 names.
-for l in renovate/oci renovate/action renovate/gomod renovate/npm renovate/pre-commit security; do
+for l in renovate/oci renovate/action renovate/gomod renovate/npm renovate/pre-commit renovate/pin security; do
   gh label create "$l" --repo "$REPO"
 done
 
@@ -252,7 +252,7 @@ gh api "repos/$REPO/pages" --jq .html_url                                  # 404
 <ol>
 <li><strong>Push to <code>main</code>.</strong> This is what first runs <code>scorecard.yaml</code> and <code>deploy-book.yaml</code>, and what gives the badges something to resolve against.</li>
 <li><strong>Dispatch Renovate with <code>dryRun: true</code>.</strong> The log lists every update it resolved without touching the repository - see <a href="../workflows/renovate.html"><code>renovate.md</code></a>. A bad <code>customManagers</code> regex matches nothing and reports success, so this is the run that tells you.</li>
-<li><strong>Open a throwaway pull request.</strong> Five checks should appear: <code>Validate Lint</code>, <code>Validate pre-commit hooks</code>, <code>CodeQL</code>, <code>PR Title Check</code>, <code>Check for go mod changes</code>. A check that does not appear is a workflow whose trigger or filename is wrong, not a flake.</li>
+<li><strong>Open a throwaway pull request.</strong> Six checks should appear: <code>Install smoke test</code>, <code>Validate Lint</code>, <code>Validate pre-commit hooks</code>, <code>CodeQL</code>, <code>PR Title Check</code>, <code>Check for go mod changes</code>. A check that does not appear is a workflow whose trigger or filename is wrong, not a flake.</li>
 <li><strong>Mark the checks required</strong>, once they pass. Until then <code>commitlint.yaml</code>’s <code>merge_group</code> branch does nothing, and <code>CODEOWNERS</code> is a suggestion.</li>
 <li><strong>Let release-please open its first pull request.</strong> Merging it pushes the first tag, which is what <code>release.yaml</code> fires on, and what turns the Latest Release badge from <code>no releases</code> into a version.</li>
 </ol>

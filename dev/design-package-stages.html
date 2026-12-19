@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -183,7 +183,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="design-ordered-stages-on-a-package-proxy"><a class="header" href="#design-ordered-stages-on-a-package-proxy">Design: ordered stages on a package proxy</a></h1>
-<p><strong>Status: proposed.</strong> Nothing here is implemented. Tracked in <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/379">#379</a>.</p>
+<p><strong>Status: implemented.</strong> Shipped as <code>spec.packages</code> and <code>spec.stages</code>, and operators should read <a href="../guides/staged-packages.html">the staged packages guide</a> instead. What follows is the proposal as it was written, kept for its reasoning: statements about what the controller does “today” or “currently” describe the tree before the change - the retry timer, <code>spec.paused</code> handling, and the <code>Stages</code> and <code>Version</code> columns it asks for have since landed. Tracked in <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/379">#379</a>.</p>
 <p>This replaces an earlier draft that proposed a separate <code>ZarfPackageBundle</code> kind with its own per-cluster release. The problem it solves is unchanged; the shape is not, for the reason in <a href="#the-proxy-is-already-a-two-stage-pipeline">The proxy is already a two-stage pipeline</a>. Revised 2026-11-27: the init step now stays outside the stage list - see <a href="#init-stays-outside-the-stage-list">Init stays outside the stage list</a> - which also gives <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/381">#381</a>’s registry-mode knobs their home.</p>
 <h2 id="the-problem"><a class="header" href="#the-problem">The problem</a></h2>
 <p>A <code>ZarfPackageProxy</code> declares one package and one component selection for every cluster it matches. A bootstrap is not that shape: it is a sequence in which <strong>the same package is deployed more than once with a different component selection each time</strong>, interleaved with another package doing the same.</p>

@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -183,11 +183,11 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="check-for-go-mod-changes"><a class="header" href="#check-for-go-mod-changes">Check for go mod changes</a></h1>
-<p><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/workflows/check-go-mod.yaml"><code>.github/workflows/check-go-mod.yaml</code></a> is what makes the vendored, offline build a requirement rather than a convention. It runs on every pull request and on the merge queue, and it fails for one reason: <code>go.mod</code>, <code>go.sum</code> and <code>vendor/</code> do not agree with each other.</p>
+<p><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/workflows/check-go-mod.yaml"><code>.github/workflows/check-go-mod.yaml</code></a> is what makes the vendored, offline build a requirement rather than a convention. It runs on every pull request and on the merge queue, and it fails when <code>go.mod</code>, <code>go.sum</code> and <code>vendor/</code> do not agree with each other, or when the <code>test/e2e</code> module is not tidy.</p>
 <h2 id="the-three-steps"><a class="header" href="#the-three-steps">The three steps</a></h2>
 <ul>
 <li>
-<p><strong><code>go mod tidy</code>, <code>go mod vendor</code>, then <code>git diff --exit-code go.mod go.sum vendor/</code>.</strong> Re-resolves the graph and re-vendors from scratch, then fails if the result differs from what was committed. This catches a dependency added without running <code>mage dev:vendor</code>, and a <code>vendor/</code> left behind by a hand-edited <code>go.mod</code>.</p>
+<p><strong><code>go mod tidy</code>, <code>go mod vendor</code>, <code>go run ./magefiles/core dev:writeOSVOverrides</code>, then <code>git diff --exit-code go.mod go.sum vendor/</code>.</strong> Re-resolves the graph and re-vendors from scratch, writes back the generated <code>osv-scanner.toml</code> files <code>go mod vendor</code> deletes, then fails if the result differs from what was committed. This catches a dependency added without running <code>mage dev:vendor</code>, and a <code>vendor/</code> left behind by a hand-edited <code>go.mod</code>.</p>
 </li>
 <li>
 <p><strong><code>go run ./magefiles/core dev:verifyVendor</code>.</strong> Runs <code>go mod verify</code>, then builds with <code>GOFLAGS=-mod=vendor GOPROXY=off</code> - the invocation a release has to survive. This catches a vendor tree that is internally consistent but incomplete.</p>

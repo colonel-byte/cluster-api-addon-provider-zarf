@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -183,16 +183,16 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="renovate"><a class="header" href="#renovate">Renovate</a></h1>
-<p><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/workflows/renovate.yaml"><code>.github/workflows/renovate.yaml</code></a> runs Renovate against this repository and nothing else, hourly and on demand. It replaces the hosted <code>renovate[bot]</code> GitHub App: the bot is not installed, and the config in <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/renovate.json5"><code>.github/renovate.json5</code></a> is read by this run rather than by Mend’s servers.</p>
+<p><a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/workflows/renovate.yaml"><code>.github/workflows/renovate.yaml</code></a> runs Renovate against this repository and nothing else: hourly, on demand, and on a push to <code>main</code> that changes the workflow or <code>renovate.json5</code>. It replaces the hosted <code>renovate[bot]</code> GitHub App: the bot is not installed, and the config in <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/renovate.json5"><code>.github/renovate.json5</code></a> is read by this run rather than by Mend’s servers.</p>
 <h2 id="why-it-runs-self-hosted"><a class="header" href="#why-it-runs-self-hosted">Why it runs self-hosted</a></h2>
 <p>The hosted app is simpler and needs no workflow. What it cannot do is use this organization’s own GitHub App credentials, and that matters for two reasons:</p>
 <ul>
 <li><strong>Pull requests opened with an app installation token trigger other workflows.</strong> A pull request opened with the default <code>GITHUB_TOKEN</code> does not, by design, so a dependency branch would sit with no checks on it - and an update nothing has tested is not something a reviewer can act on.</li>
 <li><strong>One app, one audit trail.</strong> The same app that release-please uses opens these, so there is one installation to grant, one private key to rotate, and one bot in the repository’s audit log.</li>
 </ul>
-<p>The cost is that the workflow is now a thing to maintain, and that the Renovate version is pinned - the <code>renovate-version</code> input in the workflow, which Renovate bumps itself via its datasource comment - rather than tracking the hosted service.</p>
+<p>The cost is that the workflow is now a thing to maintain, and that the Renovate version is pinned - it is whatever the pinned <code>renovatebot/github-action</code> release ships, and moves when Renovate bumps that action pin - rather than tracking the hosted service.</p>
 <h2 id="the-run-is-cached-which-is-what-makes-it-hourly"><a class="header" href="#the-run-is-cached-which-is-what-makes-it-hourly">The run is cached, which is what makes it hourly</a></h2>
-<p>Renovate resolves every dependency from the registry on each run, and on a 540-module vendored tree that is most of the wall clock - an uncached run takes upwards of twenty minutes. The workflow restores Renovate’s package cache - resolved versions and changelogs - before the Renovate step, which is the only reason an hourly cron is affordable rather than a way to spend the Actions budget re-asking the module proxy the same questions.</p>
+<p>Renovate resolves every dependency from the registry on each run, and on a vendored tree of several hundred modules that is most of the wall clock - an uncached run takes upwards of twenty minutes. The workflow restores Renovate’s package cache - resolved versions and changelogs - before the Renovate step, which is the only reason an hourly cron is affordable rather than a way to spend the Actions budget re-asking the module proxy the same questions.</p>
 <p>The other cache Renovate keeps, the repository cache of branch SHAs and pull request state, is deliberately disabled (<code>RENOVATE_REPOSITORY_CACHE: disabled</code> in the workflow). Restored across runs it goes stale the moment a Renovate pull request merges: the next run sees the merge happen “during” the run, aborts with “Repository has changed during renovation”, and - because an aborted run still saves its cache entry - every following run inherits the same stale state and aborts the same way. Re-reading branch and pull request state from the API each run is a handful of list calls, not the twenty minutes the package cache saves.</p>
 <p>Two things follow. The cache key carries <code>github.run_id</code>, so every run writes a new entry and <code>restore-keys</code> picks up the newest previous one; a fixed key would be written once and then never updated. And the <code>renovate</code> concurrency group holds <code>cancel-in-progress: false</code>, so a run that outlasts its hour queues the next one instead of overlapping it - the schedule degrades to “as often as a run takes” rather than breaking. “Hourly” is also an intent rather than a guarantee: GitHub delivers scheduled events best-effort and drops them under load, so the cron fires at minute 15 to stay out of the top-of-the-hour congestion that was costing most firings.</p>
 <p>How often this fires is not how many pull requests arrive. The concurrency and hourly limits in <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/renovate.json5"><code>.github/renovate.json5</code></a> are all set to <code>0</code> (unlimited), so every update Renovate resolves becomes a pull request in the same run; the grouping rules there are what keep the count sane, and the cron only decides how quickly a new release is noticed.</p>
@@ -224,7 +224,7 @@
 </tbody>
 </table>
 </div>
-<p>The last two are the failures worth knowing about in advance, because each surfaces as Renovate misbehaving - ignoring GitHub Actions, or claiming the repository moved mid-run - rather than as a permission problem.</p>
+<p>Workflows write and Commit statuses write are the failures worth knowing about in advance, because each surfaces as Renovate misbehaving - ignoring GitHub Actions, or claiming the repository moved mid-run - rather than as a permission problem.</p>
 <h2 id="the-author-is-not-renovatebot"><a class="header" href="#the-author-is-not-renovatebot">The author is not <code>renovate[bot]</code></a></h2>
 <p>Self-hosted under this app, pull requests are authored by the app’s own bot rather than by <code>renovate[bot]</code>. Anything keyed on the author has to be told the new name, and each of these fails by quietly doing nothing:</p>
 <ul>
@@ -241,15 +241,10 @@
 <ol>
 <li><strong>The two secrets exist on the repository</strong>, or at the organization with this repository in scope. Without them <code>create-github-app-token</code> fails on the first step with an authentication error, which is the one unambiguous failure in the list.</li>
 <li><strong>The app is installed on this repository</strong>, with the six permissions in the table above. A missing install looks like Renovate reporting the repository as not found; a missing permission looks like Renovate ignoring one manager.</li>
-<li><strong>The labels in <code>renovate.json5</code> exist.</strong> GitHub drops an unknown label from a pull request without reporting it, so the branch arrives unlabelled and nothing says why - the same trap the issue forms have. <code>README.md</code> has the <code>gh label create</code> lines.</li>
+<li><strong>The labels in <code>renovate.json5</code> exist.</strong> GitHub drops an unknown label from a pull request without reporting it, so the branch arrives unlabelled and nothing says why - the same trap the issue forms have. <a href="../dev/new-repo-checklist.html"><code>new-repo-checklist.md</code></a> has the <code>gh label create</code> lines.</li>
 <li><strong>Dispatch with <code>dryRun: true</code> first.</strong> The log lists every update Renovate resolved and what it would have opened. This is the run that tells you whether the custom-manager regexes match anything, and it cannot leave a half-made branch behind.</li>
 <li><strong>Then dispatch for real and read the dependency dashboard</strong>, not the pull request list. The dashboard is the proof the run completed and had write access; an empty pull request list on its own is ambiguous between “working” and “found nothing”.</li>
 </ol>
-<p>Two things to expect on a repository that has only this workflow in it:</p>
-<ul>
-<li><strong><code>gomod</code>, <code>pre-commit</code> and <code>docker</code> find nothing</strong>, because there is no <code>go.mod</code>, no <code>.pre-commit-config.yaml</code> and no Dockerfile yet. Those managers reporting zero dependencies is correct, not a misconfiguration. Only <code>github-actions</code> has anything to read.</li>
-<li><strong>The first real run should open exactly one pull request</strong>: <code>actions/create-github-app-token</code> is pinned at <code>v3.3.0</code> here and <code>v3.4.0</code> is out. That is a deliberately useful starting state - it means the first run has one unambiguous thing to do, and a run that opens nothing is a signal rather than a shrug. Do not bump that pin by hand before testing.</li>
-</ul>
 
                     </main>
 

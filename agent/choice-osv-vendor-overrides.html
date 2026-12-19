@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-a367a7fc.js";
+            window.path_to_searchindex_js = "../searchindex-055fd3e0.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -228,8 +228,6 @@
 <tr><th>Advisory</th><th>Module</th><th>Status</th></tr>
 </thead>
 <tbody>
-<tr><td><code>GO-2026-6778</code></td><td><code>github.com/docker/distribution v2.8.3+incompatible</code></td><td>Not linked into the manager - <code>go mod why</code> reaches it only through <code>docker/cli</code>’s <code>internal/test</code>, and it is absent from <code>go list -deps ./cmd/...</code>. Fixed in an untagged pseudo-version, so Renovate will not propose it</td></tr>
-<tr><td><code>GO-2026-6905</code></td><td><code>github.com/blakesmith/ar</code></td><td>Linked, by way of syft’s Debian package cataloger. The advisory files one range with no fixed version, so there is nothing to bump to</td></tr>
 <tr><td><code>GO-2026-6225</code></td><td><code>github.com/chrismellard/docker-credential-acr-env</code></td><td>Linked, by way of zarf’s registry credential chain. No fixed version either. Harmless in an air-gapped deployment with no Azure registry, but that is a deployment property and not a reason to override the advisory</td></tr>
 </tbody>
 </table>
