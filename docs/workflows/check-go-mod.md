@@ -1,10 +1,10 @@
 # Check for go mod changes
 
-[`.github/workflows/check-go-mod.yaml`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/workflows/check-go-mod.yaml) is what makes the vendored, offline build a requirement rather than a convention. It runs on every pull request and on the merge queue, and it fails for one reason: `go.mod`, `go.sum` and `vendor/` do not agree with each other.
+[`.github/workflows/check-go-mod.yaml`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/.github/workflows/check-go-mod.yaml) is what makes the vendored, offline build a requirement rather than a convention. It runs on every pull request and on the merge queue, and it fails when `go.mod`, `go.sum` and `vendor/` do not agree with each other, or when the `test/e2e` module is not tidy.
 
 ## The three steps
 
-- **`go mod tidy`, `go mod vendor`, then `git diff --exit-code go.mod go.sum vendor/`.** Re-resolves the graph and re-vendors from scratch, then fails if the result differs from what was committed. This catches a dependency added without running `mage dev:vendor`, and a `vendor/` left behind by a hand-edited `go.mod`.
+- **`go mod tidy`, `go mod vendor`, `go run ./magefiles/core dev:writeOSVOverrides`, then `git diff --exit-code go.mod go.sum vendor/`.** Re-resolves the graph and re-vendors from scratch, writes back the generated `osv-scanner.toml` files `go mod vendor` deletes, then fails if the result differs from what was committed. This catches a dependency added without running `mage dev:vendor`, and a `vendor/` left behind by a hand-edited `go.mod`.
 - **`go run ./magefiles/core dev:verifyVendor`.** Runs `go mod verify`, then builds with `GOFLAGS=-mod=vendor GOPROXY=off` - the invocation a release has to survive. This catches a vendor tree that is internally consistent but incomplete.
 
 - **`go mod tidy` then `git diff --exit-code go.mod go.sum`, inside `test/e2e`.** That suite is a separate module and deliberately unvendored, so a nested module is invisible to the root's `./...` and the first step cannot reach it. It drifts anyway, and not because anyone edits it: it requires this repository's own module through a `replace ../..`, so every dependency the root module moves changes what the e2e module's graph resolves to. Tidy only - vendoring it would bloat every clone to protect an offline-build invariant that does not apply to a dev/CI-only surface.

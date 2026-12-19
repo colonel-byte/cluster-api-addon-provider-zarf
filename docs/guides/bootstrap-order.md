@@ -270,7 +270,7 @@ What still needs a person:
 
 - **A new version** - bump `spec.package.version`. Nothing moves on its own, including a re-pushed tag, which raises `TagDrift` and waits.
 - **A failed deploy** - the release reports `DeployFailed` with the pod's error, and the controller deletes the failed Job and runs a fresh one five minutes after the failure, for as long as it keeps failing. Editing the spec re-runs it at once. The pod's logs go with the Job, so read them inside that window.
-- **A failed init** - the release holds with `InitFailed` and the failing Job is kept as evidence. Nothing deploys onto a half-initialized cluster, which is deliberate: a cluster with Zarf state and no registry is indistinguishable from a properly initialized one from the outside, so the provider refuses to guess.
+- **A failed init** - if the failure left no Zarf state on the cluster, the controller deletes the failed Job and runs a fresh one after five minutes, as it does for a failed deploy. If state was written, the release holds with `InitFailed` and the failing Job is kept as evidence. Nothing deploys onto a half-initialized cluster, which is deliberate: a cluster with Zarf state and no registry is indistinguishable from a properly initialized one from the outside, so the provider refuses to guess.
 
 ## Migrating a management cluster
 

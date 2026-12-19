@@ -61,7 +61,7 @@ Everything the stock CLI needs beyond the package reference travels as a `zarf-c
 | the manager's `--registry-plain-http` | `plain_http`                       |
 | the manager's `--cache-path`          | `zarf_cache` and `tmp_dir` beneath |
 
-Those keys, plus an emptyDir the controller mounts at `/tmp` automatically in CLI mode (the CLI writes scratch outside `tmp_dir` too), are what keep the CLI working under the deploy pod's default read-only root filesystem - declare your own volume mounted at `/tmp` in `deployJob.volumeMounts` to replace the emptyDir. The container runs `zarf package deploy oci://<repository@digest> --confirm`; a removal under `deletionPolicy: Delete` runs `zarf package remove <name> --confirm` the same way.
+Those keys, plus an emptyDir the controller mounts at `/tmp` automatically in either mode (the CLI writes scratch outside `tmp_dir` too), are what keep the CLI working under the deploy pod's default read-only root filesystem - declare your own volume mounted at `/tmp` in `deployJob.volumeMounts` to replace the emptyDir. The container runs `zarf package deploy oci://<repository@digest> --confirm`; a removal under `deletionPolicy: Delete` runs `zarf package remove <name> --confirm` the same way.
 
 **A private registry CA works, with one mechanism worth knowing.** When the package source declares one - `caBundleSecretRef`, `caBundleConfigMapRef`, or `fromZarfState` - the controller mounts the bundle beside the config and points `SSL_CERT_FILE` at it, which is how a Go binary like zarf trusts a CA no flag or config key can name. That variable *replaces* the image's root store for the pod: fine against an internal registry, but it means a CLI-mode pod trusts your declared CA and nothing else.
 
@@ -81,7 +81,7 @@ Admission or spec rendering refuses each of these rather than deploying somethin
 | A component `flavor`           | The spec refuses to render - flavors are a create-time concept in the CLI                                                                 |
 | A `ZarfInitConfig` package     | The spec refuses to render, for the same reason `spec.init` is rejected                                                                   |
 
-Two softer differences worth knowing:
+Three softer differences worth knowing:
 
 - **`status.deployedDigest` stays unset.** The built-in subcommand reports the deployed package back through the pod termination message; the stock CLI writes none, so the release still reaches `Deployed` from the Job's completion but without the digest echo. The digest that ran is still pinned in the Job's own args.
 - **A failure reports the CLI's last output, not a structured error.** CLI-mode containers carry `terminationMessagePolicy: FallbackToLogsOnError`, so the tail of zarf's output lands in the release's `Ready` condition message - enough to tell a pull failure from a Helm timeout without racing the Job's garbage collection for pod logs.

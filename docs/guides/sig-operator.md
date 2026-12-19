@@ -58,7 +58,7 @@ zarf package deploy zarf-package-cluster-api-addon-provider-zarf-amd64-0.12.0.ta
 ```
 <!-- x-release-please-end-version -->
 
-The same three notes as the Turtles component: it is optional so it has to be named, the operator's CRDs have to be on the cluster first, and it is built at the version `zarf.yaml` pins. Deploy it **or** `rancher-turtle-artifacts`, never both - they install the same ConfigMap, and the second Helm release Zarf generates would fight the first over ownership of it.
+The same two notes as the Turtles component, and one more: it is optional so it has to be named, the operator's CRDs have to be on the cluster first, and it is built at the version `zarf.yaml` pins. Deploy it **or** `rancher-turtle-artifacts`, never both - they install the same ConfigMap, and the second Helm release Zarf generates would fight the first over ownership of it.
 
 ## Check it came up
 
@@ -70,4 +70,4 @@ The row reaches `True` under `READY` with the release tag as `INSTALLEDVERSION`.
 
 ## What this does not solve
 
-The [same section of the Turtles guide](rancher-turtles.md#what-this-does-not-solve) carries over whole: the operator and `clusterctl` are two ways to install the same component manifest, and installing with one leaves the other unaware. A provider installed by the plain Zarf component or `clusterctl` shows nothing under `kubectl get addonproviders` - deploy the next package to upgrade it, or delete it and declare the object above to hand it over.
+The [same section of the Turtles guide](rancher-turtles.md#what-this-does-not-solve) carries over whole: the operator and `clusterctl` are two ways to install the same component manifest, and installing with one leaves the other unaware. A provider installed by the Zarf package's `addon-provider` component or `clusterctl` shows nothing under `kubectl get addonproviders` - deploy the next package to upgrade it, or delete it and declare the object above to hand it over.

@@ -8,4 +8,4 @@ The artifact is built by `go run ./magefiles/core release:ociArtifact <tag>` as 
 
 ## What it needs
 
-The `COSIGN_KEY` / `COSIGN_PASS` secrets via `secrets: inherit`, and `packages: write` on its job to push the artifact and its signature.
+The `COSIGN_KEY` / `COSIGN_PASS` secrets via `secrets: inherit`, and `packages: write` and `id-token: write` on its job to push the artifact and its signature.

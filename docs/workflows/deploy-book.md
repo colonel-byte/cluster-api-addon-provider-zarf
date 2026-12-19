@@ -12,9 +12,7 @@ That is deliberate: a deploy that regenerates would publish content that is not 
 
 ## Pages has to be enabled, and that is not in the repository
 
-This is the one part the template cannot carry. The workflow pushes to `gh-pages` whether or not Pages is configured, so it goes green while the site 404s. In the repository's Settings, under Pages, set the source to **Deploy from a branch**, branch `gh-pages`, folder `/`. See [`new-repo-checklist.md`](../dev/new-repo-checklist.md) for the rest of the settings that do not travel from a template.
-
-Until that is done, every `https://colonel-byte.github.io/cluster-api-addon-provider-zarf/` link - in `README.md`, the issue chooser, and `docs/AGENTS.md`'s redirect rules - points at nothing.
+This is the one part the repository cannot carry. The workflow pushes to `gh-pages` whether or not Pages is configured, so it goes green while the site 404s. In the repository's Settings, under Pages, set the source to **Deploy from a branch**, branch `gh-pages`, folder `/`. See [`new-repo-checklist.md`](../dev/new-repo-checklist.md) for the rest of the settings that do not travel from a template.
 
 ## The redirect rule matters here
 

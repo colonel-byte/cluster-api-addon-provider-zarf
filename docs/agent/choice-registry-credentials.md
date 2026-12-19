@@ -45,7 +45,7 @@ No credential function, no transport. The fallback oras takes when no credential
 Two things make the file acceptable here that are worth stating, because "a credential on a disk" is where review attention goes:
 
 - **One pod serves exactly one package.** There is no merging, no shared file, and no window where one pull reads another's credentials - the scoping problem cargoship had to solve with a mutex and a rename does not arise, because the process-wide variable is scoped to a process that exists to perform one pull.
-- **The pod is already the blast radius.** It mounts the target cluster's admin kubeconfig. A registry pull credential is strictly less than what it already holds, and the pod runs as `65532` from an image with no shell.
+- **The pod is already the blast radius.** It mounts the target cluster's admin kubeconfig. A registry pull credential is strictly less than what it already holds, and the pod runs as `65532`.
 
 It is also reversible: if `LoadOptions` ever carries a credential function, the pod uses the same per-call hook the controller does and the file goes away. The mount is the concession, not the design.
 

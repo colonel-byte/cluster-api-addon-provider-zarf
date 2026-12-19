@@ -11,7 +11,7 @@ This is why the job lints the title and not the commits. `wagoid/commitlint-gith
 | `.github/commitlint/.commitlintrc.yaml`     | Human authors                       | `header-max-length` of 100 |
 | `.github/commitlint/.commitlintrc.bot.yaml` | Any author whose login ends `[bot]` | `header-max-length` off    |
 
-A bot cannot shorten a module path, and `build(deps): bump <module> from X to Y` runs past 100 characters for any dependency with a long import path. Turning the rule off for everyone would lose the one thing it buys - a readable `git log` - so it is off for bots only, and every other rule still applies to them.
+A bot cannot shorten a module path, and `chore(deps): update <module> to vX.Y.Z` runs past 100 characters for any dependency with a long import path. Turning the rule off for everyone would lose the one thing it buys - a readable `git log` - so it is off for bots only, and every other rule still applies to them.
 
 **The two files must stay in step on every rule but that one.** Commitlint cannot extend a YAML sibling, so there is no shared base and the duplication is real; a rule added to one and not the other is a rule humans or bots quietly escape.
 
