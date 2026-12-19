@@ -189,6 +189,44 @@
       groupName: "k8s",
       groupSlug: "k8s",
     },
+    // Hold the Kubernetes staging modules on the 0.37 line for now. Named rather than
+    // `k8s.io/**` because klog, utils, kube-openapi and gengo version on their own scheme.
+    // A regex rather than `<0.38.0` so a 0.38 pre-release cannot slip under the range -
+    // `ignoreUnstable` is off above. Delete this rule to take 0.38.
+    {
+      matchManagers: ["gomod"],
+      matchPackageNames: [
+        "k8s.io/api",
+        "k8s.io/apiextensions-apiserver",
+        "k8s.io/apimachinery",
+        "k8s.io/apiserver",
+        "k8s.io/cli-runtime",
+        "k8s.io/client-go",
+        "k8s.io/code-generator",
+        "k8s.io/component-base",
+        "k8s.io/component-helpers",
+        "k8s.io/kubectl",
+        "k8s.io/streaming",
+      ],
+      allowedVersions: "/^v?0\\.37\\./",
+    },
+    // Part of the 0.37 hold. kustomize 5.8.3 (api, kyaml and cmd/config 0.21.3) requires a
+    // kube-openapi built against structured-merge-diff/v7, which apimachinery 0.37 cannot
+    // compile against. Delete these two rules with the hold above.
+    {
+      matchManagers: ["gomod"],
+      matchPackageNames: [
+        "sigs.k8s.io/kustomize/api",
+        "sigs.k8s.io/kustomize/cmd/config",
+        "sigs.k8s.io/kustomize/kyaml",
+      ],
+      allowedVersions: "<0.21.3",
+    },
+    {
+      matchManagers: ["gomod"],
+      matchPackageNames: ["sigs.k8s.io/kustomize/kustomize/v5"],
+      allowedVersions: "<5.8.3",
+    },
     {
       matchManagers: ["gomod"],
       matchPackageNames: [
@@ -277,6 +315,10 @@
       groupName: "containers",
       groupSlug: "containers",
     },
+    // A Go pseudo-version has no release behind it, so a `digest` update is a jump to an
+    // arbitrary upstream commit - a kube-openapi one returned structured-merge-diff/v7 types
+    // that apimachinery 0.37 cannot compile against. `go mod tidy` still raises each
+    // pseudo-version as far as another module requires.
     {
       matchManagers: ["gomod"],
       matchUpdateTypes: ["digest"],
