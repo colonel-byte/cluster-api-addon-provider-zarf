@@ -7,7 +7,7 @@
 
 A Cluster API add-on provider for [Zarf](https://github.com/zarf-dev/zarf) packages (CAAPZ). It automates the deployment, day-2 lifecycle, and one-time initialization ("seed") of self-contained Zarf packages onto CAPI workload clusters in air-gapped enterprise environments - the Zarf analogue of [cluster-api-addon-provider-helm](https://github.com/kubernetes-sigs/cluster-api-addon-provider-helm), whose `HelmChartProxy` / `HelmReleaseProxy` split it follows.
 
-> **Status: early development.** The CRDs and controller are being built; nothing is released yet.
+> **Status: pre-1.0.** Releases are published, but the API is `v1alpha1` and can still change between minor versions - check the [releases page](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/releases) before upgrading.
 
 ## How it works
 
@@ -77,15 +77,17 @@ stringData:
 
 A proxy can also declare an ordered multi-stage bootstrap - the same package deployed more than once with a different component selection each pass, interleaved with other packages - through `spec.packages` and `spec.stages`, with zarf-state initialization settings (registry mode, injector image) on `spec.init`. See [the staged packages guide](guides/staged-packages.md) and the runnable sample at [`config/samples/staged-rook-ceph.yaml`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/config/samples/staged-rook-ceph.yaml).
 
+The rest of the spec is covered task by task in the guides: [getting started](guides/getting-started.md), [ordering packages with `dependsOn` and `waitForWorkers`](guides/bootstrap-order.md), [sourcing values and variables from Secrets and ConfigMaps](guides/values-and-secrets.md), and [deploying with the stock zarf CLI](guides/zarf-cli-deploys.md). JSON Schemas for the three CRDs are in [`schema/`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/tree/main/schema).
+
 ## Installation
 
 Each release publishes the provider three ways, all carrying the same component manifest:
 
 - **clusterctl**: `addon-components.yaml` and `metadata.yaml` on the release page, fetched by name.
-- **Rancher Turtles / Cluster API Operator**: a `CAPIProvider` of type `addon`, from the release page, from in-cluster ConfigMaps, or from the OCI artifact at `ghcr.io/colonel-byte/turtle/addon-zarf` - see [the Rancher Turtles guide](guides/rancher-turtles.md).
-- **Air-gapped**: a Zarf package at `ghcr.io/colonel-byte/zarf/cluster-api-addon-provider-zarf`, carrying the controller image and the manifest, cosign-signed. Its optional `rancher-turtle-artifacts` and `sig-operator-artifacts` components pre-render the install for Rancher Turtles and the plain Cluster API Operator respectively.
+- **Rancher Turtles / Cluster API Operator**: a `CAPIProvider` of type `addon`, from the release page, from in-cluster ConfigMaps, or from the OCI artifact at `ghcr.io/colonel-byte/turtle/addon-zarf` - see [the Rancher Turtles guide](guides/rancher-turtles.md), or [the Cluster API Operator guide](guides/sig-operator.md) for the operator without Turtles.
+- **Air-gapped**: a Zarf package at `ghcr.io/colonel-byte/zarf/cluster-api-addon-provider-zarf`, carrying the controller and deploy-Job images and the manifest, cosign-signed. Every component is optional, so name the ones to deploy - its `addon-provider` component is the plain install. Its optional `rancher-turtle-artifacts` and `sig-operator-artifacts` components pre-render the install for Rancher Turtles and the plain Cluster API Operator respectively.
 
-The controller image is `ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller`, and everything is verifiable against [`cosign.pub`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/cosign.pub) at the repository root.
+The controller image is `ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller`. Deploy Jobs run a separate image, `ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob`, with a `-deployjob-bash` variant for packages whose actions need bash - see [the deploy-Job bash guide](guides/deployjob-bash.md). Everything is verifiable against [`cosign.pub`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/cosign.pub) at the repository root.
 
 ## Development
 
