@@ -77,10 +77,18 @@ func (x *TimestampVerificationData) GetRfc3161Timestamps() []*v1.RFC3161SignedTi
 type Signature struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The signature is computed over a domain-separated message:
-	// sigstore.dev/v1 || 0x00 || SHA256(SHA256(data)) if data is not
-	// submitted to a log,
-	// c2sp.org/identity-transparency/v1 || 0x00 || SHA256(SHA256(data))
-	// if data is submitted to a log.
+	// - If data is not submitted to a log:
+	//   sigstore.dev/v1 || 0x00 || SHA256(SHA256(data))
+	// - If data is submitted to a log, per c2sp.org/idleaf-tlog
+	//   (all bytes of the v1 leaf entry preceding SHA256(receipt)):
+	//   c2sp.org/idleaf-tlog || 0x00 || 0x01 ||
+	//   SHA256(ReceiptType || leaf owner) || SHA256(SHA256(data)) ||
+	//   SHA256(SHA256(name1)) || SHA256(SHA256(value1)) || ... ||
+	//   SHA256(SHA256(nameN)) || SHA256(SHA256(valueN))
+	//   where 0x01 is the leaf version, ReceiptType MUST be 0x06
+	//   (ML-DSA-44), leaf owner is the raw ML-DSA-44 public key, and
+	//   optional context name-value pairs are distinct and sorted
+	//   lexicographically by SHA256(SHA256(name)).
 	Signature     []byte `protobuf:"bytes,1,opt,name=signature,proto3" json:"signature,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -181,23 +189,23 @@ func (x *Payload) GetPayload() []byte {
 type TransparencyLogProof struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The log proof, formatted per c2sp.org/tlog-proof.
-	// If OIDC-based submission is used, the `extra` field contains the
-	// relevant claims needed for recreation of the leaf during
+	// If present, the `extra` field contains the context name-value
+	// pairs needed for recreation of the leaf during
 	// verification. They are stored as an unordered list of elements
-	// matching "key:value" separated by `\n` (0x0a).
-	// The key is the name of the context category as specified in the leaf specification.
+	// matching "name:value" separated by `\n` (0x0a).
+	// The name is the context name as specified in the leaf specification.
 	// When the credential is an identity token, all value strings will be the parsed identity
 	// and provenance values from the token.
-	// When the credential is a public key, the `extra` field will be the provided
-	// context as a hex-encoded string.
+	// When the credential is a public key with a context, the `extra` field will be
+	// "context:<hex>", where <hex> is the hex-encoded 32-byte SHA-256 context digest.
 	Proof []byte `protobuf:"bytes,1,opt,name=proof,proto3" json:"proof,omitempty"`
 	// Only set when the credential is a public key/signature.
 	// If a signature is part of the leaf, verifiers MUST verify the
 	// artifact's signature and confirm that the signature matches
 	// what was submitted to the log.
 	// If the artifact was signed prior to log submission, the
-	// signature is over
-	// c2sp.org/identity-transparency/v1 || 0x00 || SHA256(SHA256(data))
+	// signature is computed over the domain-separated leaf prefix
+	// defined by c2sp.org/idleaf-tlog (see Signature).
 	Signature     *Signature `protobuf:"bytes,2,opt,name=signature,proto3,oneof" json:"signature,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
