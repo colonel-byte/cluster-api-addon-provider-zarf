@@ -105,11 +105,7 @@
       addLabels: [
         "renovate/action",
       ],
-      groupName: "all-actions",
-      groupSlug: "all-actions",
-      matchPackageNames: [
-        "*",
-      ],
+      groupName: null,
     },
     {
       matchManagers: ["gomod"],
@@ -365,6 +361,14 @@
       matchManagers: ["gomod"],
       matchPackageNames: [
         "github.com/envoyproxy/go-control-plane/envoy",
+      ],
+      enabled: false,
+    },
+    // Superseded by github.com/oras-project/oras-go/v3, which the controller imports. v2 stays
+    // only until zarf and `magefiles/` move off it, so it is not worth tracking in the meantime.
+    {
+      matchPackageNames: [
+        "oras.land/oras-go/v2",
       ],
       enabled: false,
     },
