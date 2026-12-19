@@ -185,7 +185,6 @@
       matchManagers: ["gomod"],
       matchPackageNames: [
         "k8s.io/**",
-        "sigs.k8s.io/**",
       ],
       groupName: "k8s",
       groupSlug: "k8s",
@@ -249,10 +248,8 @@
     {
       matchManagers: ["gomod"],
       matchPackageNames: [
-        "github.com/sigstore/**",
-        "github.com/spiffe/**",
-        "github.com/theupdateframework/**",
-        "github.com/transparency-dev/**",
+        "github.com/sigstore/sigstore",
+        "github.com/sigstore/sigstore/pkg/signature/kms/**",
       ],
       groupName: "sigstore",
       groupSlug: "sigstore",
@@ -279,6 +276,11 @@
       ],
       groupName: "containers",
       groupSlug: "containers",
+    },
+    {
+      matchManagers: ["gomod"],
+      matchUpdateTypes: ["digest"],
+      enabled: false,
     },
     // zarf is the load-bearing direct dependency - a bump of it changes deploy behavior -
     // so it gets a PR of its own rather than riding in a group. The Go module and the
