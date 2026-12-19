@@ -447,7 +447,7 @@ require (
 	github.com/sigstore/rekor v1.6.6 // indirect
 	github.com/sigstore/rekor-tiles/v2 v2.4.11 // indirect
 	github.com/sigstore/sigstore v1.11.4 // indirect
-	github.com/sigstore/sigstore-go v1.4.1 // indirect
+	github.com/sigstore/sigstore-go v1.4.2 // indirect
 	github.com/sigstore/sigstore/pkg/signature/kms/aws v1.11.4 // indirect
 	github.com/sigstore/sigstore/pkg/signature/kms/azure v1.11.4 // indirect
 	github.com/sigstore/sigstore/pkg/signature/kms/gcp v1.11.4 // indirect

@@ -1469,8 +1469,8 @@ github.com/sigstore/rekor-tiles/v2 v2.4.11 h1:WIi4agHQL6iGutGoP0pMPxBpGkE/ga6MMC
 github.com/sigstore/rekor-tiles/v2 v2.4.11/go.mod h1:euHuIlU7w/lVRS+mWCcCIAKhj+Bjp3hKFCSbcLBaFg4=
 github.com/sigstore/sigstore v1.11.4 h1:3FmAqMZMML4e4tWxO05GHFlIrll5YEeBOlPzVMUuEY0=
 github.com/sigstore/sigstore v1.11.4/go.mod h1:+80rD6zHfU0o9pfmn+E/iQ4hCDaxoxGMP6EyoLUuVGE=
-github.com/sigstore/sigstore-go v1.4.1 h1:djK0K5eYA89mJdA61bfDtO4aPUb+dGZvppIgnKHQH1o=
-github.com/sigstore/sigstore-go v1.4.1/go.mod h1:CJPGNZ9WlUDIP8O4zCyK0H2MJIvWFf2bcZ12JH5LB8I=
+github.com/sigstore/sigstore-go v1.4.2 h1:C2LNLSbcbpQpo0ilTXwd3gunT/1sX6u+KCngBxPL6Kg=
+github.com/sigstore/sigstore-go v1.4.2/go.mod h1:UcxNS3TNni76yaDKt7BO2NM0jjbJLqA4Dvvxa6cE/rY=
 github.com/sigstore/sigstore/pkg/signature/kms/aws v1.11.4 h1:rFu0oSSVzZ98zaxGDwh0NTvdZagA3Ozjp+Mf2hCL0Ds=
 github.com/sigstore/sigstore/pkg/signature/kms/aws v1.11.4/go.mod h1:KcquySXBbagPlcg3Cs0dmk1eUVc2iv1GKvi7V+P7X7Q=
 github.com/sigstore/sigstore/pkg/signature/kms/azure v1.11.4 h1:Om/ll1W8xf9iZDZnpfE7qSro2C/wW8eV5MAzXuZ90kc=
