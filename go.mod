@@ -444,7 +444,7 @@ require (
 	github.com/shopspring/decimal v1.6.0 // indirect
 	github.com/sigstore/fulcio v1.10.0 // indirect
 	github.com/sigstore/protobuf-specs v0.5.3-0.20261124074135-7eccec11d5be // indirect
-	github.com/sigstore/rekor v1.6.5 // indirect
+	github.com/sigstore/rekor v1.6.6 // indirect
 	github.com/sigstore/rekor-tiles/v2 v2.4.7 // indirect
 	github.com/sigstore/sigstore v1.11.4 // indirect
 	github.com/sigstore/sigstore-go v1.4.1 // indirect
@@ -478,7 +478,7 @@ require (
 	github.com/tetratelabs/wazero v1.12.0 // indirect
 	github.com/thales-e-security/pool v0.0.2 // indirect
 	github.com/therootcompany/xz v1.0.1 // indirect
-	github.com/theupdateframework/go-tuf v0.7.0 // indirect
+	github.com/theupdateframework/go-tuf v0.7.1 // indirect
 	github.com/theupdateframework/go-tuf/v2 v2.5.0 // indirect
 	github.com/tjfoc/gmsm v1.4.1 // indirect
 	github.com/transparency-dev/formats v0.1.1 // indirect
