@@ -134,14 +134,14 @@ A stage completes when its deploy Job completes - the controller does not judge 
 
 Clusters that arrive already bootstrapped - by hand, by the Ansible collection, or re-created after a `clusterctl move` - are adopted rather than re-seeded: an `ApplyOnce` stage is satisfied by the cluster's own zarf deployed-package record, so the destructive re-run of seed values over a converged cluster does not happen.
 
-## Packages with `cmd` actions need a custom deploy image
+## Packages with `cmd` actions and the deploy image
 
-Deploy, init, and removal Jobs run the controller's own image: one static binary on a shell-less base (`cgr.dev/chainguard/static`), with the Zarf SDK compiled in. That decides which package `actions` work when a package is deployed through a proxy:
+Deploy, init, and removal Jobs run the deploy-Job image the manager's `--deploy-image` flag names - by default `ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-deployjob`, built on `wolfi-base` with this provider's binary, the stock `zarf` CLI and a busybox `sh`. The controller itself stays on the shell-less `cgr.dev/chainguard/static`. That decides which package `actions` work when a package is deployed through a proxy:
 
 - **`wait:` actions work.** The SDK runs them natively in-process - a cluster wait watches a kind/name/namespace/condition on the target cluster, a network wait probes tcp/http/https - so expressing readiness as waits (which [`bootstrap-order.md`](bootstrap-order.md#if-you-package-a-storage-driver-make-it-prove-itself-ready) asks of package authors anyway) needs nothing from the image.
-- **`cmd:` actions fail.** They execute through a shell (`sh` on Linux, or the action's `shellPref`), and the default image carries no shell, no coreutils, nothing - every `onDeploy`/`onRemove`/`onFailure` `cmd` fails at exec with "file not found", whatever the command is. `setVariables` fed by command output fails with them. `onCreate` actions are unaffected; they run at package build time, never in these pods.
+- **`cmd:` actions work when `sh` and busybox are enough.** They execute through a shell (`sh` on Linux, or the action's `shell.linux`), and the default image carries busybox `sh` and little else. An action that sets `shell.linux: bash`, invokes `bash` directly, or calls a tool the image does not carry fails at exec with "executable file not found", and `setVariables` fed by that command's output fails with it. `onCreate` actions are unaffected; they run at package build time, never in these pods.
 
-For a package that genuinely needs `cmd` actions, override the pod image per proxy:
+For a package that needs bash, point the proxy at the released `-deployjob-bash` image (see [the bash deploy-image guide](deployjob-bash.md)). For one that needs other tools, override the pod image per proxy with your own:
 
 ```yaml
 spec:
@@ -149,9 +149,9 @@ spec:
     image: registry.internal/tools/deploy-runner:v1   # staged into your internal registry
 ```
 
-Three things the override does not change, so the commands must tolerate them: the container still runs as non-root with a read-only root filesystem (the cache volume at `--cache-path` is the writable path, or add your own under `deployJob.volumes`); the image must be reachable from the management cluster's registry like any other air-gapped artifact; and the image must carry this provider's `manager` binary semantics only if you replace the entrypoint - the controller passes `deploy`/`remove` subcommand args, so the natural custom image is the released controller image rebuilt onto a shell-carrying base, not an unrelated toolbox image.
+Three things the override does not change, so the commands must tolerate them: the container still runs as non-root with a read-only root filesystem (the cache volume at `--cache-path` is the writable path, or add your own under `deployJob.volumes`); the image must be reachable from the management cluster's registry like any other air-gapped artifact; and the image must carry this provider's `manager` binary semantics only if you replace the entrypoint - the controller passes `deploy`/`remove` subcommand args, so the natural custom image is the released deploy-Job image with your tools added, not an unrelated toolbox image.
 
-`deployJob.image` is per proxy, so one sequence's packages can run on a shell-carrying image while the rest of the fleet keeps the hardened default. A `{{ .Meta.version }}` in the value expands to the controller's own version, so an image built per release can track the operator without a per-upgrade edit (see [the bash deploy-image guide](deployjob-bash.md)).
+`deployJob.image` is per proxy, so one sequence's packages can run on a shell-carrying image while the rest of the fleet keeps the default. A `{{ .Meta.version }}` in the value expands to the controller's own version, so an image built per release can track the operator without a per-upgrade edit (see [the bash deploy-image guide](deployjob-bash.md)).
 
 ## Editing the list once clusters have run it
 

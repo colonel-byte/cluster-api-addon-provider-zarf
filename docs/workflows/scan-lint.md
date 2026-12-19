@@ -24,4 +24,4 @@ Two settings worth knowing before adding a `//nolint`:
 
 ## Dockerfiles
 
-Cargoship's version of this workflow carries a second `containers` job, one matrix entry per Dockerfile, running hadolint. It is left out here as a `TEMPLATE:` comment because there are no Dockerfiles yet. Note when adding it that hadolint's action takes a single path and its recursive mode globs from the repository root, which drags in the vendored Dockerfiles under `vendor/` - so the paths are listed explicitly.
+Cargoship's version of this workflow carries a second `containers` job, one matrix entry per Dockerfile, running hadolint. It is still a `TEMPLATE:` comment here and has not been enabled, so the three Dockerfiles under `containers/` are not linted. Note when adding it that hadolint's action takes a single path and its recursive mode globs from the repository root, which drags in the vendored Dockerfiles under `vendor/` - so the paths are listed explicitly.

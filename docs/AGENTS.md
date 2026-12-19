@@ -50,7 +50,7 @@ Annotate with the block form, as HTML comments on their own lines around the fen
 ````markdown
 <!-- x-release-please-start-version -->
 ```sh
-podman pull ghcr.io/colonel-byte/cluster-api-addon-provider-zarf:0.1.0
+podman pull ghcr.io/colonel-byte/cluster-api-addon-provider-zarf-controller:0.1.0
 ```
 <!-- x-release-please-end-version -->
 ````
@@ -79,13 +79,11 @@ Parts of the `docs/` tree are generated and are overwritten wholesale on the nex
 | `docs/security.md` | `.github/SECURITY.md`, with its relative links rebased the same way                |
 | `docs/SUMMARY.md`  | The mdBook table of contents, compiled from the rest of the `docs/` tree           |
 
-<!-- TEMPLATE: two more rows belong here once the generators exist - `docs/commands/` from the Cobra command tree rendered by `doc.GenMarkdownTreeCustom`, and `docs/schema/` from the struct reflection a schema generator walks. Both are deleted and recreated wholesale, unlike the three above, which are rewritten in place. Add the row and the `.gitattributes` pattern in the same change as the generator. -->
-
 The three above are rewritten in place on every run, and `docs/index.md` and `docs/security.md` are copies of files that live outside `docs/` because GitHub reads them where they are.
 
-One more generated page under `docs/` is not mage's: `docs/misc/CHANGELOG.md` is written by release-please from the conventional commit messages on `main`, which is why it sits under `docs/` at all - the book publishes it as the `Misc` chapter. It does not exist until the first release cuts one, and the `Misc` section of `SUMMARY.md` is empty until then. See [`docs/workflows/release-please.md`](workflows/release-please.md).
+One more generated page under `docs/` is not mage's: `docs/misc/CHANGELOG.md` is written by release-please from the conventional commit messages on `main`, which is why it sits under `docs/` at all - the book publishes it as the `Misc` chapter. See [`docs/workflows/release-please.md`](workflows/release-please.md).
 
-To change one of those pages, change what it is generated from - a command's `Short`/`Long`/flag help, a godoc comment, or the struct and tags the schema generator reflects - and then regenerate:
+To change one of those pages, change what it is generated from - `README.md`, `.github/SECURITY.md`, or the pages under `docs/` that `SUMMARY.md` lists - and then regenerate:
 
 ```sh
 go run ./magefiles/core generate:document

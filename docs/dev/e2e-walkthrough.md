@@ -23,7 +23,7 @@ go run ./magefiles/core e2e:moveDown  # remove only that second cluster
 
 ## What `e2e:up` does
 
-Thirteen steps, each printed as `==> <name>` so a failure names its own step. Every one is idempotent, so re-running after a failure continues rather than starting over.
+Seventeen steps, each printed as `==> <name>` so a failure names its own step. Every one is idempotent, so re-running after a failure continues rather than starting over.
 
 | #  | Step                                                    | What it does                                                                                                                                                                                                                                                    |
 | -- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -70,7 +70,7 @@ Then it runs `go test` in `test/e2e` with the environment the suite reads:
 
 `e2e:move` exports two more: `E2E_TARGET_KUBECONFIG` (the second management cluster, which is also what makes the pivot test run rather than skip) and `E2E_CLUSTERCTL`.
 
-The rollout restart in step 3 is not redundant. A reinstall with an unchanged manifest changes nothing, so the rollout wait would pass against the pod still running the *old* image - which is how a code change appears to have no effect.
+The rollout restart in step 5 is not redundant. A reinstall with an unchanged manifest changes nothing, so the rollout wait would pass against the pod still running the *old* image - which is how a code change appears to have no effect.
 
 ## What `e2e:up` leaves on disk
 
@@ -161,7 +161,7 @@ kubectl --kubeconfig dist/e2e/mgmt.kubeconfig get zarfpackagerelease -o custom-c
 | What Zarf believes   | `kubectl --kubeconfig dist/e2e/workload.kubeconfig get secret -n zarf`                               |
 | What actually landed | `kubectl --kubeconfig dist/e2e/workload.kubeconfig get configmap e2e-app -o yaml`                    |
 
-A failed Job's pod is kept rather than cleaned up, so its logs and its termination message survive for exactly this.
+A failed Job's pod is kept for five minutes before the controller deletes it and retries, so read its logs promptly; the error itself stays in the release's `Ready` message.
 
 ### Failures that are the environment, not the code
 
@@ -172,7 +172,7 @@ Worth recognising, because each one has cost someone an hour:
 | Management-cluster pods crashloop with `too many open files`                             | inotify limits. See the host prerequisites in [`e2e-testing.md`](e2e-testing.md)                           |
 | `timed out waiting for the condition` on a provider deployment, pods `ContainerCreating` | Still pulling images on a cold cache. Check `crictl images` on the node before assuming anything broke     |
 | A workload machine never boots and nothing says why                                      | The Kubernetes version has no published `kindest/node` image. The pin tracks kind's images for this reason |
-| `no suitable injector image or node exists`                                              | The node carries a `NoSchedule` taint. Step 9 removes it; a hand-made cluster will not have                |
+| `no suitable injector image or node exists`                                              | The node carries a `NoSchedule` taint. Step 10 removes it; a hand-made cluster will not have               |
 | A registry pod `Pending` with an unbound claim                                           | No StorageClass, or the provisioner's helper pod is blocked by Pod Security                                |
 
 ### Starting genuinely clean
@@ -201,7 +201,7 @@ go run ./magefiles/core e2e:moveDown
 
 `e2e:move` reuses the controller image and rendered manifest `e2e:run` produced rather than rebuilding, so the two management clusters are running the same binary - which is the situation a real migration is in.
 
-It leaves the topology pivoted onto the target: the workload cluster is managed by `caapz-e2e-target`, and the proxies are still on `caapz-e2e`. That is the behaviour under test, not a mess to clean up - but it does mean a subsequent `e2e:run` against the source has no cluster to match. Tear down and rebuild after a pivot.
+It leaves the topology pivoted onto the target: the workload cluster is managed by `caapz-e2e-target`, and the namespaced proxy has moved with it - only the `ClusterZarfPackageProxy` is still on `caapz-e2e`, as a copy. That is the behaviour under test, not a mess to clean up - but it does mean a subsequent `e2e:run` against the source has no cluster to match. Tear down and rebuild after a pivot.
 
 ## Things that will catch you out
 

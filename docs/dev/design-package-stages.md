@@ -1,6 +1,6 @@
 # Design: ordered stages on a package proxy
 
-**Status: proposed.** Nothing here is implemented. Tracked in [#379](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/379).
+**Status: implemented.** Shipped as `spec.packages` and `spec.stages`, and operators should read [the staged packages guide](../guides/staged-packages.md) instead. What follows is the proposal as it was written, kept for its reasoning: statements about what the controller does "today" or "currently" describe the tree before the change - the retry timer, `spec.paused` handling, and the `Stages` and `Version` columns it asks for have since landed. Tracked in [#379](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/379).
 
 This replaces an earlier draft that proposed a separate `ZarfPackageBundle` kind with its own per-cluster release. The problem it solves is unchanged; the shape is not, for the reason in [The proxy is already a two-stage pipeline](#the-proxy-is-already-a-two-stage-pipeline). Revised 2026-11-27: the init step now stays outside the stage list - see [Init stays outside the stage list](#init-stays-outside-the-stage-list) - which also gives [#381](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/381)'s registry-mode knobs their home.
 

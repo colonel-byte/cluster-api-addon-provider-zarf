@@ -30,7 +30,7 @@ Two further conditions, neither of which the workflow can satisfy on its own:
 
 ## Annotating a check that is wrong rather than fixing it
 
-Some findings are correct about the file and wrong about the project - a vendored dependency's own CI script tripping Pinned-Dependencies, say, which no build here ever invokes. Those go in `.github/scorecard.yml`, which this template deliberately does **not** ship, because an annotation with no reason behind it is worse than a lower score.
+Some findings are correct about the file and wrong about the project - a vendored dependency's own CI script tripping Pinned-Dependencies, say, which no build here ever invokes. Those go in `.github/scorecard.yml`, which this repository deliberately does **not** ship, because an annotation with no reason behind it is worse than a lower score.
 
 The shape, when one is needed:
 
@@ -47,4 +47,4 @@ annotations:
 Two rules about that file, both learned the hard way:
 
 - **Every annotation carries its reason as a comment**, not just the enum. `not-applicable` on its own tells the next reader nothing, and the finding will look like an oversight to be cleaned up.
-- **An annotation outlives what justified it.** When the dependency goes or the script stops being vendored, the entry is still there, still suppressing a real finding. The root [`AGENTS.md`](../AGENTS.md) treats removing one as the operator's call rather than a documentation change - flag it, do not quietly delete it.
+- **An annotation outlives what justified it.** When the dependency goes or the script stops being vendored, the entry is still there, still suppressing a real finding. The root [`AGENTS.md`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/AGENTS.md) treats removing one as the operator's call rather than a documentation change - flag it, do not quietly delete it.

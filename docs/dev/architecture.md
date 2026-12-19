@@ -107,7 +107,7 @@ spec:
     logging:
       retentionDays: 30
       storage:
-        storageClassName: "{{ .Cluster.metadata.annotations['storage.infra/class'] }}"
+        storageClassName: '{{ index .Cluster.metadata.annotations "storage.infra/class" }}'
 ```
 
 (`spec.set`, the legacy variable mechanism, applies only to `v1alpha1` packages and requires declaring `spec.package.api: v1alpha1` - see §4C.)
@@ -119,7 +119,7 @@ Created by the controller in the cluster's namespace and owned by the target `Cl
 apiVersion: addons.colonel-byte.dev/v1alpha1
 kind: ZarfPackageRelease
 metadata:
-  name: example-security-baseline
+  name: security-baseline-example-cluster
   namespace: fleet-default
   ownerReferences:
     - apiVersion: cluster.x-k8s.io/v1beta2
@@ -165,7 +165,7 @@ Three operational caveats:
 
 A proxy with `spec.externalClusters: true` additionally targets clusters provisioned outside the CAPI lifecycle. The operator enrolls such a cluster by loading its admin kubeconfig into the management cluster as a Secret of type `creds.addons.colonel-byte.dev/zarf`, named `<cluster-name>-admin-cred`, with the kubeconfig under the `value` key - the same shape as CAPI's `<name>-kubeconfig` secret. The proxy's `clusterSelector` then runs against the **secret's labels**, in the same namespaces §2C permits for Clusters; the secret type, not the name, is what enrolls it, so an unrelated secret can never become a deploy target by naming accident. With the opt-in set and an empty selector, every enrolled secret in scope is a target - enrollment is the operator's explicit act.
 
-Internally each matched secret is synthesized into an in-memory `Cluster` (name, labels, annotations, and UID from the secret) so the whole pipeline keeps its one currency; the synthesized Cluster never reaches the API server. The stamped `ZarfPackageRelease` records the secret in `spec.credentialSecretRef` and is controller-owned by the **Secret**, so deleting the secret garbage-collects the release just as Cluster deletion does, and a missing or deleting secret is §7C teardown - the removal finalizer lets go without an uninstall. Deploy Jobs and the controller's probes read the credential secret wherever a CAPI target reads `<name>-kubeconfig`.
+Internally each matched secret is synthesized into an in-memory `Cluster` (name, labels, annotations, and UID from the secret) so the whole pipeline keeps its one currency; the synthesized Cluster never reaches the API server. The stamped `ZarfPackageRelease` records the secret in `spec.credentialSecretRef` and is controller-owned by the **Secret**, so deleting the secret garbage-collects the release just as Cluster deletion does, and a missing or deleting secret is §8C teardown - the removal finalizer lets go without an uninstall. Deploy Jobs and the controller's probes read the credential secret wherever a CAPI target reads `<name>-kubeconfig`.
 
 An external target has no CAPI status, so the control-plane-initialized stamp gate and `waitForWorkers` do not apply, and `{{ .Cluster }}` templating sees only the name, labels, and annotations the secret carries. The `concurrent-deploys` annotation is honored on the secret, since the synthesized Cluster inherits its annotations. Why the type gates rather than the name, and why the name is not CAPI's `<cluster>-kubeconfig`, is recorded in [`docs/agent/choice-external-credential-secret.md`](../agent/choice-external-credential-secret.md).
 
@@ -187,7 +187,7 @@ Borrowing from core CAPI's `ClusterResourceSet.spec.strategy`, CAAPZ supports tw
 
 1. **`strategy: Reconcile` (Continuous Lifecycle)**:
    - Reacts to changes in `spec.package.version`, values, and variables by redeploying the package to converge the workload cluster to the new state. The package content itself is pinned by digest (see "Package identity" below); following a mutable tag is an explicit per-proxy opt-in, polled rather than watched - there is no OCI watch primitive.
-   - "Drift repair" is periodic idempotent redeploy of the pinned digest on the controller's resync interval; the Zarf SDK has no drift detection.
+   - There is no drift repair: a release redeploys only when its rendered deploy spec changes, and the Zarf SDK has no drift detection.
 
 2. **`strategy: ApplyOnce` (Seed / Initialization Package)**:
    - When a new cluster matching the selector is discovered or imported, a deploy Job (§6 step 6) pulls and applies the Zarf package.
@@ -250,7 +250,7 @@ Heterogeneous fleets (one segment wants vsphere CSI, another rook-ceph) are the 
 CAAPZ natively implements the modern `zarf.dev/v1beta1` Zarf package schema while maintaining backward compatibility with `zarf.dev/v1alpha1`:
 
 ### A. Native Deployment, No Conversion
-- When pulling a package from an OCI registry, CAAPZ inspects the `apiVersion`. A proxy may assert it up front via `spec.package.api` (`v1alpha1` or `v1beta1`); when the declared version does not match the pulled artifact, the release fails with a condition before any deploy runs.
+- When pulling a package from an OCI registry, CAAPZ inspects the `apiVersion`. A proxy may assert it up front via `spec.package.api` (`v1alpha1` or `v1beta1`); when the declared version does not match the pulled artifact, the proxy reports `PackageResolved=False` with reason `PackageAPIMismatch` and no deploy runs.
 - Packages deploy **as their native schema version** - CAAPZ performs no in-memory conversion. Converting a `v1alpha1` package to `v1beta1` before deploy would trip Zarf's rejection of deploy-time variables on `v1beta1` packages and silently break `spec.set`; Zarf's deployer handles both versions natively.
 - **Deprecation:** `v1alpha1` package support exists for compatibility and will be dropped when upstream Zarf drops `v1alpha1` support. New packages should be authored as `v1beta1` and configured through `spec.values`.
 
@@ -267,7 +267,7 @@ Zarf rejects deploy-time variables (`SetVariables`) for `v1beta1` packages, so `
 
 - `spec.package.api` is an optional enum (`v1alpha1` | `v1beta1`). Unset means "detect from the artifact".
 - Using `spec.set` **requires** declaring `spec.package.api: v1alpha1`. A CEL validation rule on the CRD rejects the object at `kubectl apply` otherwise, turning a deploy-time Zarf error buried in a Job log into an immediate admission message. (CEL CRD validation is GA from Kubernetes 1.29, the management-cluster floor this sets.)
-- The declaration is a claim: the controller verifies it against the pulled artifact's actual `apiVersion` and fails the release with a condition on mismatch, before stamping a deploy Job.
+- The declaration is a claim: the controller verifies it against the pulled artifact's actual `apiVersion` and sets `PackageResolved=False` (`PackageAPIMismatch`) on the proxy on mismatch, before stamping a deploy Job.
 - `spec.set` values support the same Go templating as `spec.values`, and the field is deprecated on the same schedule as `v1alpha1` support itself (§4A).
 
 ### D. Architecture & Flavor Auto-Detection
@@ -347,9 +347,9 @@ Directed Acyclic Graph (DAG) validation runs **at reconcile time, not admission*
 1. **Cluster Discovery**:
    The controller watches for CAPI `Cluster` resources reaching `status.initialization.controlPlaneInitialized == true` (the v1beta2 initialization signal, surfaced by the `ControlPlaneInitialized` condition) and matching `spec.clusterSelector`.
 2. **Kubeconfig Resolution**:
-   CAAPZ retrieves the cluster's administrative kubeconfig secret (`<cluster-name>-kubeconfig`) using CAPI's cluster client cache.
+   CAAPZ reads the cluster's administrative kubeconfig secret (`<cluster-name>-kubeconfig`) directly and builds an uncached client from it for probes; deploy Jobs mount the same secret.
 3. **Seed Check**:
-   If `spec.strategy == ApplyOnce`, skip execution when the release is already `applied: true`. Otherwise probe the workload cluster for the package's `zarf-package-<name>` deployed-package secret in the `zarf` namespace; if present, mark the release `Completed` without deploying (see §3, "Where the 'never re-execute' record actually lives").
+   If `spec.strategy == ApplyOnce`, skip execution when the release is already `applied: true`. Otherwise probe the workload cluster for the package's `zarf-package-<name>` deployed-package secret in the `zarf` namespace; if present, mark the release `Completed` without deploying (see §3).
 4. **Digest Resolution & Signature Verification**:
    The controller resolves the tag to its pinned digest (`status.resolvedDigest`, §3) and, if `signatureKeySecretRef` is set, verifies the Cosign signature against that digest **in the controller, at resolution time** - a manifest-and-signature read against the registry, not a package pull, so the controller needs no package-sized disk. The deploy Job later pulls that verified digest: content addressing makes the verified artifact and the deployed artifact the same bytes. Verification binds to the digest, so a re-pushed tag never inherits a prior verification. See `docs/agent/choice-deploy-job.md` for why verification sits here rather than in the Job.
 5. **Auto-Init Check**:
@@ -358,7 +358,7 @@ Directed Acyclic Graph (DAG) validation runs **at reconcile time, not admission*
    **The auto-init deploy path.** `spec.init.package` names the init package - a full package source (repository, version, optional `api` claim and `signatureKeySecretRef`), required when `autoInit: true`. The controller resolves and verifies it exactly as step 4 does the main package - pinned to `status.initResolvedDigest`/`initResolvedRef`, surfaced on the `InitPackageResolved` condition - and additionally refuses an artifact that does not resolve to `kind: ZarfInitConfig`. On a state-less cluster, an `autoInit` release stamps an *init Job*: the step 6 Job contract verbatim (same image, kubeconfig, cache volume, `deploy` subcommand) with an `-init` name suffix, reading `init-spec.yaml` rendered into the release's deploy-spec Secret beside the main spec. The init Job takes the one-Job-per-cluster slot like any other Job, so two `autoInit` proxies racing on a fresh cluster serialize, and the loser's next probe finds the state and no-ops - the commuting property above, preserved. Success leaves no status record beyond the probe finding state (the `zarf-state` secret *is* the record, and Zarf keeps its own deployed-package record for the init package); the controller deletes the finished Job and the release proceeds to its normal deploy on the next pass. Failure surfaces as `Ready: False, reason: InitFailed` with the pod's error, and the failed Job is deleted and re-run five minutes after it failed, or at once when the init spec hash changes - the same stance as deploys, where a failed deploy or stage Job is retried on that timer for as long as it keeps failing. The one failure that is not retried on the timer is an init Job that failed *after* zarf wrote its state: deleting it would let the main package deploy onto a half-initialized cluster, so it holds until the init spec is edited. The proxy's *own* package never takes the slot while state is absent: `autoInit` makes the init Job eligible, not the main package. A proxy whose main package itself resolves as `ZarfInitConfig` needs no `autoInit` - it is init-capable as-is, and deploying it initializes the cluster. **An init package whose components are optional deploys nothing until they are named.** Component selection is `spec.init.components`, with `spec.components`' semantics - and it is not the edge case it sounds like: an init package built to bring a cluster up in stages marks every component optional, so the default selection (required components only) is empty. `spec.init.values` and `spec.init.set` pass through to the init deploy exactly as the proxy-level fields do to the main one - same `{{ .Cluster... }}` templating, same v1alpha1-only rule for `set` (keyed on `init.package.api`) - so there is no dedicated storage-class field: it is the `REGISTRY_STORAGE_CLASS` variable in the v1alpha1 init package upstream publishes at v1.0.1, or the `registry.persistence.storageClass` value in a v1beta1 one. CAAPZ never removes an init package it auto-deployed - `deletionPolicy` governs `spec.package` only.
 6. **Deploy Execution (the deploy Job)**:
    Render values and variables (`{{ .Cluster.metadata.name }}`) and stamp one Kubernetes Job per release - **a deploy never runs in the controller process**. The Job's contract, which §4C, the Signature Trust Model, and §8A reference:
-   - It runs the controller's own image (or `spec.deployJob.image`) with a `deploy` subcommand. **The pod acts as a pure operator: its entire input is files on disk** - a rendered deploy spec the controller writes to a per-release Secret and mounts (package repository pinned by digest, rendered values and variables, component selection), the kubeconfig, and the cache. It holds no management-cluster credentials and makes no management-cluster API calls; the subcommand assembles `packager.DeployOptions` from the spec file alone.
+   - It runs the manager's `--deploy-image` - the `-deployjob` image in the shipped manifests, the controller's own image when the flag is omitted - or `spec.deployJob.image`, with a `deploy` subcommand. **The pod acts as a pure operator: its entire input is files on disk** - a rendered deploy spec the controller writes to a per-release Secret and mounts (package repository pinned by digest, rendered values and variables, component selection), the kubeconfig, and the cache. It holds no management-cluster credentials and makes no management-cluster API calls; the subcommand assembles `packager.DeployOptions` from the spec file alone.
    - Results return in the pod's termination message; the controller reads the finished Job and patches `ZarfPackageRelease.status`. The deploy pod's service account grants nothing.
    - The target cluster's `<cluster-name>-kubeconfig` secret is mounted and `KUBECONFIG` points at it - the Zarf SDK resolves its target from the process environment, so the pod's environment is what selects the cluster. No mutex, no serialization: deploys to different clusters are different pods.
    - The package is pulled inside the Job **by the verified digest from step 4** (`repository@digest`, never a tag) into the Job's `zarf-cache` volume (default `emptyDir`, PVC-replaceable via `spec.deployJob.volumes`).
@@ -407,7 +407,7 @@ A critical architectural pitfall in add-on controllers (including earlier versio
 
 ### A. Non-Blocking Finalizer Policy
 - **No Blocking Finalizer on the CAPI `Cluster`**: CAAPZ does **not** install a finalizer on the CAPI `Cluster` resource itself. When an operator or automation deletes a CAPI `Cluster`, CAPI begins tearing down the infrastructure and VMs immediately.
-- **Immediate Reconcile Termination on Deletion**: If `Cluster.DeletionTimestamp.IsZero() == false`, CAAPZ immediately halts any pending deployments, releases any local mutexes or downloads, and exits without attempting to connect to the dying cluster.
+- **Immediate Reconcile Termination on Deletion**: If `Cluster.DeletionTimestamp.IsZero() == false`, CAAPZ immediately halts any pending deployments and exits without attempting to connect to the dying cluster.
 - **Cascade via Kubernetes `ownerReferences`**: The per-cluster `ZarfPackageRelease` CR carries a standard `ownerReferences` pointing to the CAPI `Cluster`. When the `Cluster` is deleted, Kubernetes garbage-collects the `ZarfPackageRelease` automatically via background cascading deletion.
 
 ### B. Graceful Degradation on Unreachable Clusters
@@ -440,7 +440,7 @@ The proxy declares what happens to its deployed packages when their release is d
 
 If the release's owning `Cluster` has a deletion timestamp, no longer exists, or is unreachable, the finalizer is dropped **without** attempting removal. Uninstall semantics never block or delay cluster deletion; §7 outranks this section wherever they conflict.
 
-When removal fails while the Cluster is alive and reachable, the controller requeues with backoff and surfaces a `RemovalFailed` condition on the release. The operator's escape hatches, in preference order: flip the proxy to `Retain` (declarative, affects all its releases), or remove the finalizer by hand (surgical, one release).
+When removal fails while the Cluster is alive and reachable, the controller re-runs the removal Job after a fixed two-minute delay and surfaces a `RemovalFailed` condition on the release. The operator's escape hatches, in preference order: flip the proxy to `Retain` (declarative, affects all its releases), or remove the finalizer by hand (surgical, one release).
 
 ### D. Known limitation: shrinking `spec.components`
 

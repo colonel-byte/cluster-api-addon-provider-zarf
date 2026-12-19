@@ -33,7 +33,7 @@ for l in bug ci test-flake enhancement documentation stack-task; do
 done
 
 # Labels renovate.json5 names.
-for l in renovate/oci renovate/action renovate/gomod renovate/npm renovate/pre-commit security; do
+for l in renovate/oci renovate/action renovate/gomod renovate/npm renovate/pre-commit renovate/pin security; do
   gh label create "$l" --repo "$REPO"
 done
 
@@ -85,7 +85,7 @@ Each step fails in a way that looks like the one before it, so do them in this o
 
 1. **Push to `main`.** This is what first runs `scorecard.yaml` and `deploy-book.yaml`, and what gives the badges something to resolve against.
 2. **Dispatch Renovate with `dryRun: true`.** The log lists every update it resolved without touching the repository - see [`renovate.md`](../workflows/renovate.md). A bad `customManagers` regex matches nothing and reports success, so this is the run that tells you.
-3. **Open a throwaway pull request.** Five checks should appear: `Validate Lint`, `Validate pre-commit hooks`, `CodeQL`, `PR Title Check`, `Check for go mod changes`. A check that does not appear is a workflow whose trigger or filename is wrong, not a flake.
+3. **Open a throwaway pull request.** Six checks should appear: `Install smoke test`, `Validate Lint`, `Validate pre-commit hooks`, `CodeQL`, `PR Title Check`, `Check for go mod changes`. A check that does not appear is a workflow whose trigger or filename is wrong, not a flake.
 4. **Mark the checks required**, once they pass. Until then `commitlint.yaml`'s `merge_group` branch does nothing, and `CODEOWNERS` is a suggestion.
 5. **Let release-please open its first pull request.** Merging it pushes the first tag, which is what `release.yaml` fires on, and what turns the Latest Release badge from `no releases` into a version.
 

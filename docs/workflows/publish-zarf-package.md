@@ -8,4 +8,4 @@ One package per architecture (`amd64`, `arm64`), published serially because both
 
 ## What it needs
 
-The same `COSIGN_KEY` / `COSIGN_PASS` secrets as [`release.yaml`](release.md), passed through `secrets: inherit`, and `packages: write` on its job to push.
+The same `COSIGN_KEY` / `COSIGN_PASS` secrets as [`release.yaml`](release.md), passed through `secrets: inherit`, and `packages: write` and `id-token: write` on its job to push.
