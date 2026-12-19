@@ -1465,8 +1465,8 @@ github.com/sigstore/protobuf-specs v0.5.3-0.20261124074135-7eccec11d5be h1:+psNB
 github.com/sigstore/protobuf-specs v0.5.3-0.20261124074135-7eccec11d5be/go.mod h1:1QTwiRx4i1dbHGub43GV+0G/Y1rZdlyJDxPmJ+6RUOk=
 github.com/sigstore/rekor v1.6.6 h1:BUfbylFdpG9AKAMTwKAYy5jiSzR5iLXOZsykEi394DQ=
 github.com/sigstore/rekor v1.6.6/go.mod h1:G7kFmo5EXhy2BNzA8q+kzuXwKI6g+Hn8cKm2Xcb9WXY=
-github.com/sigstore/rekor-tiles/v2 v2.4.7 h1:Uhk27vcqJ+LUK6ySKOfKmEebthAWgHwpr2GFnJpEeUo=
-github.com/sigstore/rekor-tiles/v2 v2.4.7/go.mod h1:C3cUr0diBguJQ71sdaDi/tn82coADb8DLdKyqPeuzHo=
+github.com/sigstore/rekor-tiles/v2 v2.4.11 h1:WIi4agHQL6iGutGoP0pMPxBpGkE/ga6MMCG5ysenL7M=
+github.com/sigstore/rekor-tiles/v2 v2.4.11/go.mod h1:euHuIlU7w/lVRS+mWCcCIAKhj+Bjp3hKFCSbcLBaFg4=
 github.com/sigstore/sigstore v1.11.4 h1:3FmAqMZMML4e4tWxO05GHFlIrll5YEeBOlPzVMUuEY0=
 github.com/sigstore/sigstore v1.11.4/go.mod h1:+80rD6zHfU0o9pfmn+E/iQ4hCDaxoxGMP6EyoLUuVGE=
 github.com/sigstore/sigstore-go v1.4.1 h1:djK0K5eYA89mJdA61bfDtO4aPUb+dGZvppIgnKHQH1o=
@@ -1711,8 +1711,8 @@ go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.48.0 h1:/Ofvs
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.48.0/go.mod h1:Az3TuNq1sgPO6CMdWq0jyHloxQmWuou1gHr/JV8ieJU=
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.47.0 h1:aXZXsZ012wOgVkqaiQv+Z/d8V0xKjmg70F6m4CE94lc=
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.47.0/go.mod h1:ziu1gUIJhAaxM3EV1e3Ralk5AAyL1UOYz3lJJ4VSI38=
-go.opentelemetry.io/otel/exporters/prometheus v0.69.0 h1:LQVBTGnHvzrfGJpDoCSVTY7eaLZArvaTSq5l84Skxew=
-go.opentelemetry.io/otel/exporters/prometheus v0.69.0/go.mod h1:moif0nlgj/M16NRT8lDZVt8MC52+EOAJfR8EKRJ8LyU=
+go.opentelemetry.io/otel/exporters/prometheus v0.70.0 h1:e16w1vxpX2oDfoRTA2Z/W0BOY99qcXW9LMLckfjY11Y=
+go.opentelemetry.io/otel/exporters/prometheus v0.70.0/go.mod h1:AB4rqELCv8XIGEjAOcBtoUDx+F01YOvT+pmX4/orraw=
 go.opentelemetry.io/otel/exporters/stdout/stdoutlog v0.21.0 h1:2lpf4hnrasYIsUyEXwnTZq5lsxrMm4T2Bwb06IctAZQ=
 go.opentelemetry.io/otel/exporters/stdout/stdoutlog v0.21.0/go.mod h1:YWOW6h7jwApz9Pl76ie/izUsSPj0s2MdIlpqbPqaf3U=
 go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.48.0 h1:k6BZAux8ulTNZrtY6KNemT0ksZ27ZcPW74iYTd7LTlY=
