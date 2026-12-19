@@ -2720,7 +2720,7 @@ github.com/sigstore/cosign/v3/pkg/providers/google
 github.com/sigstore/cosign/v3/pkg/providers/spiffe
 github.com/sigstore/cosign/v3/pkg/signature
 github.com/sigstore/cosign/v3/pkg/types
-# github.com/sigstore/fulcio v1.10.0
+# github.com/sigstore/fulcio v1.10.2
 ## explicit; go 1.27.3
 github.com/sigstore/fulcio/pkg/certificate
 # github.com/sigstore/protobuf-specs v0.5.3-0.20261124074135-7eccec11d5be
