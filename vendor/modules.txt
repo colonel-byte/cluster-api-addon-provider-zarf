@@ -3070,7 +3070,7 @@ github.com/vbatts/go-mtree/xattr
 github.com/vbatts/tar-split/archive/tar
 github.com/vbatts/tar-split/tar/asm
 github.com/vbatts/tar-split/tar/storage
-# github.com/vbauerster/cupwriter v0.0.5
+# github.com/vbauerster/cupwriter v0.0.6
 ## explicit; go 1.26.0
 github.com/vbauerster/cupwriter
 # github.com/vbauerster/mpb/v8 v8.17.0
