@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-cfe121bf.js";
+            window.path_to_searchindex_js = "searchindex-08713fee.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-b0c28ac7.js"></script>
@@ -250,7 +250,7 @@ stringData:
   value: |
     # the cluster's admin kubeconfig, same shape as CAPI's &lt;name&gt;-kubeconfig secret
 </code></pre>
-<p>A proxy can also declare an ordered multi-stage bootstrap - the same package deployed more than once with a different component selection each pass, interleaved with other packages - through <code>spec.packages</code> and <code>spec.stages</code>, with zarf-state initialization settings (registry mode, injector image) on <code>spec.init</code>. See <a href="guides/staged-packages.html">the staged packages guide</a> and the runnable sample at <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/config/samples/staged-rook-ceph.yaml"><code>config/samples/staged-rook-ceph.yaml</code></a>.</p>
+<p>A proxy can also declare an ordered multi-stage bootstrap - the same package deployed more than once with a different component selection each pass, interleaved with other packages - through <code>spec.packages</code> and <code>spec.stages</code>, with zarf-state initialization settings (registry mode, injector, agent mutation policy) on <code>spec.init</code>. See <a href="guides/staged-packages.html">the staged packages guide</a> and the runnable sample at <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/config/samples/staged-rook-ceph.yaml"><code>config/samples/staged-rook-ceph.yaml</code></a>.</p>
 <p>The rest of the spec is covered task by task in the guides: <a href="guides/getting-started.html">getting started</a>, <a href="guides/bootstrap-order.html">ordering packages with <code>dependsOn</code> and <code>waitForWorkers</code></a>, <a href="guides/values-and-secrets.html">sourcing values and variables from Secrets and ConfigMaps</a>, and <a href="guides/zarf-cli-deploys.html">deploying with the stock zarf CLI</a>. JSON Schemas for the three CRDs are in <a href="https://github.com/colonel-byte/cluster-api-addon-provider-zarf/tree/main/schema"><code>schema/</code></a>.</p>
 <h2 id="installation"><a class="header" href="#installation">Installation</a></h2>
 <p>Each release publishes the provider three ways, all carrying the same component manifest:</p>

@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-cfe121bf.js";
+            window.path_to_searchindex_js = "../searchindex-08713fee.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -241,7 +241,8 @@ spec:
       mode: proxy
     # Proxy mode requires an image the node already holds - on first init there is no
     # registry to pull one from. A per-fleet value; a wrong one fails as an image pull.
-    injectorImage: registry.k8s.io/kube-proxy:v1.31.0
+    injector:
+      image: registry.k8s.io/kube-proxy:v1.31.0
     values:
       registry:
         extraEnvVars:

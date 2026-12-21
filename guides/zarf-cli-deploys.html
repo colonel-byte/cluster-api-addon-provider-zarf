@@ -37,7 +37,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-cfe121bf.js";
+            window.path_to_searchindex_js = "../searchindex-08713fee.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-b0c28ac7.js"></script>
@@ -258,11 +258,12 @@ spec:
 </tbody>
 </table>
 </div>
-<p>Three softer differences worth knowing:</p>
+<p>Four softer differences worth knowing:</p>
 <ul>
 <li><strong><code>status.deployedDigest</code> stays unset.</strong> The built-in subcommand reports the deployed package back through the pod termination message; the stock CLI writes none, so the release still reaches <code>Deployed</code> from the Job’s completion but without the digest echo. The digest that ran is still pinned in the Job’s own args.</li>
 <li><strong>A failure reports the CLI’s last output, not a structured error.</strong> CLI-mode containers carry <code>terminationMessagePolicy: FallbackToLogsOnError</code>, so the tail of zarf’s output lands in the release’s <code>Ready</code> condition message - enough to tell a pull failure from a Helm timeout without racing the Job’s garbage collection for pod logs.</li>
 <li><strong>The cluster must already be zarf-initialized.</strong> True of every deploy - the init-first gate holds a release with <code>WaitingForZarfState</code> either way - but with <code>spec.init</code> rejected under this knob, the init has to come from somewhere else: another proxy, or <code>zarf init</code> by hand.</li>
+<li><strong><code>options.ociChunkSizeBytes</code> needs a CLI that knows <code>--oci-chunk-size</code>.</strong> zarf v1.2.0 has the flag; an older image in <code>deployJob.zarf</code> fails the deploy Job with an unknown-flag error rather than uploading unchunked. The other forwarded options predate it, so this is the one option whose presence constrains the image version.</li>
 </ul>
 
                     </main>
