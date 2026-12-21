@@ -269,9 +269,7 @@ func (r *ZarfPackageProxyReconciler) buildStageSpec(ctx context.Context, scope r
 		spec.Retries = st.options.Retries
 		spec.NamespaceOverride = st.options.NamespaceOverride
 		spec.OCIConcurrency = st.options.OCIConcurrency
-		if st.options.OCIChunkSize != nil {
-			spec.OCIChunkSize = st.options.OCIChunkSize.Value()
-		}
+		spec.OCIChunkSize = st.options.OCIChunkSizeBytes
 		if st.options.Skip != nil {
 			spec.SkipValuesSchemaValidation = st.options.Skip.ValuesSchemaValidation
 			spec.SkipArchitectureCheck = st.options.Skip.ArchitectureCheck

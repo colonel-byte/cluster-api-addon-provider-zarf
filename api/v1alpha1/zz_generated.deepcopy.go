@@ -195,11 +195,6 @@ func (in *DeployOptions) DeepCopyInto(out *DeployOptions) {
 		*out = new(int32)
 		**out = **in
 	}
-	if in.OCIChunkSize != nil {
-		in, out := &in.OCIChunkSize, &out.OCIChunkSize
-		x := (*in).DeepCopy()
-		*out = &x
-	}
 	if in.Skip != nil {
 		in, out := &in.Skip, &out.Skip
 		*out = new(SkipOptions)

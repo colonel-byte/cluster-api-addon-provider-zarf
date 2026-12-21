@@ -3216,23 +3216,17 @@ spec:
                       namespaceOverride overrides the namespace used by deployed resources (--namespace).
                       Requires the package to define only one distinct namespace.
                     type: string
-                  ociChunkSize:
-                    anyOf:
-                    - type: integer
-                    - type: string
+                  ociChunkSizeBytes:
                     description: |-
-                      ociChunkSize is the chunk size for image blob uploads to the cluster's registry, as a
-                      quantity such as 16Mi (--oci-chunk-size). Only blobs larger than it are chunked - the
-                      knob for a registry behind a proxy that caps request bodies. Unset or zero uploads each
-                      blob whole.
+                      ociChunkSizeBytes is the chunk size, in bytes, for image blob uploads to the cluster's
+                      registry (--oci-chunk-size). Only blobs larger than it are chunked - the knob for a
+                      registry behind a proxy that caps request bodies. Unset or zero uploads each blob whole.
 
                       With deployJob.zarf the flag needs a zarf CLI that has it - v1.2.0 does; an older image
                       fails the deploy Job with an unknown-flag error rather than ignoring the setting.
-                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                    x-kubernetes-int-or-string: true
-                    x-kubernetes-validations:
-                    - message: ociChunkSize cannot be negative
-                      rule: 'type(self) == int ? self >= 0 : !self.startsWith(''-'')'
+                    format: int64
+                    minimum: 0
+                    type: integer
                   ociConcurrency:
                     description: |-
                       ociConcurrency sets the number of concurrent layer operations when pulling or pushing
@@ -3750,23 +3744,17 @@ spec:
                             namespaceOverride overrides the namespace used by deployed resources (--namespace).
                             Requires the package to define only one distinct namespace.
                           type: string
-                        ociChunkSize:
-                          anyOf:
-                          - type: integer
-                          - type: string
+                        ociChunkSizeBytes:
                           description: |-
-                            ociChunkSize is the chunk size for image blob uploads to the cluster's registry, as a
-                            quantity such as 16Mi (--oci-chunk-size). Only blobs larger than it are chunked - the
-                            knob for a registry behind a proxy that caps request bodies. Unset or zero uploads each
-                            blob whole.
+                            ociChunkSizeBytes is the chunk size, in bytes, for image blob uploads to the cluster's
+                            registry (--oci-chunk-size). Only blobs larger than it are chunked - the knob for a
+                            registry behind a proxy that caps request bodies. Unset or zero uploads each blob whole.
 
                             With deployJob.zarf the flag needs a zarf CLI that has it - v1.2.0 does; an older image
                             fails the deploy Job with an unknown-flag error rather than ignoring the setting.
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
-                          x-kubernetes-validations:
-                          - message: ociChunkSize cannot be negative
-                            rule: 'type(self) == int ? self >= 0 : !self.startsWith(''-'')'
+                          format: int64
+                          minimum: 0
+                          type: integer
                         ociConcurrency:
                           description: |-
                             ociConcurrency sets the number of concurrent layer operations when pulling or pushing

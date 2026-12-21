@@ -19,7 +19,6 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 )
@@ -572,16 +571,15 @@ type DeployOptions struct {
 	// +kubebuilder:validation:Minimum=1
 	OCIConcurrency *int32 `json:"ociConcurrency,omitempty"`
 
-	// ociChunkSize is the chunk size for image blob uploads to the cluster's registry, as a
-	// quantity such as 16Mi (--oci-chunk-size). Only blobs larger than it are chunked - the
-	// knob for a registry behind a proxy that caps request bodies. Unset or zero uploads each
-	// blob whole.
+	// ociChunkSizeBytes is the chunk size, in bytes, for image blob uploads to the cluster's
+	// registry (--oci-chunk-size). Only blobs larger than it are chunked - the knob for a
+	// registry behind a proxy that caps request bodies. Unset or zero uploads each blob whole.
 	//
 	// With deployJob.zarf the flag needs a zarf CLI that has it - v1.2.0 does; an older image
 	// fails the deploy Job with an unknown-flag error rather than ignoring the setting.
 	// +optional
-	// +kubebuilder:validation:XValidation:rule="type(self) == int ? self >= 0 : !self.startsWith('-')",message="ociChunkSize cannot be negative"
-	OCIChunkSize *resource.Quantity `json:"ociChunkSize,omitempty"`
+	// +kubebuilder:validation:Minimum=0
+	OCIChunkSizeBytes int64 `json:"ociChunkSizeBytes,omitempty"`
 
 	// skip disables specific Zarf deploy-time validations.
 	// +optional

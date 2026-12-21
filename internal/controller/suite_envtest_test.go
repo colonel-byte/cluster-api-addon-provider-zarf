@@ -23,7 +23,6 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
@@ -131,7 +130,7 @@ func TestInitRegistryModeCEL(t *testing.T) {
 }
 
 // TestInitAgentAndChunkSizeAdmission proves the two schema-level rules beside the registry ones:
-// init.agent.mutationPolicy is an enum, and options.ociChunkSize cannot be negative.
+// init.agent.mutationPolicy is an enum, and options.ociChunkSizeBytes cannot be negative.
 func TestInitAgentAndChunkSizeAdmission(t *testing.T) {
 	c := envtest.Client(t)
 	ns := envtest.Namespace(t, c)
@@ -139,7 +138,7 @@ func TestInitAgentAndChunkSizeAdmission(t *testing.T) {
 	cases := []struct {
 		name      string
 		policy    addonsv1alpha1.InitAgentMutationPolicy
-		chunkSize string
+		chunkSize int64
 		admitted  bool
 	}{
 		{
@@ -158,23 +157,13 @@ func TestInitAgentAndChunkSizeAdmission(t *testing.T) {
 			admitted: false,
 		},
 		{
-			name:      "suffixed-chunk-size",
-			chunkSize: "16Mi",
-			admitted:  true,
-		},
-		{
-			name:      "zero-chunk-size",
-			chunkSize: "0",
+			name:      "positive-chunk-size",
+			chunkSize: 16 << 20,
 			admitted:  true,
 		},
 		{
 			name:      "negative-chunk-size",
-			chunkSize: "-1",
-			admitted:  false,
-		},
-		{
-			name:      "negative-suffixed-chunk-size",
-			chunkSize: "-16Mi",
+			chunkSize: -1,
 			admitted:  false,
 		},
 	}
@@ -195,9 +184,9 @@ func TestInitAgentAndChunkSizeAdmission(t *testing.T) {
 					Agent: &addonsv1alpha1.InitAgentOptions{MutationPolicy: tc.policy},
 				}
 			}
-			if tc.chunkSize != "" {
+			if tc.chunkSize != 0 {
 				proxy.Spec.Options = &addonsv1alpha1.DeployOptions{
-					OCIChunkSize: ptr.To(resource.MustParse(tc.chunkSize)),
+					OCIChunkSizeBytes: tc.chunkSize,
 				}
 			}
 			err := c.Create(t.Context(), proxy)
