@@ -81,8 +81,9 @@ Admission or spec rendering refuses each of these rather than deploying somethin
 | A component `flavor`           | The spec refuses to render - flavors are a create-time concept in the CLI                                                                 |
 | A `ZarfInitConfig` package     | The spec refuses to render, for the same reason `spec.init` is rejected                                                                   |
 
-Three softer differences worth knowing:
+Four softer differences worth knowing:
 
 - **`status.deployedDigest` stays unset.** The built-in subcommand reports the deployed package back through the pod termination message; the stock CLI writes none, so the release still reaches `Deployed` from the Job's completion but without the digest echo. The digest that ran is still pinned in the Job's own args.
 - **A failure reports the CLI's last output, not a structured error.** CLI-mode containers carry `terminationMessagePolicy: FallbackToLogsOnError`, so the tail of zarf's output lands in the release's `Ready` condition message - enough to tell a pull failure from a Helm timeout without racing the Job's garbage collection for pod logs.
 - **The cluster must already be zarf-initialized.** True of every deploy - the init-first gate holds a release with `WaitingForZarfState` either way - but with `spec.init` rejected under this knob, the init has to come from somewhere else: another proxy, or `zarf init` by hand.
+- **`options.ociChunkSizeBytes` needs a CLI that knows `--oci-chunk-size`.** zarf v1.2.0 has the flag; an older image in `deployJob.zarf` fails the deploy Job with an unknown-flag error rather than uploading unchunked. The other forwarded options predate it, so this is the one option whose presence constrains the image version.

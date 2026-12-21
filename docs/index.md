@@ -75,7 +75,7 @@ stringData:
     # the cluster's admin kubeconfig, same shape as CAPI's <name>-kubeconfig secret
 ```
 
-A proxy can also declare an ordered multi-stage bootstrap - the same package deployed more than once with a different component selection each pass, interleaved with other packages - through `spec.packages` and `spec.stages`, with zarf-state initialization settings (registry mode, injector image) on `spec.init`. See [the staged packages guide](guides/staged-packages.md) and the runnable sample at [`config/samples/staged-rook-ceph.yaml`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/config/samples/staged-rook-ceph.yaml).
+A proxy can also declare an ordered multi-stage bootstrap - the same package deployed more than once with a different component selection each pass, interleaved with other packages - through `spec.packages` and `spec.stages`, with zarf-state initialization settings (registry mode, injector, agent mutation policy) on `spec.init`. See [the staged packages guide](guides/staged-packages.md) and the runnable sample at [`config/samples/staged-rook-ceph.yaml`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/blob/main/config/samples/staged-rook-ceph.yaml).
 
 The rest of the spec is covered task by task in the guides: [getting started](guides/getting-started.md), [ordering packages with `dependsOn` and `waitForWorkers`](guides/bootstrap-order.md), [sourcing values and variables from Secrets and ConfigMaps](guides/values-and-secrets.md), and [deploying with the stock zarf CLI](guides/zarf-cli-deploys.md). JSON Schemas for the three CRDs are in [`schema/`](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/tree/main/schema).
 

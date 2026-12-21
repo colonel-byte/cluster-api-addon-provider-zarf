@@ -391,6 +391,7 @@ func TestBuildDeployJobZarfBinaryDeployOptions(t *testing.T) {
 		Retries:           ptr.To(int32(5)),
 		NamespaceOverride: "custom-ns",
 		OCIConcurrency:    ptr.To(int32(4)),
+		OCIChunkSizeBytes: 16 << 20,
 		Skip: &addonsv1alpha1.SkipOptions{
 			ValuesSchemaValidation: true,
 			ArchitectureCheck:      true,
@@ -406,6 +407,7 @@ func TestBuildDeployJobZarfBinaryDeployOptions(t *testing.T) {
 		"--retries 5",
 		"--namespace custom-ns",
 		"--oci-concurrency 4",
+		"--oci-chunk-size 16777216",
 		"--skip-values-schema-validation",
 		"--skip-architecture-check",
 	} {

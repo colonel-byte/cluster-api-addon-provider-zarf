@@ -92,7 +92,10 @@ func TestInitRegistryModeCEL(t *testing.T) {
 				Registry: &addonsv1alpha1.InitRegistryOptions{
 					Mode: addonsv1alpha1.RegistryModeProxy,
 				},
-				InjectorImage: "registry.internal/injector:v1",
+				Injector: &addonsv1alpha1.InitInjectorOptions{
+					Image: "registry.internal/injector:v1",
+					Port:  5002,
+				},
 			},
 		},
 	}
@@ -102,9 +105,9 @@ func TestInitRegistryModeCEL(t *testing.T) {
 
 	noImage := proxy.DeepCopy()
 	noImage.ObjectMeta = metav1.ObjectMeta{Name: "init-knobs-no-image", Namespace: ns}
-	noImage.Spec.Init.InjectorImage = ""
+	noImage.Spec.Init.Injector = nil
 	if err := c.Create(t.Context(), noImage); err == nil {
-		t.Fatal("expected proxy mode without init.injectorImage to be rejected")
+		t.Fatal("expected proxy mode without init.injector.image to be rejected")
 	}
 
 	swapped := proxy.DeepCopy()
@@ -120,9 +123,80 @@ func TestInitRegistryModeCEL(t *testing.T) {
 	}
 
 	same := proxy.DeepCopy()
-	same.Spec.Init.InjectorImage = "registry.internal/injector:v2"
+	same.Spec.Init.Injector.Image = "registry.internal/injector:v2"
 	if err := c.Update(t.Context(), same); err != nil {
 		t.Fatalf("an update keeping the mode must be admitted: %v", err)
+	}
+}
+
+// TestInitAgentAndChunkSizeAdmission proves the two schema-level rules beside the registry ones:
+// init.agent.mutationPolicy is an enum, and options.ociChunkSizeBytes cannot be negative.
+func TestInitAgentAndChunkSizeAdmission(t *testing.T) {
+	c := envtest.Client(t)
+	ns := envtest.Namespace(t, c)
+
+	cases := []struct {
+		name      string
+		policy    addonsv1alpha1.InitAgentMutationPolicy
+		chunkSize int64
+		admitted  bool
+	}{
+		{
+			name:     "labeled-policy",
+			policy:   addonsv1alpha1.AgentMutationPolicyLabeled,
+			admitted: true,
+		},
+		{
+			name:     "all-policy",
+			policy:   addonsv1alpha1.AgentMutationPolicyAll,
+			admitted: true,
+		},
+		{
+			name:     "unknown-policy",
+			policy:   "everything",
+			admitted: false,
+		},
+		{
+			name:      "positive-chunk-size",
+			chunkSize: 16 << 20,
+			admitted:  true,
+		},
+		{
+			name:      "negative-chunk-size",
+			chunkSize: -1,
+			admitted:  false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			proxy := &addonsv1alpha1.ZarfPackageProxy{
+				ObjectMeta: metav1.ObjectMeta{Name: tc.name, Namespace: ns},
+				Spec: addonsv1alpha1.ZarfPackageProxySpec{
+					ClusterSelector: metav1.LabelSelector{},
+					Package: &addonsv1alpha1.ZarfPackageSource{
+						Repository: "registry.internal/zarf/init-slim",
+						Version:    "v1.0.1",
+					},
+				},
+			}
+			if tc.policy != "" {
+				proxy.Spec.Init = &addonsv1alpha1.InitOptions{
+					Agent: &addonsv1alpha1.InitAgentOptions{MutationPolicy: tc.policy},
+				}
+			}
+			if tc.chunkSize != 0 {
+				proxy.Spec.Options = &addonsv1alpha1.DeployOptions{
+					OCIChunkSizeBytes: tc.chunkSize,
+				}
+			}
+			err := c.Create(t.Context(), proxy)
+			if tc.admitted && err != nil {
+				t.Fatalf("expected admission, got: %v", err)
+			}
+			if !tc.admitted && err == nil {
+				t.Fatal("expected rejection, but the proxy was admitted")
+			}
+		})
 	}
 }
 

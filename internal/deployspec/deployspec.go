@@ -97,17 +97,21 @@ type Spec struct {
 	Retries                    *int32           `json:"retries,omitempty"`
 	NamespaceOverride          string           `json:"namespaceOverride,omitempty"`
 	OCIConcurrency             *int32           `json:"ociConcurrency,omitempty"`
+	OCIChunkSize               int64            `json:"ociChunkSize,omitempty"`
 	SkipValuesSchemaValidation bool             `json:"skipValuesSchemaValidation,omitempty"`
 	SkipArchitectureCheck      bool             `json:"skipArchitectureCheck,omitempty"`
 	SkipVersionCheck           bool             `json:"skipVersionCheck,omitempty"`
 
-	// RegistryMode, RegistryPort and InjectorImage shape the zarf-state this deploy creates.
+	// RegistryMode, RegistryPort, InjectorImage, InjectorPort and AgentMutationPolicy shape the zarf-state this deploy creates.
 	// The controller sets them only on documents whose package is a ZarfInitConfig; upstream
 	// applies a mode only when it is non-empty, so re-deploys carrying these re-assert the
 	// declared mode and an empty mode preserves whatever the cluster already has.
 	RegistryMode  string `json:"registryMode,omitempty"`
 	RegistryPort  int32  `json:"registryPort,omitempty"`
 	InjectorImage string `json:"injectorImage,omitempty"`
+	InjectorPort  int32  `json:"injectorPort,omitempty"`
+
+	AgentMutationPolicy string `json:"agentMutationPolicy,omitempty"`
 }
 
 // Marshal renders the document as the YAML the Secret carries.
@@ -148,8 +152,8 @@ func ValuesFileName(stage string) string {
 // Values travel separately (ValuesFileName); fields with no CLI equivalent at all - component
 // flavors, the init-shaping knobs - refuse to render rather than being dropped.
 func (s Spec) ZarfConfig(cachePath string) ([]byte, error) {
-	if s.RegistryMode != "" || s.RegistryPort != 0 || s.InjectorImage != "" {
-		return nil, fmt.Errorf("init packages are not supported with deployJob.zarf - registry mode, port, and injector image are SDK-level settings")
+	if s.RegistryMode != "" || s.RegistryPort != 0 || s.InjectorImage != "" || s.InjectorPort != 0 || s.AgentMutationPolicy != "" {
+		return nil, fmt.Errorf("init packages are not supported with deployJob.zarf - registry, injector, and agent settings are SDK-level settings")
 	}
 	if s.SkipVersionCheck {
 		return nil, fmt.Errorf("options.skip.versionCheck is not supported with deployJob.zarf - the zarf CLI has no --skip-version-check flag")

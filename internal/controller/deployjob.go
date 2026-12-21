@@ -123,6 +123,9 @@ func BuildDeployJob(proxy *addonsv1alpha1.ZarfPackageProxy, release *addonsv1alp
 			if st.options.OCIConcurrency != nil {
 				args = append(args, "--oci-concurrency", strconv.FormatInt(int64(*st.options.OCIConcurrency), 10))
 			}
+			if st.options.OCIChunkSizeBytes != 0 {
+				args = append(args, "--oci-chunk-size", strconv.FormatInt(st.options.OCIChunkSizeBytes, 10))
+			}
 			if st.options.Skip != nil {
 				if st.options.Skip.ValuesSchemaValidation {
 					args = append(args, "--skip-values-schema-validation")

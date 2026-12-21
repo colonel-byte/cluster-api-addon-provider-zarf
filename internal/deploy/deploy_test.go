@@ -188,6 +188,9 @@ func TestOptionsInitSettings(t *testing.T) {
 		RegistryMode:  "proxy",
 		RegistryPort:  5000,
 		InjectorImage: "registry.local/injector:v1",
+		InjectorPort:  5002,
+
+		AgentMutationPolicy: "labeled",
 	}
 	_, deployOpts, err := Options(spec, "/cache")
 	if err != nil {
@@ -196,8 +199,11 @@ func TestOptionsInitSettings(t *testing.T) {
 	if string(deployOpts.RegistryInfo.RegistryMode) != "proxy" || deployOpts.RegistryInfo.Port != 5000 {
 		t.Errorf("registry info = %+v", deployOpts.RegistryInfo)
 	}
-	if deployOpts.InjectorImage != "registry.local/injector:v1" {
-		t.Errorf("injector image = %q", deployOpts.InjectorImage)
+	if deployOpts.InjectorImage != "registry.local/injector:v1" || deployOpts.InjectorPort != 5002 {
+		t.Errorf("injector image = %q, port = %d", deployOpts.InjectorImage, deployOpts.InjectorPort)
+	}
+	if deployOpts.AgentMutationPolicy != "labeled" {
+		t.Errorf("agent mutation policy = %q", deployOpts.AgentMutationPolicy)
 	}
 
 	plain := deployspec.Spec{
@@ -207,7 +213,7 @@ func TestOptionsInitSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Options: %v", err)
 	}
-	if plainOpts.RegistryInfo.RegistryMode != "" || plainOpts.RegistryInfo.Port != 0 || plainOpts.InjectorImage != "" {
+	if plainOpts.RegistryInfo.RegistryMode != "" || plainOpts.RegistryInfo.Port != 0 || plainOpts.InjectorImage != "" || plainOpts.InjectorPort != 0 || plainOpts.AgentMutationPolicy != "" {
 		t.Errorf("init settings leaked into a plain deploy: %+v", plainOpts.RegistryInfo)
 	}
 }
@@ -286,6 +292,7 @@ func TestOptionsComponentFilter(t *testing.T) {
 			Retries:                    ptr.To(int32(5)),
 			NamespaceOverride:          "custom-ns",
 			OCIConcurrency:             ptr.To(int32(4)),
+			OCIChunkSize:               16 << 20,
 			SkipValuesSchemaValidation: true,
 			SkipArchitectureCheck:      true,
 			SkipVersionCheck:           true,
@@ -297,7 +304,7 @@ func TestOptionsComponentFilter(t *testing.T) {
 		if !deployOpts.TakeOwnership || !deployOpts.ForceConflicts {
 			t.Fatalf("TakeOwnership=%v ForceConflicts=%v, want both true", deployOpts.TakeOwnership, deployOpts.ForceConflicts)
 		}
-		if deployOpts.Timeout != 20*time.Minute || deployOpts.Retries != 5 || deployOpts.NamespaceOverride != "custom-ns" || deployOpts.OCIConcurrency != 4 {
+		if deployOpts.Timeout != 20*time.Minute || deployOpts.Retries != 5 || deployOpts.NamespaceOverride != "custom-ns" || deployOpts.OCIConcurrency != 4 || deployOpts.BlobUploadChunkSize != 16<<20 {
 			t.Fatalf("unexpected deploy options: %+v", deployOpts)
 		}
 		if !deployOpts.SkipValuesSchemaValidation || !deployOpts.SkipArchitectureCheck || !deployOpts.SkipVersionCheck {

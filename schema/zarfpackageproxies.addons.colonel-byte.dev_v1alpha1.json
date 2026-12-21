@@ -2135,6 +2135,20 @@
         "init": {
           "description": "init controls Zarf auto-initialization of uninitialized target clusters.",
           "properties": {
+            "agent": {
+              "description": "agent shapes the agent half of the zarf-state initialization creates, and rides to the\nsame deploys registry does.",
+              "properties": {
+                "mutationPolicy": {
+                  "description": "mutationPolicy is whether the agent rewrites every resource (all, Zarf's default) or only\nthose opted in by label (labeled). Unset preserves whatever the cluster's zarf-state\nalready carries; a set value is re-asserted on every ZarfInitConfig deploy.",
+                  "enum": [
+                    "all",
+                    "labeled"
+                  ],
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
             "autoInit": {
               "description": "autoInit deploys init.package first when the target cluster has no zarf-state secret in\nthe zarf namespace. Keyed on observed cluster state, never a name, so it commutes with a\nfleet that manages init through its own proxy: whoever initialized first, the probe finds\nthe state and auto-init no-ops.",
               "type": "boolean"
@@ -2160,9 +2174,22 @@
               },
               "type": "array"
             },
-            "injectorImage": {
-              "description": "injectorImage is the container image Zarf's injector runs as during initialization.\nProxy mode requires it on first init, when no registry exists to pull from, so it must\nbe an image the node already holds - a per-fleet value, typically something the node\nimage ships. A wrong value fails at init with an image-pull symptom, not a config error.",
-              "type": "string"
+            "injector": {
+              "description": "injector shapes the injector half of the zarf-state initialization creates, and rides to\nthe same deploys registry does.",
+              "properties": {
+                "image": {
+                  "description": "image is the container image Zarf's injector runs as during initialization.\nProxy mode requires it on first init, when no registry exists to pull from, so it must\nbe an image the node already holds - a per-fleet value, typically something the node\nimage ships. A wrong value fails at init with an image-pull symptom, not a config error.",
+                  "type": "string"
+                },
+                "port": {
+                  "description": "port is the port the injector is exposed on: a Kubernetes NodePort in nodeport mode, a\nhost port in proxy mode. Zero takes upstream's default - a NodePort Kubernetes picks, or\nhost port 5001.",
+                  "format": "int32",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
             },
             "package": {
               "description": "package is the init package to deploy - resolved, digest-pinned, and signature-verified\nexactly like spec.package, and refused unless the artifact resolves to kind\nZarfInitConfig. Required when autoInit is true.",
@@ -2340,8 +2367,8 @@
               "rule": "!has(self.set) || has(self.packageRef) || (has(self.package) \u0026\u0026 has(self.package.api) \u0026\u0026 self.package.api == 'v1alpha1')"
             },
             {
-              "message": "init.registry.mode: proxy requires init.injectorImage - first init has no registry to pull an injector from",
-              "rule": "!has(self.registry) || !has(self.registry.mode) || self.registry.mode != 'proxy' || has(self.injectorImage)"
+              "message": "init.registry.mode: proxy requires init.injector.image - first init has no registry to pull an injector from",
+              "rule": "!has(self.registry) || !has(self.registry.mode) || self.registry.mode != 'proxy' || (has(self.injector) \u0026\u0026 has(self.injector.image))"
             }
           ]
         },
@@ -2355,6 +2382,12 @@
             "namespaceOverride": {
               "description": "namespaceOverride overrides the namespace used by deployed resources (--namespace).\nRequires the package to define only one distinct namespace.",
               "type": "string"
+            },
+            "ociChunkSizeBytes": {
+              "description": "ociChunkSizeBytes is the chunk size, in bytes, for image blob uploads to the cluster's\nregistry (--oci-chunk-size). Only blobs larger than it are chunked - the knob for a\nregistry behind a proxy that caps request bodies. Unset or zero uploads each blob whole.\n\nWith deployJob.zarf the flag needs a zarf CLI that has it - v1.2.0 does; an older image\nfails the deploy Job with an unknown-flag error rather than ignoring the setting.",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
             },
             "ociConcurrency": {
               "description": "ociConcurrency sets the number of concurrent layer operations when pulling or pushing\nimages or packages to/from OCI registries (--oci-concurrency).",
@@ -2745,6 +2778,12 @@
                   "namespaceOverride": {
                     "description": "namespaceOverride overrides the namespace used by deployed resources (--namespace).\nRequires the package to define only one distinct namespace.",
                     "type": "string"
+                  },
+                  "ociChunkSizeBytes": {
+                    "description": "ociChunkSizeBytes is the chunk size, in bytes, for image blob uploads to the cluster's\nregistry (--oci-chunk-size). Only blobs larger than it are chunked - the knob for a\nregistry behind a proxy that caps request bodies. Unset or zero uploads each blob whole.\n\nWith deployJob.zarf the flag needs a zarf CLI that has it - v1.2.0 does; an older image\nfails the deploy Job with an unknown-flag error rather than ignoring the setting.",
+                    "format": "int64",
+                    "minimum": 0,
+                    "type": "integer"
                   },
                   "ociConcurrency": {
                     "description": "ociConcurrency sets the number of concurrent layer operations when pulling or pushing\nimages or packages to/from OCI registries (--oci-concurrency).",
