@@ -500,8 +500,8 @@ func TestInitSettingsGuard(t *testing.T) {
 				Version:    "v1.0.1",
 			},
 			Init: &addonsv1alpha1.InitOptions{
-				Registry:      &addonsv1alpha1.InitRegistryOptions{Mode: addonsv1alpha1.RegistryModeProxy},
-				InjectorImage: "registry.internal/injector:v1",
+				Registry: &addonsv1alpha1.InitRegistryOptions{Mode: addonsv1alpha1.RegistryModeProxy},
+				Injector: &addonsv1alpha1.InitInjectorOptions{Image: "registry.internal/injector:v1"},
 			},
 		},
 	}

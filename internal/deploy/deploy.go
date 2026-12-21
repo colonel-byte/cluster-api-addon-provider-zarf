@@ -143,6 +143,10 @@ func Options(spec deployspec.Spec, cachePath string) (packager.LoadOptions, pack
 			Port:         int(spec.RegistryPort),
 		},
 		InjectorImage: spec.InjectorImage,
+		InjectorPort:  int(spec.InjectorPort),
+
+		AgentMutationPolicy: state.MutationPolicy(spec.AgentMutationPolicy),
+		BlobUploadChunkSize: spec.OCIChunkSize,
 	}
 	if spec.Timeout != nil {
 		deployOpts.Timeout = spec.Timeout.Duration

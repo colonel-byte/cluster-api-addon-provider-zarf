@@ -22,6 +22,7 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 
@@ -391,6 +392,7 @@ func TestBuildDeployJobZarfBinaryDeployOptions(t *testing.T) {
 		Retries:           ptr.To(int32(5)),
 		NamespaceOverride: "custom-ns",
 		OCIConcurrency:    ptr.To(int32(4)),
+		OCIChunkSize:      ptr.To(resource.MustParse("16Mi")),
 		Skip: &addonsv1alpha1.SkipOptions{
 			ValuesSchemaValidation: true,
 			ArchitectureCheck:      true,
@@ -406,6 +408,7 @@ func TestBuildDeployJobZarfBinaryDeployOptions(t *testing.T) {
 		"--retries 5",
 		"--namespace custom-ns",
 		"--oci-concurrency 4",
+		"--oci-chunk-size 16777216",
 		"--skip-values-schema-validation",
 		"--skip-architecture-check",
 	} {

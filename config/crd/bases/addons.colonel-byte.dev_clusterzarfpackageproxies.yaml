@@ -2896,6 +2896,21 @@ spec:
                 description: init controls Zarf auto-initialization of uninitialized
                   target clusters.
                 properties:
+                  agent:
+                    description: |-
+                      agent shapes the agent half of the zarf-state initialization creates, and rides to the
+                      same deploys registry does.
+                    properties:
+                      mutationPolicy:
+                        description: |-
+                          mutationPolicy is whether the agent rewrites every resource (all, Zarf's default) or only
+                          those opted in by label (labeled). Unset preserves whatever the cluster's zarf-state
+                          already carries; a set value is re-asserted on every ZarfInitConfig deploy.
+                        enum:
+                        - all
+                        - labeled
+                        type: string
+                    type: object
                   autoInit:
                     description: |-
                       autoInit deploys init.package first when the target cluster has no zarf-state secret in
@@ -2925,13 +2940,28 @@ spec:
                       - name
                       type: object
                     type: array
-                  injectorImage:
+                  injector:
                     description: |-
-                      injectorImage is the container image Zarf's injector runs as during initialization.
-                      Proxy mode requires it on first init, when no registry exists to pull from, so it must
-                      be an image the node already holds - a per-fleet value, typically something the node
-                      image ships. A wrong value fails at init with an image-pull symptom, not a config error.
-                    type: string
+                      injector shapes the injector half of the zarf-state initialization creates, and rides to
+                      the same deploys registry does.
+                    properties:
+                      image:
+                        description: |-
+                          image is the container image Zarf's injector runs as during initialization.
+                          Proxy mode requires it on first init, when no registry exists to pull from, so it must
+                          be an image the node already holds - a per-fleet value, typically something the node
+                          image ships. A wrong value fails at init with an image-pull symptom, not a config error.
+                        type: string
+                      port:
+                        description: |-
+                          port is the port the injector is exposed on: a Kubernetes NodePort in nodeport mode, a
+                          host port in proxy mode. Zero takes upstream's default - a NodePort Kubernetes picks, or
+                          host port 5001.
+                        format: int32
+                        maximum: 65535
+                        minimum: 1
+                        type: integer
+                    type: object
                   package:
                     description: |-
                       package is the init package to deploy - resolved, digest-pinned, and signature-verified
@@ -3167,10 +3197,10 @@ spec:
                     init packages take init.values'
                   rule: '!has(self.set) || has(self.packageRef) || (has(self.package)
                     && has(self.package.api) && self.package.api == ''v1alpha1'')'
-                - message: 'init.registry.mode: proxy requires init.injectorImage
+                - message: 'init.registry.mode: proxy requires init.injector.image
                     - first init has no registry to pull an injector from'
                   rule: '!has(self.registry) || !has(self.registry.mode) || self.registry.mode
-                    != ''proxy'' || has(self.injectorImage)'
+                    != ''proxy'' || (has(self.injector) && has(self.injector.image))'
               options:
                 description: options configures Zarf deploy-time behavior (such as
                   takeOwnership and forceConflicts).
@@ -3186,6 +3216,23 @@ spec:
                       namespaceOverride overrides the namespace used by deployed resources (--namespace).
                       Requires the package to define only one distinct namespace.
                     type: string
+                  ociChunkSize:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    description: |-
+                      ociChunkSize is the chunk size for image blob uploads to the cluster's registry, as a
+                      quantity such as 16Mi (--oci-chunk-size). Only blobs larger than it are chunked - the
+                      knob for a registry behind a proxy that caps request bodies. Unset or zero uploads each
+                      blob whole.
+
+                      With deployJob.zarf the flag needs a zarf CLI that has it - v1.2.0 does; an older image
+                      fails the deploy Job with an unknown-flag error rather than ignoring the setting.
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
+                    x-kubernetes-validations:
+                    - message: ociChunkSize cannot be negative
+                      rule: 'type(self) == int ? self >= 0 : !self.startsWith(''-'')'
                   ociConcurrency:
                     description: |-
                       ociConcurrency sets the number of concurrent layer operations when pulling or pushing
@@ -3703,6 +3750,23 @@ spec:
                             namespaceOverride overrides the namespace used by deployed resources (--namespace).
                             Requires the package to define only one distinct namespace.
                           type: string
+                        ociChunkSize:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          description: |-
+                            ociChunkSize is the chunk size for image blob uploads to the cluster's registry, as a
+                            quantity such as 16Mi (--oci-chunk-size). Only blobs larger than it are chunked - the
+                            knob for a registry behind a proxy that caps request bodies. Unset or zero uploads each
+                            blob whole.
+
+                            With deployJob.zarf the flag needs a zarf CLI that has it - v1.2.0 does; an older image
+                            fails the deploy Job with an unknown-flag error rather than ignoring the setting.
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                          x-kubernetes-validations:
+                          - message: ociChunkSize cannot be negative
+                            rule: 'type(self) == int ? self >= 0 : !self.startsWith(''-'')'
                         ociConcurrency:
                           description: |-
                             ociConcurrency sets the number of concurrent layer operations when pulling or pushing

@@ -19,6 +19,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 )
@@ -344,7 +345,7 @@ const (
 
 	// RegistryModeProxy serves the in-cluster registry through a per-node DaemonSet proxy on a
 	// host port, with zarf-managed mTLS - the mode where the internal registry serves TLS.
-	// Requires init.injectorImage: an image the node already holds, because on first init
+	// Requires init.injector.image: an image the node already holds, because on first init
 	// nothing can pull one.
 	RegistryModeProxy InitRegistryMode = "proxy"
 )
@@ -370,12 +371,54 @@ type InitRegistryOptions struct {
 	Port int32 `json:"port,omitempty"`
 }
 
+// InitInjectorOptions shapes the injector Zarf runs to seed the registry during initialization,
+// mirroring upstream's InjectorInfo.
+type InitInjectorOptions struct {
+	// image is the container image Zarf's injector runs as during initialization.
+	// Proxy mode requires it on first init, when no registry exists to pull from, so it must
+	// be an image the node already holds - a per-fleet value, typically something the node
+	// image ships. A wrong value fails at init with an image-pull symptom, not a config error.
+	// +optional
+	Image string `json:"image,omitempty"`
+
+	// port is the port the injector is exposed on: a Kubernetes NodePort in nodeport mode, a
+	// host port in proxy mode. Zero takes upstream's default - a NodePort Kubernetes picks, or
+	// host port 5001.
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=65535
+	Port int32 `json:"port,omitempty"`
+}
+
+// InitAgentMutationPolicy is which resources Zarf's agent webhook rewrites - upstream's
+// state.MutationPolicy.
+// +kubebuilder:validation:Enum=all;labeled
+type InitAgentMutationPolicy string
+
+const (
+	// AgentMutationPolicyAll mutates everything not labeled zarf.dev/agent: ignore. Zarf's default.
+	AgentMutationPolicyAll InitAgentMutationPolicy = "all"
+
+	// AgentMutationPolicyLabeled mutates only resources or namespaces labeled zarf.dev/agent: mutate.
+	AgentMutationPolicyLabeled InitAgentMutationPolicy = "labeled"
+)
+
+// InitAgentOptions shapes the agent half of the zarf-state initialization creates, mirroring
+// upstream's AgentInfo.
+type InitAgentOptions struct {
+	// mutationPolicy is whether the agent rewrites every resource (all, Zarf's default) or only
+	// those opted in by label (labeled). Unset preserves whatever the cluster's zarf-state
+	// already carries; a set value is re-asserted on every ZarfInitConfig deploy.
+	// +optional
+	MutationPolicy InitAgentMutationPolicy `json:"mutationPolicy,omitempty"`
+}
+
 // InitOptions controls Zarf initialization of a target cluster that has no Zarf state yet -
 // §6 step 5's auto-init deploy path (docs/dev/architecture.md).
 // +kubebuilder:validation:XValidation:rule="!(has(self.autoInit) && self.autoInit) || has(self.package) || has(self.packageRef)",message="init.autoInit requires init.package or init.packageRef"
 // +kubebuilder:validation:XValidation:rule="!(has(self.package) && has(self.packageRef))",message="set init.package or init.packageRef, not both"
 // +kubebuilder:validation:XValidation:rule="!has(self.set) || has(self.packageRef) || (has(self.package) && has(self.package.api) && self.package.api == 'v1alpha1')",message="init.set requires init.package.api: v1alpha1; v1beta1 init packages take init.values"
-// +kubebuilder:validation:XValidation:rule="!has(self.registry) || !has(self.registry.mode) || self.registry.mode != 'proxy' || has(self.injectorImage)",message="init.registry.mode: proxy requires init.injectorImage - first init has no registry to pull an injector from"
+// +kubebuilder:validation:XValidation:rule="!has(self.registry) || !has(self.registry.mode) || self.registry.mode != 'proxy' || (has(self.injector) && has(self.injector.image))",message="init.registry.mode: proxy requires init.injector.image - first init has no registry to pull an injector from"
 type InitOptions struct {
 	// autoInit deploys init.package first when the target cluster has no zarf-state secret in
 	// the zarf namespace. Keyed on observed cluster state, never a name, so it commutes with a
@@ -424,12 +467,15 @@ type InitOptions struct {
 	// +optional
 	Registry *InitRegistryOptions `json:"registry,omitempty"`
 
-	// injectorImage is the container image Zarf's injector runs as during initialization.
-	// Proxy mode requires it on first init, when no registry exists to pull from, so it must
-	// be an image the node already holds - a per-fleet value, typically something the node
-	// image ships. A wrong value fails at init with an image-pull symptom, not a config error.
+	// injector shapes the injector half of the zarf-state initialization creates, and rides to
+	// the same deploys registry does.
 	// +optional
-	InjectorImage string `json:"injectorImage,omitempty"`
+	Injector *InitInjectorOptions `json:"injector,omitempty"`
+
+	// agent shapes the agent half of the zarf-state initialization creates, and rides to the
+	// same deploys registry does.
+	// +optional
+	Agent *InitAgentOptions `json:"agent,omitempty"`
 }
 
 // PackageStage is one step of a staged proxy: a component selection over one of spec.packages,
@@ -525,6 +571,17 @@ type DeployOptions struct {
 	// +optional
 	// +kubebuilder:validation:Minimum=1
 	OCIConcurrency *int32 `json:"ociConcurrency,omitempty"`
+
+	// ociChunkSize is the chunk size for image blob uploads to the cluster's registry, as a
+	// quantity such as 16Mi (--oci-chunk-size). Only blobs larger than it are chunked - the
+	// knob for a registry behind a proxy that caps request bodies. Unset or zero uploads each
+	// blob whole.
+	//
+	// With deployJob.zarf the flag needs a zarf CLI that has it - v1.2.0 does; an older image
+	// fails the deploy Job with an unknown-flag error rather than ignoring the setting.
+	// +optional
+	// +kubebuilder:validation:XValidation:rule="type(self) == int ? self >= 0 : !self.startsWith('-')",message="ociChunkSize cannot be negative"
+	OCIChunkSize *resource.Quantity `json:"ociChunkSize,omitempty"`
 
 	// skip disables specific Zarf deploy-time validations.
 	// +optional

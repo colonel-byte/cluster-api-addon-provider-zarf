@@ -269,6 +269,9 @@ func (r *ZarfPackageProxyReconciler) buildStageSpec(ctx context.Context, scope r
 		spec.Retries = st.options.Retries
 		spec.NamespaceOverride = st.options.NamespaceOverride
 		spec.OCIConcurrency = st.options.OCIConcurrency
+		if st.options.OCIChunkSize != nil {
+			spec.OCIChunkSize = st.options.OCIChunkSize.Value()
+		}
 		if st.options.Skip != nil {
 			spec.SkipValuesSchemaValidation = st.options.Skip.ValuesSchemaValidation
 			spec.SkipArchitectureCheck = st.options.Skip.ArchitectureCheck
@@ -384,7 +387,13 @@ func applyInitSettings(spec *deployspec.Spec, init *addonsv1alpha1.InitOptions) 
 		spec.RegistryMode = string(init.Registry.Mode)
 		spec.RegistryPort = init.Registry.Port
 	}
-	spec.InjectorImage = init.InjectorImage
+	if init.Injector != nil {
+		spec.InjectorImage = init.Injector.Image
+		spec.InjectorPort = init.Injector.Port
+	}
+	if init.Agent != nil {
+		spec.AgentMutationPolicy = string(init.Agent.MutationPolicy)
+	}
 }
 
 // buildSpec assembles one deploy-spec document from a source's fields, rendering its values and

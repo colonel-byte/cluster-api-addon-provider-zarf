@@ -34,7 +34,8 @@ spec:
       mode: proxy
     # Proxy mode requires an image the node already holds - on first init there is no
     # registry to pull one from. A per-fleet value; a wrong one fails as an image pull.
-    injectorImage: registry.k8s.io/kube-proxy:v1.31.0
+    injector:
+      image: registry.k8s.io/kube-proxy:v1.31.0
     values:
       registry:
         extraEnvVars:
