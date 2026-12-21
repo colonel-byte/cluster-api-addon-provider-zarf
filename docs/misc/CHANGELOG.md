@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.13.0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.12.1...v0.13.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** group init injector settings, add agent mutation policy and oci chunk size ([#721](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/721))
+
+### Features
+
+* **api:** group init injector settings, add agent mutation policy and oci chunk size ([#721](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/721)) ([545569d](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/545569d1f51b3e9fbd900abfd6c5f89c9374c413))
+
+
+### Miscellaneous
+
+* **deps:** update cgr.dev/chainguard/bash:latest docker digest to 0228a1e ([#716](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/716)) ([171f6e7](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/171f6e7b5833c48fe6514094bf17250b67ed587d))
+* **deps:** update cgr.dev/chainguard/bash:latest docker digest to dc2c95a ([#713](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/713)) ([4d13bdd](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/4d13bddb74546e1d2471ecae30f6b103ebcc9001))
+* **deps:** update dependency kubernetes-sigs/controller-tools to v1.38.0 ([#720](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/720)) ([89af3b7](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/89af3b7fe07841c3b8940b2f323b7103355432b1))
+* **deps:** update j178/prek-action action to v3.1.3 ([#719](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/719)) ([23e7ebf](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/23e7ebf5d880d12d2712d5ba1a857bdf276e2b46))
+* **deps:** update module github.com/go-openapi/go-yaml to v0.0.8 ([#715](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/715)) ([cc9944b](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/cc9944b3aee68ace67024f9d4009eef02cc7d0cb))
+* **deps:** update module github.com/go-viper/mapstructure/v2 to v2.6.0 ([#712](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/712)) ([6ac8678](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/6ac8678caf574391427793446bdc70a7cab5aaa4))
+* **deps:** update module github.com/pierrec/lz4/v4 to v4.2.0 ([#709](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/709)) ([4d9813b](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/4d9813b8b1c346cbc3c7b10d878bc37dda802922))
+* **deps:** update module github.com/spf13/cast to v1.11.0 ([#718](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/718)) ([68b97d2](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/68b97d29c7404ad8bb6daed6802d95e1615b0d61))
+* **deps:** update module github.com/vbauerster/cupwriter to v0.0.6 ([#711](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/711)) ([8ba8bef](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/8ba8beff78ac7a19a6ce9251d2a6791709a71fdc))
+* **deps:** update openapi ([#714](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/714)) ([6469e39](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/6469e391dfcf0a42ab6860b2c5d242159f6ac62f))
+* **deps:** update renovatebot/github-action action to v48.0.4 ([#717](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/717)) ([653a91c](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/653a91cb74d1e56e4160e1bf938cdfa14fffab1d))
+
 ## [0.12.1](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.12.0...v0.12.1) (2026-12-19)
 
 
