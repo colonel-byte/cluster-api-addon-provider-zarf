@@ -2467,7 +2467,7 @@ github.com/otiai10/copy
 ## explicit; go 1.18
 github.com/otiai10/mint
 github.com/otiai10/mint/mquery
-# github.com/pandatix/go-abnf v0.5.5
+# github.com/pandatix/go-abnf v0.6.0
 ## explicit; go 1.26.0
 github.com/pandatix/go-abnf
 # github.com/pb33f/go-yaml v0.2.0
