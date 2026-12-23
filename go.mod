@@ -446,7 +446,7 @@ require (
 	github.com/sigstore/fulcio v1.10.2 // indirect
 	github.com/sigstore/protobuf-specs v0.5.3-0.20261124074135-7eccec11d5be // indirect
 	github.com/sigstore/rekor v1.6.6 // indirect
-	github.com/sigstore/rekor-tiles/v2 v2.4.11 // indirect
+	github.com/sigstore/rekor-tiles/v2 v2.4.12 // indirect
 	github.com/sigstore/sigstore v1.11.4 // indirect
 	github.com/sigstore/sigstore-go v1.4.2 // indirect
 	github.com/sigstore/sigstore/pkg/signature/kms/aws v1.11.4 // indirect
