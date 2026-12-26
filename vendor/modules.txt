@@ -916,7 +916,7 @@ github.com/bitnami/go-version/pkg/version
 # github.com/blang/semver/v4 v4.0.0
 ## explicit; go 1.14
 github.com/blang/semver/v4
-# github.com/bmatcuk/doublestar/v4 v4.10.7
+# github.com/bmatcuk/doublestar/v4 v4.10.9
 ## explicit; go 1.16
 github.com/bmatcuk/doublestar/v4
 # github.com/bodgit/plumbing v1.3.0
