@@ -219,7 +219,11 @@ func (om *OllamaModel) Complete(ctx context.Context, cli *http.Client) error {
 		if resp.StatusCode != http.StatusOK {
 			return fmt.Errorf("status code %d", resp.StatusCode)
 		}
-		return json.NewDecoder(resp.Body).Decode(om)
+		// The manifest must not choose the registry of the blob requests.
+		schema, registry, namespace, repository, tag := om.Schema, om.Registry, om.Namespace, om.Repository, om.Tag
+		err := json.NewDecoder(resp.Body).Decode(om)
+		om.Schema, om.Registry, om.Namespace, om.Repository, om.Tag = schema, registry, namespace, repository, tag
+		return err
 	})
 	if err != nil {
 		return fmt.Errorf("do request %s: %w", u, err)
@@ -402,6 +406,9 @@ func (ol *OllamaModelLayer) BlobURL() *url.URL {
 func (ol *OllamaModelLayer) FetchBlob(ctx context.Context, cli *http.Client) ([]byte, error) {
 	var b []byte
 	err := ol.FetchBlobFunc(ctx, cli, func(resp *http.Response) error {
+		if resp.StatusCode != http.StatusOK {
+			return fmt.Errorf("status code %d", resp.StatusCode)
+		}
 		b = httpx.BodyBytes(resp)
 		return nil
 	})
