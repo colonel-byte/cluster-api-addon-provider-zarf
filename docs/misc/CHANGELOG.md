@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.13.2](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.13.1...v0.13.2) (2026-12-26)
+
+
+### Miscellaneous
+
+* **deps:** update module github.com/cenkalti/backoff/v7 to v7.1.2 ([#746](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/746)) ([5766a0d](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/5766a0dea72ce6b90ce9b8a89ea03295fcf29fee))
+* **deps:** update module github.com/cenkalti/backoff/v7 to v7.1.3 ([#747](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/747)) ([e4c853e](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/e4c853e63f2ae6cb7a9bfb754d31ec5ee955a789))
+* **deps:** update module github.com/go-openapi/errors to v0.23.0 ([#744](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/744)) ([9cb461e](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/9cb461ebff848467dcc714cb9f2548b6b5728ec4))
+* **deps:** update module github.com/gpustack/gguf-parser-go to v0.32.1 ([#748](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/issues/748)) ([e8a61c0](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/commit/e8a61c0276ad593162db44975a27b9725bd03196))
+
 ## [0.13.1](https://github.com/colonel-byte/cluster-api-addon-provider-zarf/compare/v0.13.0...v0.13.1) (2026-12-24)
 
 
