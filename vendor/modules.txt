@@ -1324,7 +1324,7 @@ github.com/dustin/go-humanize
 # github.com/dylibso/observe-sdk/go v0.0.0-20261201172724-5fbb2d7a8da4
 ## explicit; go 1.26.0
 github.com/dylibso/observe-sdk/go
-# github.com/elliotchance/phpserialize v1.4.0
+# github.com/elliotchance/phpserialize v1.4.1
 ## explicit
 github.com/elliotchance/phpserialize
 # github.com/emicklei/go-restful/v3 v3.14.0
