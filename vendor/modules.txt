@@ -2066,7 +2066,7 @@ github.com/lann/ps
 # github.com/lestrrat-go/blackmagic v1.0.4
 ## explicit; go 1.23
 github.com/lestrrat-go/blackmagic
-# github.com/lestrrat-go/dsig v1.5.0
+# github.com/lestrrat-go/dsig v1.5.1
 ## explicit; go 1.26.10
 github.com/lestrrat-go/dsig
 github.com/lestrrat-go/dsig/internal/ecutil
