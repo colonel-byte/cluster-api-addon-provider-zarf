@@ -2075,7 +2075,7 @@ github.com/lestrrat-go/dsig/internal/ecutil
 # github.com/lestrrat-go/dsig-secp256k1 v1.0.0
 ## explicit; go 1.23.0
 github.com/lestrrat-go/dsig-secp256k1
-# github.com/lestrrat-go/httpcc v1.0.1
+# github.com/lestrrat-go/httpcc v1.0.2
 ## explicit; go 1.16
 github.com/lestrrat-go/httpcc
 # github.com/lestrrat-go/httprc/v3 v3.0.6
