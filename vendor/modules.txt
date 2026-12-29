@@ -1551,7 +1551,7 @@ github.com/go-logr/stdr
 # github.com/go-logr/zapr v1.3.0
 ## explicit; go 1.18
 github.com/go-logr/zapr
-# github.com/go-openapi/analysis v1.1.1
+# github.com/go-openapi/analysis v1.1.2
 ## explicit; go 1.26.0
 github.com/go-openapi/analysis
 github.com/go-openapi/analysis/internal/flatten/normalize
@@ -1602,7 +1602,7 @@ github.com/go-openapi/go-yaml/parser/internal/group
 github.com/go-openapi/go-yaml/parser/internal/key
 github.com/go-openapi/go-yaml/parser/internal/probe
 github.com/go-openapi/go-yaml/token
-# github.com/go-openapi/jsonpointer v1.0.5
+# github.com/go-openapi/jsonpointer v1.0.6
 ## explicit; go 1.26.0
 github.com/go-openapi/jsonpointer
 github.com/go-openapi/jsonpointer/jsonname
@@ -1681,7 +1681,7 @@ github.com/go-openapi/swag/typeutils
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/yamlutils
 github.com/go-openapi/swag/yamlutils/internal/legacy
-# github.com/go-openapi/validate v1.2.1
+# github.com/go-openapi/validate v1.2.2
 ## explicit; go 1.26.0
 github.com/go-openapi/validate
 # github.com/go-piv/piv-go/v2 v2.7.0
