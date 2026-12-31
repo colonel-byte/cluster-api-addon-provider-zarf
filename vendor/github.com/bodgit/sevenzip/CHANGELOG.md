@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.6.10](https://github.com/bodgit/sevenzip/compare/v1.6.9...v1.6.10) (2026-12-31)
+
+
+### Bug Fixes
+
+* find the folder of each file without rescanning the folders ([#549](https://github.com/bodgit/sevenzip/issues/549)) ([6dcef46](https://github.com/bodgit/sevenzip/commit/6dcef4655480d9c8cca341fbd6ce2a9a97332350))
+
+## [1.6.9](https://github.com/bodgit/sevenzip/compare/v1.6.8...v1.6.9) (2026-12-31)
+
+
+### Bug Fixes
+
+* recognize directories in archives without attributes ([#547](https://github.com/bodgit/sevenzip/issues/547)) ([173e458](https://github.com/bodgit/sevenzip/commit/173e4582a941f12f7916ce56f401d7b6ce354ffd))
+* treat entries without a stream as directories ([173e458](https://github.com/bodgit/sevenzip/commit/173e4582a941f12f7916ce56f401d7b6ce354ffd))
+
 ## [1.6.8](https://github.com/bodgit/sevenzip/compare/v1.6.7...v1.6.8) (2026-12-30)
 
 
