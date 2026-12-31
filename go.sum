@@ -743,8 +743,8 @@ github.com/go-openapi/strfmt v0.30.0 h1:XyHSutaG4WgvC3wflUaUunSEriw/pKmvzGCgmZV+
 github.com/go-openapi/strfmt v0.30.0/go.mod h1:iHOylr35Oa4fq//fIJQn7Pd2Ub2mLseL3AsxbnUKwdM=
 github.com/go-openapi/swag v0.31.0 h1:YeGLdw5yzsM0BOShPJRBRV1si+6HHT0km3nJvgY0XcM=
 github.com/go-openapi/swag v0.31.0/go.mod h1:QmtMHAyLSenD1KNQLk4ZZ+N7Fz+iORjWoEyTehd2xdo=
-github.com/go-openapi/swag/cmdutils v0.31.0 h1:oZTUw0huyUUimLTYDQzm7yzld5uLS9PT6McDi1NpFfM=
-github.com/go-openapi/swag/cmdutils v0.31.0/go.mod h1:XziaSVzYqkDvpWXzASfWajw2YvJrLscq610O2XiyqJw=
+github.com/go-openapi/swag/cmdutils v0.32.0 h1:/JRszZ71uCOO6rI9nziufzWvNPg5Ocv6j0z1zedFr4g=
+github.com/go-openapi/swag/cmdutils v0.32.0/go.mod h1:XziaSVzYqkDvpWXzASfWajw2YvJrLscq610O2XiyqJw=
 github.com/go-openapi/swag/conv v0.31.0 h1:QLGtOhf92pJIiKinVcHLiXJlDCxuXM+5tKxzyYmRwCw=
 github.com/go-openapi/swag/conv v0.31.0/go.mod h1:Xi6Ldq13GYlZPVAWY0T4HkVJ838WWiSC7CKDn4Vx7T0=
 github.com/go-openapi/swag/fileutils v0.31.0 h1:zQWckjXB4/fVFiq7wxN4O1njbMPMGN0o8ZCAGiAl3rM=
@@ -757,8 +757,8 @@ github.com/go-openapi/swag/loading v0.31.0 h1:kwHQf0HyPih9P3sG7cW7yYoVGGVQwcrPt3
 github.com/go-openapi/swag/loading v0.31.0/go.mod h1:Dsib84BS81PXstHC4APUMJ5QAKsLTB3/3EoZIhoktzo=
 github.com/go-openapi/swag/mangling v0.31.0 h1:gSLd0HRDJVdKWsy2I50DF4MoII9WIQvR6Xb6YDcGfns=
 github.com/go-openapi/swag/mangling v0.31.0/go.mod h1:bYI7uTKciJOhmEL2LfL0bTtM9Ta/8xuHm1VfqGwTiX0=
-github.com/go-openapi/swag/netutils v0.31.0 h1:b4/1+n2Air+Lp9WKFQNbYbrUKxKa6UFukCDtwqRcxkA=
-github.com/go-openapi/swag/netutils v0.31.0/go.mod h1:FkStaATLxWhl0E9PbAm/oIdw/k2H93+Z8UcByO55htQ=
+github.com/go-openapi/swag/netutils v0.32.0 h1:B10Gnnxh7o7/ABZkEYgHryKybxkkuCfPuo+Nm8Uw2uw=
+github.com/go-openapi/swag/netutils v0.32.0/go.mod h1:8A2MAtTKtb2Zlp/Y3w7KmZOpFmzAXUarCPff3XEpnkQ=
 github.com/go-openapi/swag/pools v0.31.0 h1:IFWLxMVNZaaqPaZ+hBOFqoGncjVThdssBQ1KMl7cVPc=
 github.com/go-openapi/swag/pools v0.31.0/go.mod h1:aerMtbNdZjcmPcZpAWMcxbmfGYyUSEoqbXcmzbcBe34=
 github.com/go-openapi/swag/stringutils v0.31.0 h1:MXcGD+gohfKH/3OIWr367RD9a4NJ7dAlSHDe/687PFA=
