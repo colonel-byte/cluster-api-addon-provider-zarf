@@ -146,7 +146,7 @@ require (
 	github.com/blang/semver/v4 v4.0.0 // indirect
 	github.com/bmatcuk/doublestar/v4 v4.10.9 // indirect
 	github.com/bodgit/plumbing v1.3.0 // indirect
-	github.com/bodgit/sevenzip v1.6.8 // indirect
+	github.com/bodgit/sevenzip v1.6.10 // indirect
 	github.com/bodgit/windows v1.0.1 // indirect
 	github.com/buger/jsonparser v1.8.0 // indirect
 	github.com/buildkite/agent/v3 v3.130.0 // indirect
