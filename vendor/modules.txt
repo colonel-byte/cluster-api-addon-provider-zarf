@@ -1466,7 +1466,7 @@ github.com/github/go-spdx/v2/spdxexp/spdxlicenses
 ## explicit; go 1.24
 github.com/go-chi/chi/v5
 github.com/go-chi/chi/v5/middleware
-# github.com/go-errors/errors v1.5.1
+# github.com/go-errors/errors v1.5.3
 ## explicit; go 1.14
 github.com/go-errors/errors
 # github.com/go-git/gcfg v1.5.1-0.20230307220236-3a3c6141e376
