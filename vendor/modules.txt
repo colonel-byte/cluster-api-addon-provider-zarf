@@ -1560,7 +1560,7 @@ github.com/go-openapi/analysis/internal/flatten/operations
 github.com/go-openapi/analysis/internal/flatten/replace
 github.com/go-openapi/analysis/internal/flatten/schutils
 github.com/go-openapi/analysis/internal/flatten/sortref
-# github.com/go-openapi/core/json v0.0.5
+# github.com/go-openapi/core/json v0.0.6
 ## explicit; go 1.26.0
 github.com/go-openapi/core/json/expressions
 github.com/go-openapi/core/json/internal/utf8x
@@ -1577,7 +1577,7 @@ github.com/go-openapi/core/json/types
 # github.com/go-openapi/errors v0.23.0
 ## explicit; go 1.26.0
 github.com/go-openapi/errors
-# github.com/go-openapi/go-yaml v0.1.0
+# github.com/go-openapi/go-yaml v0.2.0
 ## explicit; go 1.26.0
 github.com/go-openapi/go-yaml/ast
 github.com/go-openapi/go-yaml/codec
@@ -1634,7 +1634,7 @@ github.com/go-openapi/runtime/server-middleware/etag
 github.com/go-openapi/runtime/server-middleware/mediatype
 github.com/go-openapi/runtime/server-middleware/negotiate
 github.com/go-openapi/runtime/server-middleware/negotiate/header
-# github.com/go-openapi/spec v1.0.5
+# github.com/go-openapi/spec v1.0.6
 ## explicit; go 1.26.0
 github.com/go-openapi/spec
 # github.com/go-openapi/strfmt v0.30.0
@@ -1642,43 +1642,43 @@ github.com/go-openapi/spec
 github.com/go-openapi/strfmt
 github.com/go-openapi/strfmt/internal/bsonlite
 github.com/go-openapi/strfmt/internal/countries
-# github.com/go-openapi/swag v0.32.0
+# github.com/go-openapi/swag v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag
-# github.com/go-openapi/swag/cmdutils v0.32.0
+# github.com/go-openapi/swag/cmdutils v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/cmdutils
-# github.com/go-openapi/swag/conv v0.32.0
+# github.com/go-openapi/swag/conv v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/conv
-# github.com/go-openapi/swag/fileutils v0.32.0
+# github.com/go-openapi/swag/fileutils v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/fileutils
-# github.com/go-openapi/swag/jsonutils v0.32.0
+# github.com/go-openapi/swag/jsonutils v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/jsonutils
 github.com/go-openapi/swag/jsonutils/adapters
 github.com/go-openapi/swag/jsonutils/adapters/ifaces
 github.com/go-openapi/swag/jsonutils/adapters/stdlib/json
-# github.com/go-openapi/swag/loading v0.32.0
+# github.com/go-openapi/swag/loading v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/loading
-# github.com/go-openapi/swag/mangling v0.32.0
+# github.com/go-openapi/swag/mangling v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/mangling
-# github.com/go-openapi/swag/netutils v0.32.0
+# github.com/go-openapi/swag/netutils v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/netutils
-# github.com/go-openapi/swag/pools v0.32.0
+# github.com/go-openapi/swag/pools v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/pools
-# github.com/go-openapi/swag/stringutils v0.32.0
+# github.com/go-openapi/swag/stringutils v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/stringutils
-# github.com/go-openapi/swag/typeutils v0.32.0
+# github.com/go-openapi/swag/typeutils v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/typeutils
-# github.com/go-openapi/swag/yamlutils v0.32.0
+# github.com/go-openapi/swag/yamlutils v0.33.0
 ## explicit; go 1.26.0
 github.com/go-openapi/swag/yamlutils
 # github.com/go-openapi/validate v1.2.3
