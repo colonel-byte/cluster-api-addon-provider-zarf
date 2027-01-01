@@ -78,8 +78,11 @@ func NewSpecValidator(schema *spec.Schema, formats strfmt.Registry, options ...O
 		o(schemaOptions)
 	}
 
+	meta := metaSchemaFor(schema)
+	schemaOptions.expansions = meta.expansions
+
 	return &SpecValidator{
-		schema:        schema,
+		schema:        meta.schema,
 		KnownFormats:  formats,
 		Options:       defaultOpts,
 		schemaOptions: schemaOptions,
@@ -188,23 +191,32 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 		return errs, warnings // no point in continuing
 	}
 
+	// Defaults, examples and enum values are plain values, not schemas: the swagger rules about "type: array" and "items"
+	// do not apply to them.
+	valueOptions := *s.schemaOptions
+	SwaggerSchema(false)(&valueOptions)
+	valueOptions.nullableExtensions = s.schemaOptions.isSwagger()
+	valueOptions.specPath = s.spec.SpecFilePath()
+	valueOptions.expansions = new(expansionCache) // the root schema is the document, not the meta-schema
+
 	// Values provided as default MUST validate their schema
-	df := &defaultValidator{SpecValidator: s, schemaOptions: s.schemaOptions}
+	df := &defaultValidator{SpecValidator: s, schemaOptions: &valueOptions}
 	errs.Merge(df.Validate())
 
 	// Values provided as examples MUST validate their schema
 	// Value provided as examples in a response without schema generate a warning
 	// Known limitations: examples in responses for mime type not application/json are ignored (warning)
-	ex := &exampleValidator{SpecValidator: s, schemaOptions: s.schemaOptions}
+	ex := &exampleValidator{SpecValidator: s, schemaOptions: &valueOptions}
 	errs.Merge(ex.Validate())
 
 	errs.Merge(s.validateNonEmptyPathParamNames())
 
 	// errs.Merge(s.validateRefNoSibling()) // warning only
-	errs.Merge(s.validateReferenced())     // warning only
-	errs.Merge(s.validateDubiousRefs())    // warning only
-	errs.Merge(s.validateDubiousNames())   // warning only
-	errs.Merge(s.validateUnknownFormats()) // warning only
+	errs.Merge(s.validateReferenced())              // warning only
+	errs.Merge(s.validateDubiousRefs())             // warning only
+	errs.Merge(s.validateDubiousNames())            // warning only
+	errs.Merge(s.validateUnknownFormats())          // warning only
+	errs.Merge(s.validateEnumValues(&valueOptions)) // warning only
 
 	return errs, warnings
 }
@@ -774,7 +786,7 @@ func (s *SpecValidator) validateParameters() *Result {
 			res.Merge(s.checkUniqueParams(path, method, op))
 
 			if paramSchema == nil {
-				paramSchema = s.cloneParameterSchema()
+				paramSchema = s.parameterSchema()
 			}
 
 			for _, pr := range paramHelp.safeExpandedParamsFor(path, method, op.ID, res, s) {
@@ -953,21 +965,14 @@ func (s *SpecValidator) expandedAnalyzer() *analysis.Spec {
 	return s.analyzer
 }
 
-// cloneParameterSchema returns a copy of the schema which describes a parameter in the swagger specification.
-//
-// Validators expand the schema they are given in place. The copy keeps s.schema unchanged.
-func (s *SpecValidator) cloneParameterSchema() *spec.Schema {
-	origSchema, ok := s.schema.Definitions["parameter"]
+// parameterSchema returns the schema which describes a parameter in the swagger specification.
+func (s *SpecValidator) parameterSchema() *spec.Schema {
+	schema, ok := s.schema.Definitions["parameter"]
 	if !ok {
 		panic("unexpected swagger schema: missing #/definitions/parameter")
 	}
 
-	paramSchema, err := deepCloneSchema(origSchema)
-	if err != nil {
-		panic(fmt.Errorf("can't clone schema: %w", err))
-	}
-
-	return &paramSchema
+	return &schema
 }
 
 // deepCloneSchema returns a copy of src that shares nothing with it.

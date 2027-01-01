@@ -291,8 +291,14 @@ func (h *paramHelper) safeExpandedParamsFor(path, method, operationID string, re
 			resolvedParams = append(resolvedParams, *resolvedParam)
 		}
 	}
-	// remove params with invalid expansion from Slice
+	// The analyzer reads the parameters from the operation: remove those that can't be expanded.
+	// When the expansion of the spec has failed, this operation belongs to the document:
+	// put its parameters back, since the next checks locate them by index.
+	declared := operation.Parameters
 	operation.Parameters = resolvedParams
+	defer func() {
+		operation.Parameters = declared
+	}()
 
 	// the analyzer keys parameters by name and location: walk those keys in
 	// order, so that findings about an operation's parameters come out the
@@ -315,15 +321,10 @@ func (h *paramHelper) safeExpandedParamsFor(path, method, operationID string, re
 
 func (h *paramHelper) resolveParam(path, method, operationID string, param *spec.Parameter, s *SpecValidator) (*spec.Parameter, *Result) {
 	// Ensure parameter is expanded
-	var err error
 	res := new(Result)
 	isRef := param.Ref.String() != ""
 
-	if s.spec.SpecFilePath() == "" {
-		err = spec.ExpandParameterWithOptions(param, s.spec.Spec(), nil, s.schemaOptions.expandOptions(""))
-	} else {
-		err = spec.ExpandParameterWithOptions(param, nil, nil, s.schemaOptions.expandOptions(s.spec.SpecFilePath()))
-	}
+	err := spec.ExpandParameterWithOptions(param, s.spec.Spec(), nil, s.schemaOptions.expandOptions(s.spec.SpecFilePath()))
 	if err != nil { // Safeguard
 		// NOTE: we may enter here when the whole parameter is an unresolved $ref
 		refPath := strings.Join([]string{"\"" + path + "\"", method}, ".")
@@ -375,15 +376,9 @@ func (r *responseHelper) expandResponseRef(
 	path string, at pathSegments, s *SpecValidator,
 ) (*spec.Response, *Result) {
 	// Ensure response is expanded
-	var err error
 	res := new(Result)
 
-	if s.spec.SpecFilePath() == "" {
-		// there is no physical document to resolve $ref in response
-		err = spec.ExpandResponseWithOptions(response, s.spec.Spec(), nil, s.schemaOptions.expandOptions(""))
-	} else {
-		err = spec.ExpandResponseWithOptions(response, nil, nil, s.schemaOptions.expandOptions(s.spec.SpecFilePath()))
-	}
+	err := spec.ExpandResponseWithOptions(response, s.spec.Spec(), nil, s.schemaOptions.expandOptions(s.spec.SpecFilePath()))
 	if err != nil { // Safeguard
 		// NOTE: we may enter here when the whole response is an unresolved $ref.
 		errorHelp.addPointerErrorAt(res, at, err, response.Ref.String(), path)

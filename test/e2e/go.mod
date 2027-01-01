@@ -21,7 +21,7 @@ require (
 	github.com/fxamacker/cbor/v2 v2.10.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-openapi/core/json v0.0.6 // indirect
-	github.com/go-openapi/go-yaml v0.2.0 // indirect
+	github.com/go-openapi/go-yaml v0.2.1 // indirect
 	github.com/go-openapi/jsonpointer v1.0.6 // indirect
 	github.com/go-openapi/jsonreference v1.0.5 // indirect
 	github.com/go-openapi/swag v0.33.0 // indirect

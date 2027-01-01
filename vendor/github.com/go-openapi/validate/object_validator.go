@@ -155,6 +155,20 @@ func (o *objectValidator) isExample() bool {
 	return (last == swaggerExample || last == swaggerExamples) && p.beforeLast() != swaggerExample
 }
 
+// itemsIsKeyword returns true when "items" is the schema keyword in the validated object,
+// and false when it is a user-defined name, e.g. a response header or a definition.
+//
+// The Swagger meta-schema declares "items" in properties wherever it is a keyword.
+func (o *objectValidator) itemsIsKeyword() bool {
+	if _, declared := o.Properties[jsonItems]; declared {
+		return true
+	}
+
+	isMap := o.AdditionalProperties != nil && o.AdditionalProperties.Allows
+
+	return !isMap && !o.isProperties() && !o.isDefault() && !o.isExample()
+}
+
 func (o *objectValidator) checkArrayMustHaveItems(res *Result, val map[string]any) {
 	// for swagger 2.0 schemas, there is an additional constraint to have array items defined explicitly.
 	// with pure jsonschema draft 4, one may have arrays with undefined items (i.e. any type).
@@ -185,7 +199,7 @@ func (o *objectValidator) checkItemsMustBeTypeArray(res *Result, val map[string]
 		return
 	}
 
-	if o.isProperties() || o.isDefault() || o.isExample() {
+	if !o.itemsIsKeyword() {
 		return
 	}
 
@@ -348,7 +362,7 @@ func (o *objectValidator) validatePropertiesSchema(val map[string]any, res *Resu
 			continue
 		}
 
-		if pSchema.Default != nil {
+		if o.Options.applyDefaults && pSchema.Default != nil {
 			// if a default value is defined, creates the property from defaults
 			// NOTE: JSON schema does not enforce default values to be valid against schema. Swagger does.
 			createdFromDefaults[pName] = struct{}{}

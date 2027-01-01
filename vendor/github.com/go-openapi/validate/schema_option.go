@@ -17,15 +17,19 @@ type SchemaValidatorOptions struct {
 	recycleValidators             bool
 	recycleResult                 bool
 	skipSchemataResult            bool
+	applyDefaults                 bool   // a missing property with a default counts as present
+	nullableExtensions            bool   // accept null next to "x-nullable: true" or "x-isnullable: true"
+	specPath                      string // the location of the root schema, when it is a spec: relative $ref are resolved from there
 	pathLoaderWithOptions         func(string, ...loading.Option) (json.RawMessage, error)
 
-	// ownSchemata tells the validators that the schemata they walk are theirs to rewrite.
+	// expansions holds the schemas already expanded. All the validators that share it have the same root schema.
+	expansions *expansionCache
+
+	// ownSchemata tells that the schemata to walk are already a copy of what the caller holds.
 	//
-	// Validation expands every schema carrying a $ref or an id, and expansion rewrites what it is
-	// given. The copy that makes this safe is taken once, at the entry point - the whole document
-	// in [SpecValidator.Validate], the single schema in [NewSchemaValidator] - because a copy per
-	// schema multiplies with the recursion, and because parameters, path items and responses
-	// expand too, not only schemata.
+	// The copy is taken once, at the entry point: the whole document in [SpecValidator.Validate],
+	// the single schema in [NewSchemaValidator]. [SpecValidator] expands the parameters and the
+	// responses of its copy in place.
 	ownSchemata bool
 }
 
@@ -77,6 +81,19 @@ func WithSkipSchemataResult(enable bool) Option {
 	}
 }
 
+// WithApplyDefaults prepares a validation [Result] for the ApplyDefaults function of package post.
+//
+// When enabled, a missing property with a default value counts as present: it is not an error if this property
+// is required. The schema of the property is added to [Result.FieldSchemata], unless [WithSkipSchemataResult] is set.
+//
+// This is disabled by default: neither JSON Schema draft 4 nor Swagger 2.0 accepts a default value in place of
+// a required property.
+func WithApplyDefaults(enable bool) Option {
+	return func(svo *SchemaValidatorOptions) {
+		svo.applyDefaults = enable
+	}
+}
+
 // WithPathLoader injects the document loader used to resolve remote and relative $ref while
 // validating a schema or specification. It matches the option-aware loader signature of
 // github.com/go-openapi/swag/loading (and go-openapi/loads).
@@ -102,14 +119,15 @@ func (svo SchemaValidatorOptions) Options() []Option {
 		WithRecycleValidators(svo.recycleValidators),
 		withRecycleResults(svo.recycleResult),
 		WithSkipSchemataResult(svo.skipSchemataResult),
+		WithApplyDefaults(svo.applyDefaults),
 		WithPathLoader(svo.pathLoaderWithOptions),
 	}
 }
 
 // expandOptions builds the spec expand options for schema/$ref expansion during validation,
-// carrying the injected loader (when set) so resolution can be confined. relativeBase is used for
-// base-path-relative resolution; it is ignored by [spec.ExpandSchemaWithOptions], which derives the
-// base from the root.
+// carrying the injected loader (when set) so resolution can be confined. relativeBase is the location
+// of the root document, from which relative $ref are resolved. If empty, they are resolved from the
+// current directory.
 func (svo *SchemaValidatorOptions) expandOptions(relativeBase string) *spec.ExpandOptions {
 	return &spec.ExpandOptions{
 		RelativeBase:          relativeBase,
