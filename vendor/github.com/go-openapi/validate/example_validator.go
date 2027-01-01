@@ -177,7 +177,7 @@ func (ex *exampleValidator) validateExampleInResponse(
 				exampleAt := responsePath(path, method, responseCodeAsStr).
 					child(swaggerExamples).
 					structuralChild(jsonMimeApplicationJSON)
-				res.MergeAsWarnings(s.validateValueAgainstSchema(response.Schema, exampleAt, example, s.schemaOptions))
+				res.MergeAsWarnings(s.validateValueAgainstSchema(response.Schema, exampleAt, example, ex.schemaOptions))
 			} else {
 				// Proposal for enhancement: validate other media types too
 				res.addWarningsAt(responsePath(path, method, responseCodeAsStr).child(swaggerExamples), examplesMimeNotSupportedMsg(operationID, responseName))
@@ -234,8 +234,6 @@ func (ex *exampleValidator) validateExampleValueSchemaAgainstSchema(path pathSeg
 			res.Merge(ex.validateExampleValueSchemaAgainstSchema(path.child(jsonAllOf).item(i), in, &aoSch)) //#nosec
 		}
 	}
-	// Keep this last: validating the example expands the $ref found in schema in place.
-	// On a recursive schema, a walk entering what was just expanded would never end.
 	if schema.Example != nil {
 		res.MergeAsWarnings(s.validateValueAgainstSchema(schema, path.child(swaggerExample), schema.Example, ex.schemaOptions))
 	}
